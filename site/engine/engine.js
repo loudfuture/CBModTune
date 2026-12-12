@@ -1,0 +1,504 @@
+// Moteur de décision MEM — fonctions pures, aucune dépendance au DOM.
+// Spécification : docs/cahier-des-charges.md §8, §9, §10.
+// Toutes les valeurs « inconnues » restent null : jamais de zéro par défaut.
+
+export const ENGINE_VERSION = '0.1.0';
+
+export const LEVEL_LABELS = ['absent', 'limité', 'développé', 'majeur'];
+
+// Grille d'exposition (§8.3) : à quelle fréquence le joueur rencontre la mécanique.
+export const EXPOSURE = { frequent: 1, occasional: 0.6, rare: 0.3 };
+export const EXPOSURE_LABELS = { frequent: 'fréquente', occasional: 'occasionnelle', rare: 'rare' };
+
+// États techniques (§8.2). weight = contribution à la solidité des preuves E.
+// severity sert à retenir le pire statut d'une paire.
+export const TECH = {
+  tested_compatible:          { label: 'testé compatible',          weight: 1,   severity: 0, tone: 'ok' },
+  author_declared_compatible: { label: "compatible selon l'auteur", weight: 0.7, severity: 1, tone: 'ok' },
+  conditional:                { label: 'conditionnel',              weight: 0.5, severity: 2, tone: 'warn' },
+  unknown:                    { label: 'inconnu — à vérifier',      weight: 0,   severity: 3, tone: 'warn' },
+  suspected_conflict:         { label: 'conflit suspecté',          weight: 0,   severity: 4, tone: 'warn' },
+  confirmed_conflict:         { label: 'conflit confirmé',          weight: 0,   severity: 5, tone: 'bad' },
+};
+
+export const RELATION_KINDS = {
+  complements: { label: 'se complètent',            symbol: '+' },
+  synergy:     { label: 'synergie documentée',      symbol: '+' },
+  overlap:     { label: 'recoupement',              symbol: '↔' },
+  replaces:    { label: 'remplacement fonctionnel', symbol: '→' },
+  technical:   { label: 'association technique',    symbol: '×' },
+};
+
+// Coefficients de la note facultative (§9) — proposés, NON calibrés.
+export const SCORE_WEIGHTS = { C: 0.65, D: 0.20, E: 0.15, R: 0.15, M: 0.10, P: 0.10 };
+
+const VERSION_EVIDENCE = { supported: 0.7, unknown: 0, unsupported: 0 };
+
+export const fmtScore = (s) => (!s ? 'non évalué' : s.low === s.high ? `${s.low}` : `${s.low}–${s.high}`);
+export const pairKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
+const round = (x, d = 3) => Math.round(x * 10 ** d) / 10 ** d;
+
+// ---------------------------------------------------------------- catalogue
+
+export function validateCatalog(cat) {
+  const errors = [];
+  if (typeof cat.fixture !== 'boolean') errors.push('fixture: indicateur booléen obligatoire');
+  const caps = new Set(cat.capabilities.map((c) => c.id));
+  const mods = new Set(cat.mods.map((m) => m.id));
+  const domains = new Set(cat.domains.map((d) => d.id));
+  const lvl = (l) => l === null || (Number.isInteger(l) && l >= 0 && l <= 3);
+  for (const c of cat.capabilities) {
+    if (!lvl(c.vanilla)) errors.push(`${c.id}: niveau vanilla hors échelle`);
+    if (c.domain && !domains.has(c.domain)) errors.push(`${c.id}: domaine inconnu ${c.domain}`);
+  }
+  for (const m of cat.mods) {
+    for (const d of m.domains) if (!domains.has(d)) errors.push(`${m.name}: domaine inconnu ${d}`);
+    for (const cl of m.claims) {
+      if (!caps.has(cl.cap)) errors.push(`${m.name}: capacité inconnue ${cl.cap}`);
+      if (!lvl(cl.level)) errors.push(`${m.name}: niveau hors échelle sur ${cl.cap}`);
+      if (cl.exposure && !(cl.exposure in EXPOSURE)) errors.push(`${m.name}: exposition inconnue`);
+    }
+  }
+  for (const r of cat.relations) {
+    if (r.participants.length < 2) errors.push(`${r.id}: au moins deux participants`);
+    for (const p of r.participants) if (!mods.has(p)) errors.push(`${r.id}: mod inconnu ${p}`);
+    if (!(r.kind in RELATION_KINDS)) errors.push(`${r.id}: type inconnu ${r.kind}`);
+    if (r.technical_status && !(r.technical_status in TECH)) errors.push(`${r.id}: statut technique inconnu`);
+    if (r.kind === 'replaces' && !r.participants.includes(r.direction)) errors.push(`${r.id}: direction absente`);
+  }
+  for (const d of cat.domains) {
+    for (const ic of d.intent?.caps ?? []) {
+      if (!caps.has(ic.cap)) errors.push(`${d.id}: capacité d'intention inconnue ${ic.cap}`);
+      if (!(ic.weight > 0) || !(ic.target > 0)) errors.push(`${d.id}: poids et cible doivent être > 0`);
+    }
+  }
+  return errors;
+}
+
+export function indexCatalog(cat) {
+  const errors = validateCatalog(cat);
+  if (errors.length) throw new Error('Catalogue invalide :\n' + errors.join('\n'));
+  const relsByPair = new Map();
+  const relsByMod = new Map();
+  for (const r of cat.relations) {
+    for (let i = 0; i < r.participants.length; i++) {
+      const a = r.participants[i];
+      if (!relsByMod.has(a)) relsByMod.set(a, []);
+      relsByMod.get(a).push(r);
+      for (let j = i + 1; j < r.participants.length; j++) {
+        const k = pairKey(a, r.participants[j]);
+        if (!relsByPair.has(k)) relsByPair.set(k, []);
+        relsByPair.get(k).push(r);
+      }
+    }
+  }
+  return {
+    cat,
+    fixture: cat.fixture === true,
+    mods: new Map(cat.mods.map((m) => [m.id, m])),
+    caps: new Map(cat.capabilities.map((c) => [c.id, c])),
+    domains: new Map(cat.domains.map((d) => [d.id, d])),
+    relsByPair,
+    relsByMod,
+  };
+}
+
+export const modName = (idx, id) => idx.mods.get(id)?.name ?? id;
+export const capLabel = (idx, id) => idx.caps.get(id)?.label ?? id;
+export const levelLabel = (l) => (l === null || l === undefined ? 'non évalué' : LEVEL_LABELS[l]);
+export const modulesMods = (idx, domainId) => idx.cat.mods.filter((m) => m.domains.includes(domainId)).map((m) => m.id);
+
+export function versionStatus(idx, modId, build) {
+  const builds = idx.mods.get(modId)?.release?.game_builds;
+  if (!Array.isArray(builds)) return 'unknown';
+  return builds.includes(build) ? 'supported' : 'unsupported';
+}
+
+// ------------------------------------------------------- couverture (§8.1)
+
+// Niveau effectif de chaque capacité pour un ensemble de mods.
+// Règle par défaut : les contributions concurrentes ne s'additionnent pas,
+// on retient le plus haut niveau connu ; une contribution inconnue ouvre
+// une fourchette [bas, 3] ; ajout + retrait simultanés = composition inconnue.
+export function effectiveLevels(idx, modIds) {
+  const set = new Set(modIds);
+  const out = new Map();
+  for (const c of idx.caps.values()) out.set(c.id, { cap: c.id, vanilla: c.vanilla, contributors: [] });
+  for (const id of set) {
+    const m = idx.mods.get(id);
+    if (!m) continue;
+    for (const cl of m.claims) out.get(cl.cap).contributors.push({ mod: id, level: cl.level, op: cl.op, exposure: cl.exposure ?? null });
+  }
+  for (const r of idx.cat.relations) {
+    if (r.kind !== 'synergy' || !r.effect) continue;
+    if (!r.participants.every((p) => set.has(p))) continue;
+    out.get(r.effect.cap).contributors.push({ mod: null, pair: [...r.participants], relation: r.id, level: r.effect.level, op: 'synergy', exposure: r.effect.exposure ?? null });
+  }
+  for (const e of out.values()) {
+    const removes = e.contributors.filter((c) => c.op === 'remove');
+    const adds = e.contributors.filter((c) => c.op !== 'remove');
+    e.unknownComposition = false;
+    if (removes.length && adds.length) {
+      e.unknownComposition = true;
+      e.level = null; e.low = 0; e.high = 3;
+    } else if (removes.length) {
+      e.level = 0; e.low = 0; e.high = 0;
+    } else {
+      const base = e.vanilla;
+      const known = adds.filter((c) => c.level !== null).map((c) => c.level);
+      const anyUnknown = adds.some((c) => c.level === null) || base === null;
+      const low = Math.max(base ?? 0, ...known);
+      e.low = low;
+      e.high = anyUnknown ? 3 : low;
+      e.level = anyUnknown ? null : low;
+    }
+    const top = Math.max(-1, ...adds.filter((c) => c.level !== null).map((c) => c.level));
+    e.winners = top > (e.vanilla ?? 0) ? adds.filter((c) => c.level === top) : [];
+    e.overlap = adds.filter((c) => c.mod !== null).length > 1;
+  }
+  return out;
+}
+
+export function coverage(levels, intentCaps) {
+  let sw = 0, low = 0, high = 0, known = 0;
+  for (const { cap, weight, target } of intentCaps) {
+    const l = levels.get(cap);
+    sw += weight;
+    low += weight * Math.min(l.low / target, 1);
+    high += weight * Math.min(l.high / target, 1);
+    if (l.level !== null) known += weight;
+  }
+  if (sw === 0) return { low: null, high: null, exact: false, evidenceRate: 0 };
+  return { low: round(low / sw), high: round(high / sw), exact: known === sw, evidenceRate: round(known / sw) };
+}
+
+// Profondeur/exposition utile D : grille indépendante des niveaux.
+function depth(levels, intentCaps) {
+  let sw = 0, low = 0, high = 0;
+  for (const { cap, weight } of intentCaps) {
+    const l = levels.get(cap);
+    sw += weight;
+    const exps = l.winners.map((w) => EXPOSURE[w.exposure] ?? null);
+    const knownExp = exps.filter((x) => x !== null);
+    const best = knownExp.length ? Math.max(...knownExp) : 0;
+    low += weight * best;
+    const unknownContrib = l.contributors.some((c) => c.level === null || EXPOSURE[c.exposure] === undefined);
+    high += weight * (unknownContrib ? 1 : best);
+  }
+  return sw ? { low: round(low / sw), high: round(high / sw) } : { low: 0, high: 0 };
+}
+
+// --------------------------------------------------- associations (§8.2)
+
+export function pairStatus(idx, a, b) {
+  const rels = idx.relsByPair.get(pairKey(a, b)) ?? [];
+  let tech = 'unknown';
+  const withStatus = rels.filter((r) => r.technical_status);
+  if (withStatus.length) {
+    tech = withStatus.map((r) => r.technical_status).sort((x, y) => TECH[y].severity - TECH[x].severity)[0];
+  }
+  return { a, b, rels, tech, documented: rels.length > 0 };
+}
+
+export function pairsOf(idx, modIds, extra = []) {
+  const ids = [...new Set(modIds)];
+  const others = [...new Set(extra)].filter((x) => !ids.includes(x));
+  const out = [];
+  for (let i = 0; i < ids.length; i++) {
+    for (let j = i + 1; j < ids.length; j++) out.push(pairStatus(idx, ids[i], ids[j]));
+    for (const o of others) out.push(pairStatus(idx, ids[i], o));
+  }
+  return out;
+}
+
+// Relations à 3 mods ou plus : sans preuve explicite portant sur l'ensemble,
+// la stabilité de l'ensemble n'est jamais certifiée par les paires.
+export function groupReserve(idx, modIds) {
+  const ids = [...new Set(modIds)];
+  if (ids.length < 3) return null;
+  const set = new Set(ids);
+  const groupEvidence = idx.cat.relations.find(
+    (r) => r.participants.length >= 3 && r.participants.length === ids.length && r.participants.every((p) => set.has(p)) && r.technical_status
+  );
+  if (groupEvidence) return { status: groupEvidence.technical_status, relation: groupEvidence };
+  return { status: 'unknown', relation: null, size: ids.length };
+}
+
+// ---------------------------------------------------------- évaluation
+
+export function uniqueContributions(idx, modIds, fixed = [], levels = null) {
+  const all = [...new Set([...modIds, ...fixed])];
+  const L = levels ?? effectiveLevels(idx, all);
+  const out = new Map();
+  for (const m of modIds) {
+    const without = effectiveLevels(idx, all.filter((x) => x !== m));
+    const gains = [];
+    for (const [cap, l] of L) {
+      const w = without.get(cap);
+      if (l.low > w.low || l.high > w.high) gains.push({ cap, from: w, to: l });
+    }
+    out.set(m, gains);
+  }
+  return out;
+}
+
+export function evaluate(idx, ctx, modIds, intentCaps) {
+  const { build, pinned = [], fixed = [] } = ctx;
+  const S = [...new Set(modIds)];
+  const all = [...new Set([...S, ...fixed])];
+  const levels = effectiveLevels(idx, all);
+  const C = coverage(levels, intentCaps);
+  const D = depth(levels, intentCaps);
+  const pairs = pairsOf(idx, S, fixed);
+  const versions = S.map((m) => ({ mod: m, status: versionStatus(idx, m, build) }));
+
+  // E ne porte que sur le combo lui-même (paires internes + versions) : sinon
+  // la moyenne se dilue quand le profil grossit et la recommandation d'un
+  // module dépendrait de l'ordre de calcul des autres. Les paires avec le
+  // reste du profil restent exposées (pairs) et listées dans les réserves.
+  const inner = pairs.filter((p) => S.includes(p.a) && S.includes(p.b));
+  const items = [...inner.map((p) => TECH[p.tech].weight), ...versions.map((v) => VERSION_EVIDENCE[v.status])];
+  const E = items.length ? round(items.reduce((a, b) => a + b, 0) / items.length) : 1;
+
+  const unique = uniqueContributions(idx, S, fixed, levels);
+  const useless = S.filter((m) => unique.get(m).length === 0 && !pinned.includes(m));
+  const R = S.length ? round(useless.length / S.length) : 0;
+
+  const mods = S.map((m) => idx.mods.get(m));
+  const M = round(clamp01(mods.reduce((a, m) => a + (m.maintenance ?? 0), 0) / 2));
+  const knownCost = mods.reduce((a, m) => a + (m.tech_cost ?? 0), 0);
+  const unknownCost = mods.filter((m) => m.tech_cost === null || m.tech_cost === undefined);
+  const P = { low: round(clamp01(knownCost / 2)), high: round(clamp01((knownCost + 0.5 * unknownCost.length) / 2)), unknown: unknownCost.map((m) => m.id) };
+
+  const blockers = [];
+  for (const v of versions) if (v.status === 'unsupported') blockers.push({ type: 'version', mods: [v.mod], text: `${modName(idx, v.mod)} : version du jeu ${build} non prise en charge` });
+  for (const p of pairs) if (p.tech === 'confirmed_conflict') blockers.push({ type: 'conflict', mods: [p.a, p.b], text: `${modName(idx, p.a)} × ${modName(idx, p.b)} : conflit confirmé` });
+
+  const w = SCORE_WEIGHTS;
+  const raw = (c, d, p) => 100 * clamp01(w.C * c + w.D * d + w.E * E - w.R * R - w.M * M - w.P * p);
+  const score = blockers.length || C.low === null ? null : { low: Math.round(raw(C.low, D.low, P.high)), high: Math.round(raw(C.high, D.high, P.low)) };
+
+  return {
+    mods: S, fixed, levels, C, D, E, R, M, P, pairs, versions, unique, useless, blockers, score,
+    group: groupReserve(idx, all),
+    unknownPairs: pairs.filter((p) => p.tech === 'unknown' || p.tech === 'suspected_conflict'),
+  };
+}
+
+const vec = (ev) => [ev.C.low, ev.C.high, ev.D.low, ev.E, -ev.R, -ev.M, -ev.P.high];
+export function dominates(a, b) {
+  const va = vec(a), vb = vec(b);
+  let strict = false;
+  for (let i = 0; i < va.length; i++) {
+    if (va[i] < vb[i]) return false;
+    if (va[i] > vb[i]) strict = true;
+  }
+  return strict;
+}
+
+const mid = (s) => (s ? (s.low + s.high) / 2 : -1);
+
+// Marge d'indécision : la note n'est pas calibrée (§9). Si un combo plus long
+// ne dépasse le meilleur plus court que de MARGIN points ou moins, ou si les
+// intervalles se chevauchent, son gain ne compense pas ses composants en plus :
+// on retient le plus court. « Le bon résultat n'est pas celui qui contient le
+// plus de mods. »
+export const DECISION_MARGIN = 2;
+export function withinMargin(a, b) {
+  if (!a.score || !b.score) return false;
+  const overlap = a.score.low <= b.score.high && b.score.low <= a.score.high;
+  return overlap || Math.abs(mid(a.score) - mid(b.score)) <= DECISION_MARGIN;
+}
+function pickMain(front) {
+  if (!front.length) return null;
+  const best = front[0];
+  const close = front.filter((e) => e === best || withinMargin(e, best));
+  return close.sort((a, b) => a.mods.length - b.mods.length || mid(b.score) - mid(a.score) || b.E - a.E)[0];
+}
+function rank(idx, a, b) {
+  return mid(b.score) - mid(a.score) || a.mods.length - b.mods.length ||
+    a.mods.map((m) => modName(idx, m)).join().localeCompare(b.mods.map((m) => modName(idx, m)).join());
+}
+
+// --------------------------------------------------------- composition (§10)
+
+export function recommend(idx, profile, domainId, opts = {}) {
+  const limit = opts.limit ?? 12;
+  const dom = idx.domains.get(domainId);
+  if (!dom?.intent) return null;
+  const intentCaps = dom.intent.caps;
+  const build = profile.build;
+  const moduleIds = modulesMods(idx, domainId);
+  const fixed = profile.selection.filter((id) => !moduleIds.includes(id));
+  const forced = moduleIds.filter((id) => profile.pinned.includes(id));
+
+  const excluded = new Map();
+  for (const id of moduleIds) {
+    if (forced.includes(id)) continue;
+    if (profile.excluded.includes(id)) { excluded.set(id, { type: 'excluded', text: 'exclu par vous' }); continue; }
+    if (versionStatus(idx, id, build) === 'unsupported') {
+      excluded.set(id, { type: 'version', text: `version du jeu ${build} non prise en charge` }); continue;
+    }
+    const clash = [...forced, ...fixed].find((o) => pairStatus(idx, id, o).tech === 'confirmed_conflict');
+    if (clash) excluded.set(id, { type: 'conflict', with: clash, text: `conflit confirmé avec ${modName(idx, clash)}` });
+  }
+  let candidates = moduleIds.filter((id) => !forced.includes(id) && !excluded.has(id));
+  let optimal = true;
+  if (candidates.length > limit) { candidates = candidates.slice(0, limit); optimal = false; }
+
+  const ctx = { build, pinned: profile.pinned, fixed };
+  const evals = [];
+  const skippedConflicts = [];
+  for (let mask = 0; mask < 1 << candidates.length; mask++) {
+    const S = [...forced, ...candidates.filter((_, i) => mask & (1 << i))];
+    const conflict = pairsOf(idx, S).find((p) => p.tech === 'confirmed_conflict');
+    if (conflict) { skippedConflicts.push({ mods: S, conflict }); continue; }
+    evals.push(evaluate(idx, ctx, S, intentCaps));
+  }
+  // Un mod épinglé en conflit avec le reste du profil reste en place : le combo est bloqué, signalé.
+  const viable = evals.filter((e) => !e.blockers.length);
+  const pool = viable.length ? viable : evals;
+  const front = pool.filter((e) => !pool.some((o) => o !== e && dominates(o, e))).sort((a, b) => rank(idx, a, b));
+  const main = pickMain(front);
+  // Alternatives : non dominées, non vides, et pas hors course (> 20 points sous le combo retenu).
+  const alternatives = front.filter((e) => e !== main && e.mods.length > forced.length && (!main?.score || mid(e.score) >= mid(main.score) - 20)).slice(0, 3);
+
+  const decisions = new Map();
+  for (const id of moduleIds) decisions.set(id, explainMod(idx, id, { main, alternatives, excluded, forced, intentCaps, ctx }));
+
+  return { domain: domainId, intent: dom.intent, main, alternatives, front, evaluated: evals.length, optimal, excluded, decisions, fixed, forced, skippedConflicts };
+}
+
+function explainMod(idx, id, { main, alternatives, excluded, forced, intentCaps, ctx }) {
+  if (excluded.has(id)) {
+    const x = excluded.get(id);
+    return { decision: x.type === 'excluded' ? 'exclu' : 'bloqué', tone: x.type === 'excluded' ? 'muted' : 'bad', text: x.text };
+  }
+  if (!main) return { decision: 'non évalué', tone: 'warn', text: 'aucun combo évaluable' };
+  if (main.mods.includes(id)) {
+    const gains = main.unique.get(id) ?? [];
+    const intentSet = new Set(intentCaps.map((c) => c.cap));
+    const useful = gains.filter((g) => intentSet.has(g.cap));
+    const shown = (useful.length ? useful : gains).map((g) => capLabel(idx, g.cap).toLowerCase());
+    if (forced.includes(id)) return { decision: 'retenu', tone: 'active', pinned: true, text: 'épinglé — conservé par le solveur' };
+    return { decision: 'retenu', tone: 'ok', text: shown.length ? `apporte : ${shown.join(', ')}` : 'retenu' };
+  }
+  // Remplacé : un mod du combo retenu le remplace fonctionnellement.
+  for (const r of idx.relsByMod.get(id) ?? []) {
+    if (r.kind === 'replaces' && r.direction !== id && main.mods.includes(r.direction)) {
+      const loss = lossIfReplaced(idx, main, id);
+      return { decision: 'remplacé', tone: 'muted', by: r.direction, relation: r.id,
+        text: `remplacé par ${modName(idx, r.direction)} — ${r.reason}` + (loss.length ? ` ; perte : ${loss.join(', ')}` : '') };
+    }
+  }
+  const with_ = evaluate(idx, ctx, [...main.mods, id], intentCaps);
+  const gains = with_.unique.get(id) ?? [];
+  if (!gains.length) {
+    const overlapWith = coveringMods(idx, main, id);
+    const alt = alternatives.some((a) => a.mods.includes(id)) ? ' ; interchangeable dans une alternative' : '';
+    return { decision: 'redondant', tone: 'muted', text: (overlapWith.length ? `déjà couvert par ${overlapWith.join(', ')}` : 'aucun apport net') + alt };
+  }
+  if (with_.blockers.length) return { decision: 'bloqué', tone: 'bad', text: with_.blockers[0].text };
+  if (alternatives.some((a) => a.mods.includes(id))) return { decision: 'alternative', tone: 'warn', text: marginalText(idx, main, with_, id) };
+  return { decision: 'option', tone: 'warn', text: marginalText(idx, main, with_, id) };
+}
+
+function coveringMods(idx, main, id) {
+  const m = idx.mods.get(id);
+  const names = new Set();
+  for (const cl of m.claims) for (const w of main.levels.get(cl.cap).winners) if (w.mod && w.mod !== id) names.add(modName(idx, w.mod));
+  return [...names];
+}
+
+function lossIfReplaced(idx, main, id) {
+  const m = idx.mods.get(id);
+  const out = [];
+  for (const cl of m.claims) {
+    const l = main.levels.get(cl.cap);
+    if (cl.level !== null && cl.level > l.low) out.push(`${capLabel(idx, cl.cap).toLowerCase()} (${levelLabel(cl.level)} → ${levelLabel(l.level)})`);
+  }
+  return out;
+}
+
+function marginalText(idx, main, with_, id) {
+  if (with_.score && main.score && mid(with_.score) > mid(main.score) && withinMargin(with_, main)) {
+    const dC = Math.round((with_.C.low - main.C.low) * 100);
+    return `${dC > 0 ? `+${dC} pts de couverture, ` : ''}note ${fmtScore(with_.score)} contre ${fmtScore(main.score)} : écart dans la marge d'indécision (±${DECISION_MARGIN}), combo plus court préféré`;
+  }
+  const dC = with_.C.low - main.C.low;
+  const intentGain = dC > 0.0005;
+  const gains = (with_.unique.get(id) ?? []).map((g) => capLabel(idx, g.cap).toLowerCase());
+  const parts = [];
+  parts.push(intentGain ? `+${Math.round(dC * 100)} pts de couverture` : 'aucun gain sur l\'objectif');
+  if (gains.length && !intentGain) parts.push(`ajoute hors objectif : ${gains.join(', ')}`);
+  const costs = [];
+  if (with_.E < main.E) costs.push('preuves plus faibles');
+  if (with_.P.unknown.includes(id)) costs.push('coût technique inconnu');
+  else if (with_.P.high > main.P.high) costs.push('charge technique accrue');
+  if (costs.length) parts.push(`ne compense pas : ${costs.join(', ')}`);
+  return parts.join(' ; ');
+}
+
+// ---------------------------------------------------------------- comparaison
+
+export function compare(idx, before, after, capIds = null) {
+  const A = new Set(before), B = new Set(after);
+  const LA = effectiveLevels(idx, [...A]);
+  const LB = effectiveLevels(idx, [...B]);
+  const caps = capIds ?? [...idx.caps.keys()];
+  const rows = caps.map((cap) => {
+    const a = LA.get(cap), b = LB.get(cap);
+    const known = a.level !== null && b.level !== null;
+    const delta = known ? b.level - a.level : null;
+    return { cap, before: a, after: b, delta, direction: delta === null ? 'unknown' : delta > 0 ? 'up' : delta < 0 ? 'down' : 'same' };
+  });
+  return {
+    added: [...B].filter((m) => !A.has(m)),
+    removed: [...A].filter((m) => !B.has(m)),
+    kept: [...A].filter((m) => B.has(m)),
+    rows,
+    gains: rows.filter((r) => r.direction === 'up'),
+    losses: rows.filter((r) => r.direction === 'down'),
+    unchanged: rows.filter((r) => r.direction === 'same'),
+    unknown: rows.filter((r) => r.direction === 'unknown'),
+  };
+}
+
+// ---------------------------------------------------------------- plan (lecture seule)
+
+export function preparePlan(idx, profile) {
+  const cmp = compare(idx, profile.installed, profile.selection);
+  const actions = [
+    ...cmp.added.map((m) => ({ type: 'ajouter', mod: m })),
+    ...cmp.removed.map((m) => ({ type: 'retirer', mod: m })),
+    ...cmp.kept.map((m) => ({ type: 'conserver', mod: m })),
+  ].map((a) => ({ ...a, name: modName(idx, a.mod), version: idx.mods.get(a.mod).release?.version ?? null, versionStatus: versionStatus(idx, a.mod, profile.build) }));
+  const fw = new Map(idx.cat.frameworks.map((f) => [f.id, f]));
+  const frameworks = [...new Set(profile.selection.flatMap((m) => idx.mods.get(m).requires ?? []))]
+    .map((id) => ({ id, label: fw.get(id)?.label ?? id, neededBy: profile.selection.filter((m) => (idx.mods.get(m).requires ?? []).includes(id)).map((m) => modName(idx, m)) }));
+  const pairs = pairsOf(idx, profile.selection);
+  const blocking = [];
+  const reserves = [];
+  for (const m of profile.selection) {
+    const v = versionStatus(idx, m, profile.build);
+    if (v === 'unsupported') blocking.push(`${modName(idx, m)} : version du jeu ${profile.build} non prise en charge`);
+    if (v === 'unknown') reserves.push(`${modName(idx, m)} : prise en charge de la version ${profile.build} inconnue`);
+  }
+  for (const p of pairs) {
+    if (p.tech === 'confirmed_conflict') blocking.push(`${modName(idx, p.a)} × ${modName(idx, p.b)} : conflit confirmé`);
+    else if (p.tech !== 'tested_compatible' && p.tech !== 'author_declared_compatible')
+      reserves.push(`${modName(idx, p.a)} + ${modName(idx, p.b)} : technique ${TECH[p.tech].label}`);
+  }
+  const g = groupReserve(idx, profile.selection);
+  if (g && g.status !== 'tested_compatible') reserves.push(`Ensemble de ${profile.selection.length} mods : aucune preuve portant sur l'ensemble`);
+  return {
+    fixture: idx.fixture,
+    deployAllowed: false,
+    deployReason: idx.fixture ? 'Catalogue de démonstration : déploiement interdit.' : 'Phase 0 : aucune installation.',
+    build: profile.build,
+    actions, frameworks, blocking, reserves,
+    catalog_version: idx.cat.catalog_version,
+    engine_version: ENGINE_VERSION,
+  };
+}

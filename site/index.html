@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MEM — Cyberpunk 2077</title>
+<meta name="description" content="Mod Experience Manager — prototype décisionnel (phase 0). Données de démonstration, aucune installation.">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="app" id="app">
+  <header class="titlebar">
+    <div class="title"><strong>MEM</strong> — Cyberpunk 2077</div>
+    <div class="demo-flag" id="demo-flag" hidden>Données de démonstration — fictives, déploiement interdit</div>
+    <label class="build">Version du jeu cible
+      <select id="build-select" aria-label="Version du jeu cible"></select>
+    </label>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Navigation principale">
+    <button role="tab" data-tab="profil">Profil</button>
+    <button role="tab" data-tab="modules">Modules</button>
+    <button role="tab" data-tab="combinaisons">Combinaisons</button>
+    <button role="tab" data-tab="impact">Impact global</button>
+    <button role="tab" data-tab="evolution">Évolution</button>
+  </nav>
+
+  <main class="body" id="view"></main>
+
+  <footer class="statusbar" id="statusbar"></footer>
+</div>
+
+<dialog id="modal" aria-labelledby="modal-title">
+  <div class="modal-head"><h2 id="modal-title"></h2><button class="btn ghost" data-close aria-label="Fermer">Fermer</button></div>
+  <div class="modal-body" id="modal-body"></div>
+  <div class="modal-foot" id="modal-foot"></div>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

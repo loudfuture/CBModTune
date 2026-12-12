@@ -1,0 +1,970 @@
+{
+  "fixture": true,
+  "catalog_version": "demo-2026-12-12",
+  "notice": "Catalogue de démonstration. Niveaux, versions, coûts et statuts techniques sont FICTIFS. Ils ne décrivent pas les mods réels et ne doivent alimenter aucun plan de déploiement.",
+  "game": {
+    "id": "cyberpunk2077",
+    "name": "Cyberpunk 2077",
+    "builds": [
+      "2.5",
+      "2.1"
+    ],
+    "default_build": "2.5"
+  },
+  "frameworks": [
+    {
+      "id": "cet",
+      "label": "Cyber Engine Tweaks"
+    },
+    {
+      "id": "red4ext",
+      "label": "RED4ext"
+    },
+    {
+      "id": "redscript",
+      "label": "redscript"
+    },
+    {
+      "id": "archivexl",
+      "label": "ArchiveXL"
+    },
+    {
+      "id": "tweakxl",
+      "label": "TweakXL"
+    },
+    {
+      "id": "codeware",
+      "label": "Codeware"
+    }
+  ],
+  "domains": [
+    {
+      "id": "population",
+      "label": "Population",
+      "module": "Population vivante",
+      "intent": {
+        "label": "Rendre les gangs et la rue plus présents",
+        "caps": [
+          {
+            "cap": "population.gangs.motorized",
+            "weight": 3,
+            "target": 3
+          },
+          {
+            "cap": "population.gangs.pedestrian",
+            "weight": 3,
+            "target": 3
+          },
+          {
+            "cap": "population.clashes",
+            "weight": 2,
+            "target": 2
+          },
+          {
+            "cap": "population.crowd",
+            "weight": 1,
+            "target": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "relations",
+      "label": "Relations",
+      "module": "Relations enrichies",
+      "intent": {
+        "label": "Enrichir les interactions sociales",
+        "caps": [
+          {
+            "cap": "relations.dialogue.generative",
+            "weight": 3,
+            "target": 3
+          },
+          {
+            "cap": "relations.memory",
+            "weight": 2,
+            "target": 2
+          },
+          {
+            "cap": "relations.companions.physical",
+            "weight": 2,
+            "target": 2
+          },
+          {
+            "cap": "relations.companions.conversation",
+            "weight": 1,
+            "target": 2
+          },
+          {
+            "cap": "relations.communications",
+            "weight": 1,
+            "target": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "factions",
+      "label": "Factions",
+      "module": "Factions persistantes",
+      "intent": {
+        "label": "Donner des conséquences durables aux actions contre les factions",
+        "caps": [
+          {
+            "cap": "factions.persistence",
+            "weight": 3,
+            "target": 3
+          },
+          {
+            "cap": "factions.rivalries",
+            "weight": 2,
+            "target": 3
+          },
+          {
+            "cap": "factions.extinction",
+            "weight": 1,
+            "target": 2
+          },
+          {
+            "cap": "factions.reputation",
+            "weight": 1,
+            "target": 2
+          },
+          {
+            "cap": "factions.affiliation",
+            "weight": 1,
+            "target": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "evenements",
+      "label": "Événements",
+      "module": null,
+      "intent": null
+    },
+    {
+      "id": "criminalite",
+      "label": "Criminalité",
+      "module": null,
+      "intent": null
+    },
+    {
+      "id": "carriere",
+      "label": "Carrière",
+      "module": null,
+      "intent": null
+    },
+    {
+      "id": "combat",
+      "label": "Combat",
+      "module": null,
+      "intent": null
+    },
+    {
+      "id": "survie",
+      "label": "Survie",
+      "module": null,
+      "intent": null
+    },
+    {
+      "id": "mobilite",
+      "label": "Mobilité",
+      "module": null,
+      "intent": null
+    },
+    {
+      "id": "economie",
+      "label": "Économie",
+      "module": null,
+      "intent": null
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "population.gangs.motorized",
+      "domain": "population",
+      "parent": "population.gangs",
+      "label": "Gangs motorisés",
+      "vanilla": 1,
+      "anchors": [
+        "absents",
+        "passages ponctuels",
+        "patrouilles régulières",
+        "présence motorisée territoriale"
+      ]
+    },
+    {
+      "id": "population.gangs.pedestrian",
+      "domain": "population",
+      "parent": "population.gangs",
+      "label": "Gangs piétons",
+      "vanilla": 1,
+      "anchors": [
+        "absents",
+        "groupes fixes",
+        "groupes mobiles",
+        "occupation active des quartiers"
+      ]
+    },
+    {
+      "id": "population.clashes",
+      "domain": "population",
+      "parent": null,
+      "label": "Affrontements entre gangs",
+      "vanilla": 1,
+      "anchors": [
+        "absents",
+        "scriptés",
+        "spontanés",
+        "spontanés et escaladés"
+      ]
+    },
+    {
+      "id": "population.crowd",
+      "domain": "population",
+      "parent": null,
+      "label": "Comportements de foule",
+      "vanilla": 1,
+      "anchors": [
+        "absents",
+        "réactions simples",
+        "routines sociales",
+        "vie sociale riche"
+      ]
+    },
+    {
+      "id": "events.emergent",
+      "domain": "evenements",
+      "parent": null,
+      "label": "Rencontres émergentes",
+      "vanilla": 1,
+      "anchors": [
+        "absentes",
+        "peu variées",
+        "variées",
+        "variées et enchaînées"
+      ]
+    },
+    {
+      "id": "combat.reinforcements",
+      "domain": "combat",
+      "parent": null,
+      "label": "Renforts ennemis",
+      "vanilla": 1,
+      "anchors": [
+        "absents",
+        "fixes",
+        "contextuels",
+        "escalade dynamique"
+      ]
+    },
+    {
+      "id": "relations.dialogue.generative",
+      "domain": "relations",
+      "parent": null,
+      "label": "Dialogues génératifs",
+      "vanilla": 0,
+      "anchors": [
+        "absents",
+        "réponses courtes",
+        "conversations libres",
+        "conversations libres et contextuelles"
+      ]
+    },
+    {
+      "id": "relations.memory",
+      "domain": "relations",
+      "parent": null,
+      "label": "Mémoire des relations",
+      "vanilla": 1,
+      "anchors": [
+        "absente",
+        "états scriptés",
+        "souvenirs persistants",
+        "mémoire détaillée et évolutive"
+      ]
+    },
+    {
+      "id": "relations.companions.physical",
+      "domain": "relations",
+      "parent": null,
+      "label": "Compagnons physiques",
+      "vanilla": 0,
+      "anchors": [
+        "absents",
+        "suivi simple",
+        "compagnons actifs",
+        "compagnons autonomes"
+      ]
+    },
+    {
+      "id": "relations.companions.conversation",
+      "domain": "relations",
+      "parent": "relations.companions.physical",
+      "label": "Conversations avec un compagnon présent",
+      "vanilla": 0,
+      "anchors": [
+        "absentes",
+        "répliques fixes",
+        "échanges contextuels",
+        "échanges libres en situation"
+      ]
+    },
+    {
+      "id": "relations.communications",
+      "domain": "relations",
+      "parent": null,
+      "label": "Communications (messages, appels)",
+      "vanilla": 1,
+      "anchors": [
+        "absentes",
+        "scriptées",
+        "spontanées",
+        "spontanées et suivies"
+      ]
+    },
+    {
+      "id": "factions.persistence",
+      "domain": "factions",
+      "parent": null,
+      "label": "Effectifs persistants",
+      "vanilla": 0,
+      "anchors": [
+        "absents",
+        "comptage local",
+        "pertes mémorisées",
+        "effectifs persistants à l'échelle de la ville"
+      ]
+    },
+    {
+      "id": "factions.extinction",
+      "domain": "factions",
+      "parent": "factions.persistence",
+      "label": "Extinction d'une faction",
+      "vanilla": 0,
+      "anchors": [
+        "impossible",
+        "symbolique",
+        "retrait progressif",
+        "disparition complète et visible"
+      ]
+    },
+    {
+      "id": "factions.rivalries",
+      "domain": "factions",
+      "parent": null,
+      "label": "Rivalités individuelles",
+      "vanilla": 0,
+      "anchors": [
+        "absentes",
+        "ponctuelles",
+        "récurrentes",
+        "ennemis qui se souviennent"
+      ]
+    },
+    {
+      "id": "factions.reputation",
+      "domain": "factions",
+      "parent": null,
+      "label": "Réputation collective",
+      "vanilla": 1,
+      "anchors": [
+        "absente",
+        "jauge simple",
+        "réactions différenciées",
+        "réputation qui change le monde"
+      ]
+    },
+    {
+      "id": "factions.affiliation",
+      "domain": "factions",
+      "parent": null,
+      "label": "Affiliations visibles",
+      "vanilla": 1,
+      "anchors": [
+        "absentes",
+        "tenues seulement",
+        "territoires lisibles",
+        "affiliations jouables"
+      ]
+    },
+    {
+      "id": "story.main",
+      "domain": null,
+      "parent": null,
+      "label": "Campagne principale",
+      "vanilla": 3,
+      "anchor_only": true,
+      "anchors": [
+        "",
+        "",
+        "",
+        "intacte"
+      ]
+    }
+  ],
+  "mods": [
+    {
+      "id": "nexus:cyberpunk2077:35436",
+      "nexus_id": 35436,
+      "name": "AI Companions",
+      "role": "Dialogues générés par LLM",
+      "domains": [
+        "relations"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": [
+        "cet",
+        "red4ext",
+        "redscript"
+      ],
+      "tech_cost": null,
+      "maintenance": 0.4,
+      "note": "Nécessite un service LLM choisi et configuré par le joueur.",
+      "claims": [
+        {
+          "cap": "relations.dialogue.generative",
+          "op": "add",
+          "level": 3,
+          "exposure": "frequent"
+        },
+        {
+          "cap": "relations.memory",
+          "op": "extend",
+          "level": 2,
+          "exposure": "frequent"
+        },
+        {
+          "cap": "relations.communications",
+          "op": "extend",
+          "level": 2,
+          "exposure": "occasional"
+        }
+      ]
+    },
+    {
+      "id": "nexus:cyberpunk2077:34409",
+      "nexus_id": 34409,
+      "name": "NightCityNet",
+      "role": "IA sociale, communications",
+      "domains": [
+        "relations"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": [
+        "cet",
+        "redscript"
+      ],
+      "tech_cost": 0.2,
+      "maintenance": 0.3,
+      "claims": [
+        {
+          "cap": "relations.communications",
+          "op": "extend",
+          "level": 3,
+          "exposure": "frequent"
+        },
+        {
+          "cap": "relations.dialogue.generative",
+          "op": "add",
+          "level": 2,
+          "exposure": "occasional"
+        },
+        {
+          "cap": "relations.memory",
+          "op": "extend",
+          "level": null,
+          "exposure": "occasional"
+        }
+      ]
+    },
+    {
+      "id": "nexus:cyberpunk2077:27625",
+      "nexus_id": 27625,
+      "name": "Night City Allies",
+      "role": "Compagnons physiques",
+      "domains": [
+        "relations"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": [
+        "cet",
+        "archivexl"
+      ],
+      "tech_cost": 0.2,
+      "maintenance": 0.3,
+      "claims": [
+        {
+          "cap": "relations.companions.physical",
+          "op": "add",
+          "level": 3,
+          "exposure": "frequent"
+        }
+      ]
+    },
+    {
+      "id": "nexus:cyberpunk2077:10395",
+      "nexus_id": 10395,
+      "name": "Night City Alive",
+      "role": "Gangs motorisés",
+      "domains": [
+        "population"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": [
+          "2.5"
+        ]
+      },
+      "requires": [
+        "archivexl",
+        "tweakxl"
+      ],
+      "tech_cost": 0.25,
+      "maintenance": 0.2,
+      "claims": [
+        {
+          "cap": "population.gangs.motorized",
+          "op": "extend",
+          "level": 3,
+          "exposure": "frequent"
+        },
+        {
+          "cap": "population.clashes",
+          "op": "extend",
+          "level": 2,
+          "exposure": "occasional"
+        }
+      ]
+    },
+    {
+      "id": "nexus:cyberpunk2077:38686",
+      "nexus_id": 38686,
+      "name": "Crowd Gangers",
+      "role": "Gangs piétons",
+      "domains": [
+        "population"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": [
+          "2.5"
+        ]
+      },
+      "requires": [
+        "archivexl",
+        "tweakxl"
+      ],
+      "tech_cost": 0.2,
+      "maintenance": 0.2,
+      "claims": [
+        {
+          "cap": "population.gangs.pedestrian",
+          "op": "extend",
+          "level": 3,
+          "exposure": "frequent"
+        },
+        {
+          "cap": "population.clashes",
+          "op": "extend",
+          "level": 2,
+          "exposure": "occasional"
+        }
+      ]
+    },
+    {
+      "id": "nexus:cyberpunk2077:40937",
+      "nexus_id": 40937,
+      "name": "World Events",
+      "role": "Imprévus de rue",
+      "domains": [
+        "population",
+        "evenements"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": [
+        "cet",
+        "redscript",
+        "codeware"
+      ],
+      "tech_cost": null,
+      "maintenance": 0.3,
+      "claims": [
+        {
+          "cap": "events.emergent",
+          "op": "extend",
+          "level": 3,
+          "exposure": "occasional"
+        },
+        {
+          "cap": "population.clashes",
+          "op": "extend",
+          "level": 2,
+          "exposure": "occasional"
+        }
+      ]
+    },
+    {
+      "id": "nexus:cyberpunk2077:7233",
+      "nexus_id": 7233,
+      "name": "The Gangs of Night City",
+      "role": "Présence et affiliation des factions",
+      "domains": [
+        "population",
+        "factions"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": [
+        "archivexl",
+        "tweakxl"
+      ],
+      "tech_cost": 0.3,
+      "maintenance": 0.3,
+      "claims": [
+        {
+          "cap": "population.gangs.motorized",
+          "op": "extend",
+          "level": 2,
+          "exposure": "occasional"
+        },
+        {
+          "cap": "population.gangs.pedestrian",
+          "op": "extend",
+          "level": 2,
+          "exposure": "occasional"
+        },
+        {
+          "cap": "factions.affiliation",
+          "op": "extend",
+          "level": 2,
+          "exposure": "occasional"
+        }
+      ]
+    },
+    {
+      "id": "nexus:cyberpunk2077:40195",
+      "nexus_id": 40195,
+      "name": "Street Life",
+      "role": "Comportements sociaux de foule",
+      "domains": [
+        "population"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": [
+        "cet",
+        "redscript"
+      ],
+      "tech_cost": null,
+      "maintenance": 0.2,
+      "claims": [
+        {
+          "cap": "population.crowd",
+          "op": "extend",
+          "level": 3,
+          "exposure": "frequent"
+        }
+      ]
+    },
+    {
+      "id": "nexus:cyberpunk2077:24243",
+      "nexus_id": 24243,
+      "name": "Reinforcements – Gang Vs Gang",
+      "role": "Escalade des affrontements",
+      "domains": [
+        "population",
+        "combat"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": [
+          "2.1"
+        ]
+      },
+      "requires": [
+        "redscript"
+      ],
+      "tech_cost": 0.2,
+      "maintenance": 0.2,
+      "claims": [
+        {
+          "cap": "population.clashes",
+          "op": "extend",
+          "level": 3,
+          "exposure": "occasional"
+        },
+        {
+          "cap": "combat.reinforcements",
+          "op": "extend",
+          "level": 2,
+          "exposure": "occasional"
+        }
+      ]
+    },
+    {
+      "id": "nexus:cyberpunk2077:29008",
+      "nexus_id": 29008,
+      "name": "Night City Remembers",
+      "role": "Persistance des factions",
+      "domains": [
+        "factions"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": [
+          "2.5"
+        ]
+      },
+      "requires": [
+        "cet",
+        "redscript"
+      ],
+      "tech_cost": 0.2,
+      "maintenance": 0.3,
+      "claims": [
+        {
+          "cap": "factions.persistence",
+          "op": "add",
+          "level": 3,
+          "exposure": "frequent"
+        },
+        {
+          "cap": "factions.extinction",
+          "op": "add",
+          "level": 2,
+          "exposure": "rare"
+        },
+        {
+          "cap": "factions.reputation",
+          "op": "extend",
+          "level": 2,
+          "exposure": "occasional"
+        }
+      ]
+    },
+    {
+      "id": "nexus:cyberpunk2077:27507",
+      "nexus_id": 27507,
+      "name": "Faction Extinction",
+      "role": "Extinction des factions",
+      "domains": [
+        "factions"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": [
+        "redscript"
+      ],
+      "tech_cost": 0.1,
+      "maintenance": 0.2,
+      "claims": [
+        {
+          "cap": "factions.extinction",
+          "op": "add",
+          "level": 3,
+          "exposure": "rare"
+        }
+      ]
+    },
+    {
+      "id": "nexus:cyberpunk2077:35847",
+      "nexus_id": 35847,
+      "name": "CyberBane",
+      "role": "Rivalités et conséquences individuelles",
+      "domains": [
+        "factions"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": [
+        "cet",
+        "redscript",
+        "codeware"
+      ],
+      "tech_cost": 0.2,
+      "maintenance": 0.3,
+      "claims": [
+        {
+          "cap": "factions.rivalries",
+          "op": "add",
+          "level": 3,
+          "exposure": "occasional"
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "id": "r-nca-cg",
+      "participants": [
+        "nexus:cyberpunk2077:10395",
+        "nexus:cyberpunk2077:38686"
+      ],
+      "kind": "complements",
+      "scope": [
+        "population.gangs.motorized",
+        "population.gangs.pedestrian"
+      ],
+      "reason": "piétons et véhicules, rôles distincts",
+      "technical_status": "author_declared_compatible",
+      "evidence": "demo-only"
+    },
+    {
+      "id": "r-we-nca",
+      "participants": [
+        "nexus:cyberpunk2077:40937",
+        "nexus:cyberpunk2077:10395"
+      ],
+      "kind": "overlap",
+      "scope": [
+        "population.clashes"
+      ],
+      "reason": "tous deux déclenchent des affrontements",
+      "technical_status": "unknown",
+      "evidence": "demo-only"
+    },
+    {
+      "id": "r-we-cg",
+      "participants": [
+        "nexus:cyberpunk2077:40937",
+        "nexus:cyberpunk2077:38686"
+      ],
+      "kind": "overlap",
+      "scope": [
+        "population.clashes"
+      ],
+      "reason": "tous deux déclenchent des affrontements",
+      "technical_status": "unknown",
+      "evidence": "demo-only"
+    },
+    {
+      "id": "r-tg-nca",
+      "participants": [
+        "nexus:cyberpunk2077:7233",
+        "nexus:cyberpunk2077:10395"
+      ],
+      "kind": "overlap",
+      "scope": [
+        "population.gangs.motorized"
+      ],
+      "reason": "présence motorisée déjà couverte",
+      "technical_status": "unknown",
+      "evidence": "demo-only"
+    },
+    {
+      "id": "r-tg-cg",
+      "participants": [
+        "nexus:cyberpunk2077:7233",
+        "nexus:cyberpunk2077:38686"
+      ],
+      "kind": "overlap",
+      "scope": [
+        "population.gangs.pedestrian"
+      ],
+      "reason": "présence piétonne déjà couverte",
+      "technical_status": "unknown",
+      "evidence": "demo-only"
+    },
+    {
+      "id": "r-tg-sl",
+      "participants": [
+        "nexus:cyberpunk2077:7233",
+        "nexus:cyberpunk2077:40195"
+      ],
+      "kind": "technical",
+      "scope": [
+        "population.crowd"
+      ],
+      "reason": "accès concurrent à l'apparition des foules",
+      "technical_status": "confirmed_conflict",
+      "evidence": "demo-only"
+    },
+    {
+      "id": "r-ncr-fe",
+      "participants": [
+        "nexus:cyberpunk2077:29008",
+        "nexus:cyberpunk2077:27507"
+      ],
+      "kind": "replaces",
+      "direction": "nexus:cyberpunk2077:29008",
+      "scope": [
+        "factions.extinction"
+      ],
+      "reason": "extinction déjà gérée par la persistance",
+      "technical_status": "unknown",
+      "evidence": "demo-only"
+    },
+    {
+      "id": "r-cb-ncr",
+      "participants": [
+        "nexus:cyberpunk2077:35847",
+        "nexus:cyberpunk2077:29008"
+      ],
+      "kind": "complements",
+      "scope": [
+        "factions.rivalries",
+        "factions.persistence"
+      ],
+      "reason": "mémoire individuelle et mémoire collective",
+      "technical_status": "conditional",
+      "evidence": "demo-only"
+    },
+    {
+      "id": "r-aic-ncn",
+      "participants": [
+        "nexus:cyberpunk2077:35436",
+        "nexus:cyberpunk2077:34409"
+      ],
+      "kind": "overlap",
+      "scope": [
+        "relations.dialogue.generative",
+        "relations.communications"
+      ],
+      "reason": "deux sources de dialogues générés",
+      "technical_status": "unknown",
+      "evidence": "demo-only"
+    },
+    {
+      "id": "r-aic-allies",
+      "participants": [
+        "nexus:cyberpunk2077:35436",
+        "nexus:cyberpunk2077:27625"
+      ],
+      "kind": "synergy",
+      "scope": [
+        "relations.companions.conversation"
+      ],
+      "reason": "compagnons présents qui conversent librement",
+      "effect": {
+        "cap": "relations.companions.conversation",
+        "level": 2,
+        "exposure": "frequent"
+      },
+      "technical_status": "conditional",
+      "evidence": "demo-only"
+    }
+  ]
+}

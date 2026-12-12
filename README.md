@@ -1,0 +1,65 @@
+# MEM — Mod Experience Manager (prototype web, phase 0)
+
+Version **web** de l'écran de décision décrit dans `docs/cahier-des-charges.md`
+(Cyberpunk 2077). On choisit des **modules d'expérience** ; le moteur compose,
+note et explique un combo de mods, montre le **Delta Stats** et les
+**associations** (complément, recoupement, remplacement, conflit) avec leur niveau de preuve.
+
+**Pas d'installation, pas de téléchargement, aucune écriture dans le jeu.**
+Le catalogue est un jeu de **données de démonstration fictives** (`fixture: true`) :
+niveaux, versions, coûts et statuts techniques ne décrivent pas les mods réels.
+
+En ligne : http://100.117.232.60:8328/
+
+## Lancer
+
+```sh
+npm run serve          # http://localhost:8000  (python3 -m http.server sur site/)
+npm test               # tests d'acceptation du moteur (node ≥ 18, aucune dépendance)
+~/bin/publier-site.sh CYBERLAUNCHER1 site   # copie site/ vers /var/www/cyberlauncher1
+```
+
+Aucune étape de build : HTML, CSS et modules ES servis tels quels.
+
+## Ce qui est utilisable
+
+- **Modules** (Population, Relations, Factions) : cocher/décocher recalcule tout instantanément.
+  Le Delta Stats compare la sélection au **profil actuel** ou au **vanilla** ; un clic sur une ligne montre la provenance.
+  Chaque mod affiche sa décision (retenu, alternative, option, redondant, remplacé, bloqué) et la raison.
+- **Combo retenu** avec la note détaillée (formule §9, coefficients non calibrés), les alternatives et la comparaison.
+- **Inspecteur d'associations** : deux portées (avec la sélection, toutes les relations), partenaires exacts,
+  statut technique, réserve sur les ensembles de 3 mods ou plus.
+- **Épingler / exclure** un mod ; **version du jeu cible** (2.5 / 2.1) qui bloque les mods non pris en charge.
+- **Préparer le plan** : actions, frameworks requis, blocages, réserves ; export JSON. Le déploiement est interdit
+  (fixture). « Enregistrer comme profil actuel » crée un snapshot et une entrée de journal, sans toucher aucun fichier.
+- **Combinaisons** (frontière de Pareto), **Impact global**, **Évolution** (écart entre snapshot et recommandations),
+  **Profil** (journal, import/export JSON). Le profil est stocké dans le navigateur (localStorage).
+
+## Structure
+
+```
+site/
+  index.html, css/app.css
+  js/main.js              interface : affiche, ne calcule pas
+  engine/engine.js        moteur pur (couverture, score, Pareto, explications, plan)
+  data/catalog.demo.json  catalogue fictif — fixture: true
+tests/engine.test.mjs     tests d'acceptation (§17)
+docs/                     cahier des charges, modèle de données
+```
+
+## Écarts assumés par rapport au cahier des charges
+
+- **Web au lieu de Qt/PySide6** : demande explicite (visuel + utilisable sans installation).
+  Le moteur reste séparé de l'interface pour pouvoir être porté.
+- **JSON au lieu de SQLite** : suffisant en phase 0 ; le schéma est décrit dans `docs/modele-donnees.md`.
+- **Solidité des preuves E** calculée sur le combo seul (paires internes + versions). Sinon la moyenne
+  se dilue quand le profil grossit et la recommandation d'un module dépend de l'ordre de calcul des autres.
+  Les paires avec le reste du profil restent affichées et listées dans les réserves du plan.
+- **Marge d'indécision ±2 points** : à note quasi égale, le combo le plus court est retenu.
+
+## Limites
+
+- Données fictives ; aucune relation, version ni coût n'est vérifié. Aucune source Nexus n'est interrogée
+  (voir §12 : pas de scraping, pas d'analyse automatisée sans autorisation).
+- Pas de variantes de mods, pas de détection de l'installation, pas de déploiement.
+- Domaines hors Population / Relations / Factions : « non évalué ».
