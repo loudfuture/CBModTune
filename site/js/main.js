@@ -81,6 +81,21 @@ function applyCombo(domainId, mods, log = true) {
   if (log) journal('sélection', `${idx.domains.get(domainId).module} : sélection = ${names(mods) || 'aucun mod'}.`);
 }
 
+// ------------------------------------------------------------ presets
+
+const presets = () => idx.cat.presets ?? [];
+// Un preset est « actif » quand la sélection contient exactement ses mods (plus les épinglés).
+function activePreset() {
+  return presets().find((pr) => sameSet(profile.selection, uniq([...pr.mods, ...profile.pinned]))) ?? null;
+}
+function applyPreset(id) {
+  const pr = presets().find((x) => x.id === id);
+  if (!pr) return;
+  profile.selection = uniq([...pr.mods, ...profile.pinned]);
+  profile.excluded = profile.excluded.filter((m) => !pr.mods.includes(m));
+  journal('preset', `Preset ${pr.name} appliqué à la sélection : ${pr.mods.length} mods (proposition, rien n'est installé).`);
+}
+
 // ------------------------------------------------------------ calcul
 
 function recompute() {
@@ -102,6 +117,10 @@ function render() {
   $('#view').innerHTML = views[ui.tab]();
   $('#statusbar').innerHTML = statusbar();
   $('#build-select').value = profile.build;
+  const ap = activePreset();
+  $('#preset-select').innerHTML = `<option value="">${ap ? 'Personnalisé' : 'Personnalisé (sélection actuelle)'}</option>` +
+    presets().map((pr) => `<option value="${esc(pr.id)}">${esc(pr.name)}</option>`).join('');
+  $('#preset-select').value = ap?.id ?? '';
   document.querySelectorAll('[data-scroll]').forEach((el) => { if (scrolls[el.dataset.scroll]) el.scrollTop = scrolls[el.dataset.scroll]; });
   if (ui.sheet && $('#modal').open) { const y = $('#modal-body').scrollTop; $('#modal-body').innerHTML = sheetHtml(ui.sheet); $('#modal-body').scrollTop = y; }
 }
@@ -345,19 +364,27 @@ function assocCard(rec) {
   const comp = idx.cat.relations.filter((r) => (r.kind === 'complements' || r.kind === 'synergy') &&
     r.participants.every((p) => sel.includes(p)) && r.participants.some((p) => mine.includes(p)));
   // 2. En plus : options et alternatives du module.
-  const extras = mine.filter((id) => ['option', 'alternative'].includes(rec?.decisions.get(id)?.decision) && !sel.includes(id));
+  const mainMods = rec?.main?.mods ?? [];
+  const extras = mine.filter((id) => ['option', 'alternative'].includes(rec?.decisions.get(id)?.decision) && !mainMods.includes(id));
   // 3. Écartés : redondants, remplacés, bloqués, exclus.
-  const out = mine.filter((id) => ['redondant', 'remplacé', 'bloqué', 'exclu'].includes(rec?.decisions.get(id)?.decision) && !sel.includes(id));
+  const out = mine.filter((id) => ['redondant', 'remplacé', 'bloqué', 'exclu'].includes(rec?.decisions.get(id)?.decision) && !mainMods.includes(id));
+  // 0. Bloquant : ce que la sélection contient réellement et qui empêche le plan.
+  const conflicts = E.pairsOf(idx, sel).filter((p) => p.tech === 'confirmed_conflict' && (mine.includes(p.a) || mine.includes(p.b)));
+  const badVersion = mine.filter((id) => sel.includes(id) && E.versionStatus(idx, id, profile.build) === 'unsupported');
+  const selTag = (id) => (sel.includes(id) ? ` ${tag('coché', 'active')}` : '');
   // Sélectionnés hors combo retenu, signalés avec leur relation au combo.
   const techTag = (t) => tag(E.TECH[t].label, E.TECH[t].tone);
   const worstWith = (id, others) => techSummary(others.filter((o) => o !== id).map((o) => E.pairStatus(idx, id, o)));
 
+  const g0 = conflicts.map((p) => `<li><div class="chips">${chip(p.a)}<span class="plus">×</span>${chip(p.b)}</div>
+      <div class="gline">${esc(p.rels.find((r) => r.technical_status === 'confirmed_conflict')?.reason ?? 'conflit confirmé')} · ${tag('conflit confirmé', 'bad')}</div></li>`).join('') +
+    badVersion.map((id) => `<li><div class="chips">${chip(id)}</div><div class="gline">${tag(`version ${profile.build} non prise en charge`, 'bad')}</div></li>`).join('');
   const g1 = comp.map((r) => `<li><div class="chips">${r.participants.map((p) => chip(p)).join('<span class="plus">+</span>')}</div>
       <div class="gline">${esc(r.reason)} · ${techTag(r.technical_status ?? 'unknown')}</div></li>`).join('');
   const g2 = extras.map((id) => {
     const { gains } = altGainText(rec, [...rec.main.mods, id]);
     const t = worstWith(id, rec.main.mods);
-    return `<li><div class="chips">${chip(id)}</div><div class="gline">${gains.length ? `+ ${esc(gains.join(', '))}` : 'aucun gain mesuré'} · ${tag(t.text, t.tone)}</div></li>`;
+    return `<li><div class="chips">${chip(id)}</div><div class="gline">${gains.length ? `+ ${esc(gains.join(', '))}` : 'aucun gain mesuré'} · ${tag(t.text, t.tone)}${selTag(id)}</div></li>`;
   }).join('');
   const g3 = out.map((id) => {
     const d = rec.decisions.get(id);
@@ -365,16 +392,17 @@ function assocCard(rec) {
     if (d.decision === 'remplacé') why = `${icon('arrow')} remplacé par ${esc(nm(d.by))}`;
     else if (d.decision === 'redondant') why = `${icon('swap')} ${esc(d.text.replace(/^déjà couvert par /, 'recouvre '))}`;
     else why = `${icon('x')} ${esc(d.text)}`;
-    return `<li class="${d.decision === 'bloqué' ? 'is-bad' : ''}"><div class="chips">${chip(id, 'dim')}</div><div class="gline">${why}</div></li>`;
+    return `<li class="${d.decision === 'bloqué' ? 'is-bad' : ''}"><div class="chips">${chip(id, 'dim')}</div><div class="gline">${why}${selTag(id)}</div></li>`;
   }).join('');
   const g = E.groupReserve(idx, sel);
   const unknown = E.pairsOf(idx, sel).filter((p) => p.tech === 'unknown' || p.tech === 'suspected_conflict').length;
   const group = (cls, ic, title, sub, items) => items ? `<div class="agroup ${cls}"><div class="ag-h">${icon(ic)}<b>${title}</b> <span>${sub}</span></div><ul>${items}</ul></div>` : '';
   return `<header class="card-h">${icon('link')}<h2>Associations <span>(vue claire)</span></h2></header>
+    ${group('bad', 'x', 'Bloquant', '(dans votre sélection)', g0)}
     ${group('ok', 'check', 'Se complètent', '(relation documentée)', g1)}
     ${group('warn', 'alert', 'En plus', '(option, à vérifier)', g2)}
     ${group('muted', 'minus', 'Écartés', '(redondant, remplacé ou bloqué)', g3)}
-    ${!g1 && !g2 && !g3 ? '<div class="empty">Aucune association à afficher pour ce module.</div>' : ''}
+    ${!g0 && !g1 && !g2 && !g3 ? '<div class="empty">Aucune association à afficher pour ce module.</div>' : ''}
     <div class="reserve">${icon('alert')}<span>${g ? `Ensemble de ${sel.length} mods : non certifié` : 'Moins de 3 mods'} · ${unknown} paire${unknown > 1 ? 's' : ''} sans preuve. Les paires seules ne garantissent pas la stabilité de l'ensemble.</span></div>`;
 }
 
@@ -485,7 +513,7 @@ function profileFacts() {
 function statusbar() {
   const f = profileFacts();
   const s = (n, one, many) => `${n} ${n > 1 ? many : one}`;
-  return `<div class="ppill ${f.blocking ? 'bad' : ''}" title="Profil et version cible">${icon(f.blocking ? 'x' : 'user')}<span>${esc(profile.name)} · ${esc(profile.build)}</span></div>
+  return `<div class="ppill ${f.blocking ? 'bad' : ''}" title="Profil et version cible">${icon(f.blocking ? 'x' : 'user')}<span>${esc(profile.name)}${activePreset() ? ` · ${esc(activePreset().name)}` : ''} · ${esc(profile.build)}</span></div>
     <div class="facts">
       <span>Mods : <b>${profile.selection.length}</b></span>
       <span>${s(f.adds, 'ajout proposé', 'ajouts proposés').replace(/^(\d+)/, '<b>$1</b>')}</span>
@@ -582,6 +610,10 @@ function viewProfil() {
         <h3>Exclus</h3>${list(profile.excluded, 'exclude', 'Réintégrer')}
       </div>
       <div>
+        <h3>Presets</h3>
+        ${presets().map((pr) => `<div class="notice info"><b style="color:var(--text)">${esc(pr.name)}</b> ${activePreset()?.id === pr.id ? tag('actif', 'ok') : ''} — ${esc(pr.description ?? '')}
+          <div style="margin-top:4px">${esc(names(pr.mods))}</div>
+          <div class="row-actions"><button class="btn small" data-preset="${esc(pr.id)}">Appliquer ${esc(pr.name)}</button></div></div>`).join('') || '<div class="empty">Aucun preset.</div>'}
         <h3>Sauvegarde</h3>
         <div class="row-actions">
           <button class="btn" data-export-profile>Exporter le profil (JSON)</button>
@@ -733,6 +765,7 @@ function onClick(e) {
       `<button class="btn primary" data-evo-apply="${d}">Appliquer à la sélection</button>`);
   }
   if (ds.evoApply) { applyCombo(ds.evoApply, recs[ds.evoApply].main.mods); $('#modal').close(); return update(); }
+  if (ds.preset) { applyPreset(ds.preset); return update(); }
   if ('plan' in ds) return openPlan();
   if ('exportPlan' in ds) return download(`mem-plan-${profile.build}.json`, E.preparePlan(idx, profile));
   if ('commitProfile' in ds) {
@@ -770,6 +803,10 @@ function onKey(e) {
 }
 
 function onChange(e) {
+  if (e.target.id === 'preset-select') {
+    if (e.target.value) applyPreset(e.target.value);
+    return update();
+  }
   if (e.target.id === 'build-select') {
     profile.build = e.target.value;
     journal('version', `Version du jeu cible : ${profile.build}.`);

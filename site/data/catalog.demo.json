@@ -1264,5 +1264,26 @@
       "technical_status": "unknown",
       "evidence": "demo-only"
     }
+  ],
+  "presets": [
+    {
+      "id": "essentials",
+      "name": "ESSENTIALS",
+      "description": "Tous les mods réels du catalogue, retenus ou non par le moteur. Mods graphiques d'exemple exclus.",
+      "mods": [
+        "nexus:cyberpunk2077:35436",
+        "nexus:cyberpunk2077:34409",
+        "nexus:cyberpunk2077:27625",
+        "nexus:cyberpunk2077:10395",
+        "nexus:cyberpunk2077:38686",
+        "nexus:cyberpunk2077:40937",
+        "nexus:cyberpunk2077:7233",
+        "nexus:cyberpunk2077:40195",
+        "nexus:cyberpunk2077:24243",
+        "nexus:cyberpunk2077:29008",
+        "nexus:cyberpunk2077:27507",
+        "nexus:cyberpunk2077:35847"
+      ]
+    }
   ]
 }

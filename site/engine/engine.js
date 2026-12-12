@@ -67,6 +67,10 @@ export function validateCatalog(cat) {
     if (r.technical_status && !(r.technical_status in TECH)) errors.push(`${r.id}: statut technique inconnu`);
     if (r.kind === 'replaces' && !r.participants.includes(r.direction)) errors.push(`${r.id}: direction absente`);
   }
+  for (const pr of cat.presets ?? []) {
+    if (!pr.id || !pr.name || !Array.isArray(pr.mods) || !pr.mods.length) errors.push(`preset ${pr.id ?? '?'} : id, nom et mods obligatoires`);
+    for (const m of pr.mods ?? []) if (!mods.has(m)) errors.push(`preset ${pr.name} : mod inconnu ${m}`);
+  }
   for (const d of cat.domains) {
     for (const ic of d.intent?.caps ?? []) {
       if (!caps.has(ic.cap)) errors.push(`${d.id}: capacité d'intention inconnue ${ic.cap}`);
