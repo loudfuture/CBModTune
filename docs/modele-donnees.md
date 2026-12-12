@@ -10,8 +10,9 @@ Fichier : `site/data/catalog.demo.json`. Validé au chargement par `validateCata
 | `frameworks[]` | `id`, `label`. |
 | `domains[]` | `id`, `label`, `module` (nom du module ou null), `intent` : `label`, `caps[]` = `{cap, weight > 0, target 1..3}`. |
 | `capabilities[]` | `id` stable (`population.gangs.motorized`), `domain`, `parent`, `label` sans spoiler, `vanilla` 0..3 ou null, `anchors[4]` (grille propre à la capacité). |
-| `mods[]` | `id` (`nexus:cyberpunk2077:<id>`), `nexus_id`, `name`, `role`, `domains[]`, `release` `{version, game_builds[] ou null = inconnu}`, `requires[]`, `tech_cost` 0..1 ou null, `maintenance` 0..1, `claims[]`. |
+| `mods[]` | `id` (`nexus:cyberpunk2077:<id>`), `nexus_id`, `name`, `role`, `domains[]`, `release` `{version, game_builds[] ou null = inconnu}`, `requires[]` (ou null = non renseigné), `tech_cost` 0..1 ou null, `maintenance` 0..1, `claims[]`. |
 | `claims[]` | `cap`, `op` (add / extend / replace / remove), `level` 0..3 ou **null = non évalué**, `exposure` (frequent / occasional / rare). |
+| `mods[].study` | évaluation de l'utilisateur : `innovation` (échelle `study_scale`), `value`, `source`. Affichée, jamais utilisée dans la note. |
 | `presets[]` | `id`, `name`, `description`, `mods[]` (liste explicite, figée : un mod ajouté au catalogue n'y entre pas tout seul). |
 | `relations[]` | `id`, `participants[]` (≥ 2), `kind` (complements / synergy / overlap / replaces / technical), `direction` (pour replaces), `scope[]`, `reason` (3 à 10 mots), `technical_status`, `evidence`, `effect` (synergie : `{cap, level, exposure}`). |
 

@@ -23,7 +23,7 @@ Aucune étape de build : HTML, CSS et modules ES servis tels quels.
 
 ## Ce qui est utilisable
 
-- **Modules** (Population, Relations, Factions, Graphismes) : cocher/décocher recalcule tout instantanément.
+- **Modules** (Population, Relations, Factions, Graphismes, Criminalité, Carrière, Combat) : cocher/décocher recalcule tout instantanément.
   Le Delta Stats compare la sélection au **profil actuel** ou au **vanilla** ; un clic sur une ligne montre la provenance.
   Chaque mod affiche sa décision (retenu, alternative, option, redondant, remplacé, bloqué) et la raison.
 - **Combinaison recommandée** : mods en pastilles, note démo, trois constats (couverture, complémentarité, technique) ;
@@ -33,8 +33,9 @@ Aucune étape de build : HTML, CSS et modules ES servis tels quels.
 - **Inspecteur d'associations** : deux portées (avec la sélection, toutes les relations), partenaires exacts,
   statut technique, réserve sur les ensembles de 3 mods ou plus.
 - **Presets** (sélecteur en haut) : un preset **impose la liste des mods disponibles** ; la sélection reste
-  **automatique** (combos retenus par le moteur parmi ces mods). ESSENTIALS = les 12 mods réels, mods graphiques
-  d'exemple exclus ; les mods hors preset sont masqués des modules.
+  **automatique** (combos retenus par le moteur parmi ces mods). ESSENTIALS = les 12 mods de départ ; COMPLETE = les
+  18 mods étudiés (§11). Les mods graphiques d'exemple sont exclus des deux ; les mods hors preset sont masqués des modules.
+- **Votre étude** (innovation, valeur ajoutée) est affichée sur chaque mod réel. Elle n'entre pas dans la note du moteur.
 - **Épingler / exclure** un mod ; **version du jeu cible** (2.5 / 2.1) qui bloque les mods non pris en charge.
 - **Préparer le plan** : actions, frameworks requis, blocages, réserves ; export JSON. Le déploiement est interdit
   (fixture). « Enregistrer comme profil actuel » crée un snapshot et une entrée de journal, sans toucher aucun fichier.
@@ -70,4 +71,5 @@ docs/                     cahier des charges, modèle de données
   (voir §12 : pas de scraping, pas d'analyse automatisée sans autorisation).
 - Pas de variantes de mods, pas de détection de l'installation, pas de déploiement.
 - Graphismes : mods **d'exemple** (« … (exemple) », `demo:graphismes:*`, sans page Nexus) en attendant une liste de vrais mods.
-- Domaines hors Population / Relations / Factions / Graphismes : « non évalué ».
+- Domaines Événements, Survie, Mobilité, Économie : « non évalué ».
+- Edgerunner Expanded : ses 9 modules (variantes) ne sont pas modélisés ; niveaux non évalués.

@@ -140,6 +140,10 @@ table.mods tr.mrow.sel td:first-child { box-shadow: inset 3px 0 var(--active); }
 .mcell input { width: 17px; height: 17px; margin: 0; accent-color: var(--ok-2); }
 .mcell .ic { color: var(--muted); }
 .mcell .name { font-weight: 600; }
+.mcell .tag { font-weight: 400; }
+.study { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; color: var(--muted); }
+.study .ic { color: var(--warn); width: 16px; height: 16px; margin-top: 2px; }
+.study b { color: var(--text); }
 .pinmark { color: var(--active); display: inline-flex; }
 .pinmark .ic { width: 14px; height: 14px; color: var(--active); }
 .c-role { color: var(--muted); }
@@ -231,6 +235,7 @@ tr.why-row td { background: var(--active-bg); color: var(--muted); font-size: 13
 .capl li { display: flex; gap: 6px; align-items: center; font-size: 13.5px; }
 .capl .ic { color: var(--muted); width: 16px; height: 16px; }
 .capl b { color: var(--ok); font-weight: 600; }
+.capl b.unk { color: var(--warn); }
 h3.sub { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin: 14px 0 8px; }
 .assoc { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .assoc li { padding: 7px 10px; border: 1px solid var(--line); border-radius: 5px; }

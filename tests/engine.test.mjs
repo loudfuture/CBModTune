@@ -218,8 +218,8 @@ test('Démo Graphismes : à note voisine, le combo aux preuves solides l\'emport
 test('Preset ESSENTIALS : impose la liste des mods, la sélection reste automatique', () => {
   const idx = demo();
   const pr = idx.cat.presets.find((p) => p.name === 'ESSENTIALS');
-  const real = idx.cat.mods.filter((m) => !m.id.startsWith('demo:')).map((m) => m.id).sort();
-  assert.deepEqual([...pr.mods].sort(), real, 'les 12 mods réels, aucun mod d\'exemple');
+  const ids = [35436, 34409, 27625, 10395, 38686, 40937, 7233, 40195, 24243, 29008, 27507, 35847].map((n) => `nexus:cyberpunk2077:${n}`).sort();
+  assert.deepEqual([...pr.mods].sort(), ids, 'les 12 mods d\'origine, aucun mod d\'exemple');
   const prof = P({ pool: pr.mods });
   // Population : le moteur choisit toujours le combo court, pas « tous les mods ».
   const pop = E.recommend(idx, prof, 'population');
@@ -228,4 +228,23 @@ test('Preset ESSENTIALS : impose la liste des mods, la sélection reste automati
   const gfx = E.recommend(idx, prof, 'graphismes');
   assert.equal(gfx.main.mods.length, 0);
   for (const [, d] of gfx.decisions) assert.match(d.text, /hors du preset/);
+});
+
+test('Preset COMPLETE : les 18 mods étudiés, chacun avec son évaluation ; chaque module retient au moins un mod', () => {
+  const idx = demo();
+  const pr = idx.cat.presets.find((p) => p.name === 'COMPLETE');
+  const real = idx.cat.mods.filter((m) => !m.id.startsWith('demo:')).map((m) => m.id).sort();
+  assert.equal(pr.mods.length, 18);
+  assert.deepEqual([...pr.mods].sort(), real);
+  for (const id of pr.mods) assert.ok(idx.mods.get(id).study?.innovation, `évaluation manquante : ${id}`);
+  const prof = P({ pool: pr.mods });
+  for (const d of ['population', 'relations', 'factions', 'criminalite', 'carriere', 'combat']) {
+    assert.ok(E.recommend(idx, prof, d).main.mods.length > 0, `module ${d} vide`);
+  }
+});
+
+test('Combo vide : aucune preuve, il ne gagne pas par défaut contre un mod utile', () => {
+  const idx = mini();
+  const ev = E.evaluate(idx, { build: '2.5' }, [], idx.domains.get('d').intent.caps);
+  assert.equal(ev.E, 0);
 });

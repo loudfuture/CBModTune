@@ -65,6 +65,9 @@ export const CAP_ICON = {
   'relations.companions.conversation': 'chat', 'relations.communications': 'phone',
   'factions.persistence': 'flag', 'factions.extinction': 'skull', 'factions.rivalries': 'crosshair',
   'graphics.lighting': 'sun', 'graphics.weather': 'cloud', 'graphics.textures': 'image', 'graphics.density': 'tree', 'graphics.post': 'sliders',
+  'crime.identification': 'user', 'crime.police': 'shield', 'crime.consequences': 'bookmark',
+  'career.contracts': 'briefcase', 'career.progression': 'trend', 'career.bounty': 'crosshair', 'career.cartheft': 'car',
+  'combat.ai': 'swords', 'combat.traits': 'tag',
   'factions.reputation': 'star', 'factions.affiliation': 'tag', 'story.main': 'book',
 };
 

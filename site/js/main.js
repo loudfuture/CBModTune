@@ -236,6 +236,9 @@ function moduleDeltaGroups(domainId) {
 
 const DECISION_LABEL = { retenu: 'Retenu', option: 'Option', alternative: 'Alternative', redondant: 'Écarté', 'remplacé': 'Remplacé', 'bloqué': 'Bloqué', exclu: 'Exclu', 'non évalué': 'Non évalué' };
 const DECISION_TONE = { retenu: 'ok', option: 'active', alternative: 'warn', redondant: 'muted', 'remplacé': 'muted', 'bloqué': 'bad', exclu: 'muted', 'non évalué': 'warn' };
+const STUDY_TONE = { 'Exceptionnelle': 'ok', 'Très forte': 'ok', 'Forte': 'ok', 'Bonne': 'plain', 'Moyenne': 'plain', 'Faible': 'muted', 'Dépassée': 'muted' };
+const studyTag = (m) => (m.study ? tag(m.study.innovation, STUDY_TONE[m.study.innovation] ?? 'plain', `Innovation selon votre étude : ${m.study.value}`) : '');
+const requiresText = (m) => (m.requires === null || m.requires === undefined ? 'dépendances non renseignées' : `requiert ${m.requires.map((f) => idx.cat.frameworks.find((x) => x.id === f)?.label ?? f).join(', ') || 'rien'}`);
 const modIcon = (id) => CAP_ICON[idx.mods.get(id)?.claims[0]?.cap] ?? 'cube';
 const chip = (id, cls = '') => `<button class="chip ${cls}" data-sheet="${id}" title="Fiche : ${esc(nm(id))}">${icon(modIcon(id))}<span>${esc(nm(id))}</span></button>`;
 
@@ -298,7 +301,7 @@ function modTable(rec) {
     const state = inSel && !inst ? 'ajout proposé' : !inSel && inst ? 'retrait proposé' : inst ? 'installé' : '';
     return `<tr class="mrow${sel ? ' sel' : ''}" data-select="${id}" tabindex="0" aria-selected="${sel}">
         <td class="c-mod"><div class="mcell"><input type="checkbox" data-toggle="${id}" ${inSel ? 'checked' : ''} ${pinned ? 'disabled title="Épinglé"' : ''} aria-label="Proposer ${esc(m.name)}">
-          ${icon(modIcon(id))}<span class="name">${esc(m.name)}</span>${pinned ? `<span class="pinmark" title="Épinglé">${icon('pin')}</span>` : ''}</div></td>
+          ${icon(modIcon(id))}<span class="name">${esc(m.name)}</span>${studyTag(m)}${pinned ? `<span class="pinmark" title="Épinglé">${icon('pin')}</span>` : ''}</div></td>
         <td class="c-role">${esc(m.role)}</td>
         <td class="c-choice"><span class="choice ${DECISION_TONE[d.decision]}">${DECISION_LABEL[d.decision]}</span></td>
       </tr>${sel ? `<tr class="why-row"><td colspan="3">${state ? `${tag(state, state === 'retrait proposé' ? 'warn' : state === 'installé' ? 'plain' : 'active')} ` : ''}${esc(d.text)} <button class="linkbtn" data-sheet="${id}">Fiche et associations ›</button></td></tr>` : ''}`;
@@ -478,7 +481,7 @@ function sheetHtml(id) {
   const dom = m.domains.find((d) => recs[d]) ?? m.domains[0];
   const d = recs[dom]?.decisions.get(id);
   const vs = { supported: tag('version déclarée (démo)', 'ok'), unknown: tag('prise en charge inconnue', 'warn'), unsupported: tag('version non prise en charge', 'bad') }[E.versionStatus(idx, id, profile.build)];
-  const caps = m.claims.map((c) => `<li>${icon(CAP_ICON[c.cap] ?? 'cube')}<span>${esc(E.capLabel(idx, c.cap))}</span><b>${esc(E.levelLabel(c.level))}</b></li>`).join('');
+  const caps = m.claims.map((c) => `<li>${icon(CAP_ICON[c.cap] ?? 'cube')}<span>${esc(E.capLabel(idx, c.cap))}</span><b class="${c.level === null ? 'unk' : ''}">${esc(E.levelLabel(c.level))}</b></li>`).join('');
   const scope = `<span class="seg" role="group" aria-label="Portée">
       <button data-scope="combo" aria-pressed="${ui.scope === 'combo'}">Avec la sélection</button>
       <button data-scope="mod" aria-pressed="${ui.scope === 'mod'}">Toutes ses relations</button></span>`;
@@ -500,7 +503,8 @@ function sheetHtml(id) {
   }
   return `<div class="sheet-top">
       <div>${d ? `<span class="choice ${DECISION_TONE[d.decision]}">${DECISION_LABEL[d.decision]}</span> <span class="sheet-why">${esc(d.text)}</span>` : ''}</div>
-      <div class="sheet-meta">${esc(m.role)} · version ${esc(m.release.version)} · ${vs} · requiert ${esc((m.requires ?? []).map((f) => idx.cat.frameworks.find((x) => x.id === f)?.label ?? f).join(', ') || 'rien')}${m.note ? ` · ${esc(m.note)}` : ''}</div>
+      <div class="sheet-meta">${esc(m.role)} · version ${esc(m.release.version)} · ${vs} · ${esc(requiresText(m))}${m.note ? ` · ${esc(m.note)}` : ''}</div>
+      ${m.study ? `<div class="study">${icon('star')}<span><b>Votre étude</b> · innovation ${studyTag(m)} — ${esc(m.study.value)}</span></div>` : ''}
       <ul class="capl">${caps}</ul>
       <div class="row-actions">
         <button class="btn small" data-toggle-sheet="${id}" ${pinned ? 'disabled' : ''}>${inSel ? 'Retirer de la sélection' : 'Proposer'}</button>

@@ -263,7 +263,8 @@ export function evaluate(idx, ctx, modIds, intentCaps) {
   // reste du profil restent exposées (pairs) et listées dans les réserves.
   const inner = pairs.filter((p) => S.includes(p.a) && S.includes(p.b));
   const items = [...inner.map((p) => TECH[p.tech].weight), ...versions.map((v) => VERSION_EVIDENCE[v.status])];
-  const E = items.length ? round(items.reduce((a, b) => a + b, 0) / items.length) : 1;
+  // Combo vide : aucune preuve à faire valoir (E = 0). Lui donner 1 favorisait le statu quo.
+  const E = items.length ? round(items.reduce((a, b) => a + b, 0) / items.length) : 0;
 
   const unique = uniqueContributions(idx, S, fixed, levels);
   const useless = S.filter((m) => unique.get(m).length === 0 && !pinned.includes(m));
@@ -435,6 +436,9 @@ function lossIfReplaced(idx, main, id) {
 }
 
 function marginalText(idx, main, with_, id, intentCaps = []) {
+  if (with_.score && with_.score.high - with_.score.low > 4 * DECISION_MARGIN && withinMargin(with_, main)) {
+    return `note très incertaine (${fmtScore(with_.score)} contre ${fmtScore(main.score)}) : niveaux non évalués, combo mieux établi préféré`;
+  }
   if (with_.score && main.score && mid(with_.score) > mid(main.score) && withinMargin(with_, main)) {
     const dC = Math.round((with_.C.low - main.C.low) * 100);
     return `${dC > 0 ? `+${dC} pts de couverture, ` : ''}note ${fmtScore(with_.score)} contre ${fmtScore(main.score)} : écart dans la marge d'indécision (±${DECISION_MARGIN}), combo plus court préféré`;
@@ -501,6 +505,7 @@ export function preparePlan(idx, profile) {
     const v = versionStatus(idx, m, profile.build);
     if (v === 'unsupported') blocking.push(`${modName(idx, m)} : version du jeu ${profile.build} non prise en charge`);
     if (v === 'unknown') reserves.push(`${modName(idx, m)} : prise en charge de la version ${profile.build} inconnue`);
+    if (idx.mods.get(m).requires === null || idx.mods.get(m).requires === undefined) reserves.push(`${modName(idx, m)} : dépendances non renseignées`);
   }
   for (const p of pairs) {
     if (p.tech === 'confirmed_conflict') blocking.push(`${modName(idx, p.a)} × ${modName(idx, p.b)} : conflit confirmé`);

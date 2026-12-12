@@ -182,20 +182,82 @@
     {
       "id": "criminalite",
       "label": "Criminalité",
-      "module": null,
-      "intent": null
+      "module": "Criminalité et police",
+      "intent": {
+        "label": "Donner de vraies conséquences aux crimes du joueur",
+        "caps": [
+          {
+            "cap": "crime.police",
+            "weight": 3,
+            "target": 3
+          },
+          {
+            "cap": "crime.consequences",
+            "weight": 2,
+            "target": 3
+          },
+          {
+            "cap": "crime.identification",
+            "weight": 1,
+            "target": 2
+          }
+        ]
+      }
     },
     {
       "id": "carriere",
       "label": "Carrière",
-      "module": null,
-      "intent": null
+      "module": "Carrière",
+      "intent": {
+        "label": "Avoir des activités renouvelables et une progression de métier",
+        "caps": [
+          {
+            "cap": "career.contracts",
+            "weight": 3,
+            "target": 3
+          },
+          {
+            "cap": "career.progression",
+            "weight": 2,
+            "target": 2
+          },
+          {
+            "cap": "career.bounty",
+            "weight": 1,
+            "target": 3
+          },
+          {
+            "cap": "career.cartheft",
+            "weight": 1,
+            "target": 3
+          }
+        ]
+      }
     },
     {
       "id": "combat",
       "label": "Combat",
-      "module": null,
-      "intent": null
+      "module": "Combat",
+      "intent": {
+        "label": "Des affrontements plus variés et plus tactiques",
+        "caps": [
+          {
+            "cap": "combat.ai",
+            "weight": 2,
+            "target": 3
+          },
+          {
+            "cap": "combat.reinforcements",
+            "weight": 2,
+            "target": 3
+          },
+          {
+            "cap": "combat.traits",
+            "weight": 1,
+            "target": 2
+          }
+        ]
+      }
     },
     {
       "id": "survie",
@@ -491,6 +553,123 @@
       ]
     },
     {
+      "id": "crime.identification",
+      "domain": "criminalite",
+      "parent": null,
+      "label": "Identification du joueur",
+      "vanilla": 1,
+      "anchors": [
+        "absente",
+        "immédiate et oubliée",
+        "témoins et signalements",
+        "identité suivie dans le temps"
+      ]
+    },
+    {
+      "id": "crime.police",
+      "domain": "criminalite",
+      "parent": null,
+      "label": "Recherche policière",
+      "vanilla": 1,
+      "anchors": [
+        "absente",
+        "poursuite courte",
+        "recherche organisée",
+        "traque persistante"
+      ]
+    },
+    {
+      "id": "crime.consequences",
+      "domain": "criminalite",
+      "parent": null,
+      "label": "Conséquences durables",
+      "vanilla": 0,
+      "anchors": [
+        "aucune",
+        "amende ponctuelle",
+        "réputation et accès",
+        "conséquences persistantes"
+      ]
+    },
+    {
+      "id": "career.contracts",
+      "domain": "carriere",
+      "parent": null,
+      "label": "Contrats renouvelables",
+      "vanilla": 1,
+      "anchors": [
+        "absents",
+        "liste finie",
+        "renouvelés",
+        "générés et variés"
+      ]
+    },
+    {
+      "id": "career.progression",
+      "domain": "carriere",
+      "parent": null,
+      "label": "Progression professionnelle",
+      "vanilla": 0,
+      "anchors": [
+        "absente",
+        "paliers simples",
+        "rangs et déblocages",
+        "carrière complète"
+      ]
+    },
+    {
+      "id": "career.bounty",
+      "domain": "carriere",
+      "parent": null,
+      "label": "Chasse aux primes",
+      "vanilla": 0,
+      "anchors": [
+        "absente",
+        "cibles ponctuelles",
+        "activité régulière",
+        "métier spécialisé"
+      ]
+    },
+    {
+      "id": "career.cartheft",
+      "domain": "carriere",
+      "parent": null,
+      "label": "Vol automobile",
+      "vanilla": 0,
+      "anchors": [
+        "absent",
+        "vol basique",
+        "activité dédiée",
+        "métier avec outils et risques"
+      ]
+    },
+    {
+      "id": "combat.ai",
+      "domain": "combat",
+      "parent": null,
+      "label": "IA et tactiques ennemies",
+      "vanilla": 1,
+      "anchors": [
+        "inerte",
+        "basique",
+        "tactiques variées",
+        "adaptative"
+      ]
+    },
+    {
+      "id": "combat.traits",
+      "domain": "combat",
+      "parent": null,
+      "label": "Traits d'origine et de faction",
+      "vanilla": 0,
+      "anchors": [
+        "absents",
+        "bonus symboliques",
+        "modificateurs notables",
+        "archétypes complets"
+      ]
+    },
+    {
       "id": "story.main",
       "domain": null,
       "parent": null,
@@ -545,7 +724,12 @@
           "level": 2,
           "exposure": "occasional"
         }
-      ]
+      ],
+      "study": {
+        "innovation": "Exceptionnelle",
+        "value": "Conversations génératives, mémoire et relations évolutives.",
+        "source": "étude utilisateur, 2026-12-12"
+      }
     },
     {
       "id": "nexus:cyberpunk2077:34409",
@@ -584,7 +768,12 @@
           "level": null,
           "exposure": "occasional"
         }
-      ]
+      ],
+      "study": {
+        "innovation": "Forte",
+        "value": "IA sociale intéressante, mais recoupements avec AI Companions.",
+        "source": "étude utilisateur, 2026-12-12"
+      }
     },
     {
       "id": "nexus:cyberpunk2077:27625",
@@ -611,7 +800,12 @@
           "level": 3,
           "exposure": "frequent"
         }
-      ]
+      ],
+      "study": {
+        "innovation": "Forte",
+        "value": "Compagnons physiques, recrutement, équipement et comportements.",
+        "source": "étude utilisateur, 2026-12-12"
+      }
     },
     {
       "id": "nexus:cyberpunk2077:10395",
@@ -646,7 +840,12 @@
           "level": 2,
           "exposure": "occasional"
         }
-      ]
+      ],
+      "study": {
+        "innovation": "Forte",
+        "value": "Gangs motorisés, poursuites, fusillades mobiles. Impact visuel immédiat.",
+        "source": "étude utilisateur, 2026-12-12"
+      }
     },
     {
       "id": "nexus:cyberpunk2077:38686",
@@ -681,7 +880,12 @@
           "level": 2,
           "exposure": "occasional"
         }
-      ]
+      ],
+      "study": {
+        "innovation": "Forte",
+        "value": "Gangs à pied, tempéraments, affrontements spontanés et participation aux combats voisins.",
+        "source": "étude utilisateur, 2026-12-12"
+      }
     },
     {
       "id": "nexus:cyberpunk2077:40937",
@@ -716,7 +920,12 @@
           "level": 2,
           "exposure": "occasional"
         }
-      ]
+      ],
+      "study": {
+        "innovation": "Forte",
+        "value": "Événements imprévisibles avec différents déroulements.",
+        "source": "étude utilisateur, 2026-12-12"
+      }
     },
     {
       "id": "nexus:cyberpunk2077:7233",
@@ -756,7 +965,12 @@
           "level": 2,
           "exposure": "occasional"
         }
-      ]
+      ],
+      "study": {
+        "innovation": "Bonne",
+        "value": "Affiliations et présence accrue des gangs. Nombreux recoupements avec les mods modernes.",
+        "source": "étude utilisateur, 2026-12-12"
+      }
     },
     {
       "id": "nexus:cyberpunk2077:40195",
@@ -783,7 +997,12 @@
           "level": 3,
           "exposure": "frequent"
         }
-      ]
+      ],
+      "study": {
+        "innovation": "Bonne",
+        "value": "Mise en scène sociale des PNJ, sans véritable simulation permanente de leur vie.",
+        "source": "étude utilisateur, 2026-12-12"
+      }
     },
     {
       "id": "nexus:cyberpunk2077:24243",
@@ -818,7 +1037,12 @@
           "level": 2,
           "exposure": "occasional"
         }
-      ]
+      ],
+      "study": {
+        "innovation": "Bonne",
+        "value": "Escalade des affrontements, renforts et interventions des autorités selon le territoire.",
+        "source": "étude utilisateur, 2026-12-12"
+      }
     },
     {
       "id": "nexus:cyberpunk2077:29008",
@@ -859,7 +1083,12 @@
           "level": 2,
           "exposure": "occasional"
         }
-      ]
+      ],
+      "study": {
+        "innovation": "Forte",
+        "value": "Mémoire collective et affaiblissement persistant des factions.",
+        "source": "étude utilisateur, 2026-12-12"
+      }
     },
     {
       "id": "nexus:cyberpunk2077:27507",
@@ -885,7 +1114,12 @@
           "level": 3,
           "exposure": "rare"
         }
-      ]
+      ],
+      "study": {
+        "innovation": "Dépassée",
+        "value": "Remplacé par Night City Remembers.",
+        "source": "étude utilisateur, 2026-12-12"
+      }
     },
     {
       "id": "nexus:cyberpunk2077:35847",
@@ -913,7 +1147,12 @@
           "level": 3,
           "exposure": "occasional"
         }
-      ]
+      ],
+      "study": {
+        "innovation": "Très forte",
+        "value": "Système Nemesis, rivalités individuelles et représailles.",
+        "source": "étude utilisateur, 2026-12-12"
+      }
     },
     {
       "id": "demo:graphismes:lighting",
@@ -1068,6 +1307,217 @@
         }
       ],
       "note": "Mod d'exemple : aucun mod réel derrière ce nom. Coût technique inconnu."
+    },
+    {
+      "id": "nexus:cyberpunk2077:39715",
+      "nexus_id": 39715,
+      "name": "WANTED",
+      "role": "Police et conséquences criminelles",
+      "domains": [
+        "criminalite"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": null,
+      "tech_cost": null,
+      "maintenance": 0.3,
+      "claims": [
+        {
+          "cap": "crime.police",
+          "op": "extend",
+          "level": 3,
+          "exposure": "occasional"
+        },
+        {
+          "cap": "crime.consequences",
+          "op": "extend",
+          "level": 3,
+          "exposure": "occasional"
+        },
+        {
+          "cap": "crime.identification",
+          "op": "extend",
+          "level": 2,
+          "exposure": "occasional"
+        }
+      ],
+      "study": {
+        "innovation": "Forte",
+        "value": "Conséquences policières dépassant le système vanilla.",
+        "source": "étude utilisateur, 2026-12-12"
+      }
+    },
+    {
+      "id": "nexus:cyberpunk2077:39914",
+      "nexus_id": 39914,
+      "name": "NightShift",
+      "role": "Contrats renouvelables et carrière",
+      "domains": [
+        "carriere"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": null,
+      "tech_cost": null,
+      "maintenance": 0.3,
+      "claims": [
+        {
+          "cap": "career.contracts",
+          "op": "extend",
+          "level": 3,
+          "exposure": "frequent"
+        },
+        {
+          "cap": "career.progression",
+          "op": "extend",
+          "level": 3,
+          "exposure": "frequent"
+        },
+        {
+          "cap": "career.bounty",
+          "op": "extend",
+          "level": 2,
+          "exposure": "occasional"
+        },
+        {
+          "cap": "career.cartheft",
+          "op": "extend",
+          "level": 1,
+          "exposure": "occasional"
+        }
+      ],
+      "study": {
+        "innovation": "Bonne",
+        "value": "Générateur polyvalent de contrats et progression professionnelle.",
+        "source": "étude utilisateur, 2026-12-12"
+      }
+    },
+    {
+      "id": "nexus:cyberpunk2077:39609",
+      "nexus_id": 39609,
+      "name": "BOOSTED",
+      "role": "Vol automobile approfondi",
+      "domains": [
+        "carriere"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": null,
+      "tech_cost": null,
+      "maintenance": 0.3,
+      "claims": [
+        {
+          "cap": "career.cartheft",
+          "op": "extend",
+          "level": 3,
+          "exposure": "occasional"
+        }
+      ],
+      "study": {
+        "innovation": "Moyenne",
+        "value": "Vol automobile approfondi, outils spécialisés et antivols.",
+        "source": "étude utilisateur, 2026-12-12"
+      }
+    },
+    {
+      "id": "nexus:cyberpunk2077:39933",
+      "nexus_id": 39933,
+      "name": "Black Ledger",
+      "role": "Chasse aux primes spécialisée",
+      "domains": [
+        "carriere"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": null,
+      "tech_cost": null,
+      "maintenance": 0.3,
+      "claims": [
+        {
+          "cap": "career.bounty",
+          "op": "extend",
+          "level": 3,
+          "exposure": "occasional"
+        }
+      ],
+      "study": {
+        "innovation": "Moyenne",
+        "value": "Chasse aux primes spécialisée. Recoupements avec NightShift.",
+        "source": "étude utilisateur, 2026-12-12"
+      }
+    },
+    {
+      "id": "nexus:cyberpunk2077:38830",
+      "nexus_id": 38830,
+      "name": "Edgerunner Expanded",
+      "role": "Systèmes transversaux (9 modules)",
+      "domains": [
+        "combat"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": null,
+      "tech_cost": null,
+      "maintenance": 0.3,
+      "claims": [
+        {
+          "cap": "combat.ai",
+          "op": "extend",
+          "level": null,
+          "exposure": "occasional"
+        },
+        {
+          "cap": "combat.traits",
+          "op": "extend",
+          "level": null,
+          "exposure": "occasional"
+        }
+      ],
+      "note": "Neuf modules désactivables : les variantes ne sont pas encore modélisées, niveaux non évalués.",
+      "study": {
+        "innovation": "Bonne",
+        "value": "Beaucoup de systèmes, mais nombreux recoupements. Neuf modules désactivables individuellement.",
+        "source": "étude utilisateur, 2026-12-12"
+      }
+    },
+    {
+      "id": "nexus:cyberpunk2077:2217",
+      "nexus_id": 2217,
+      "name": "Lifepath Bonuses and Gang-Corp Traits",
+      "role": "Origines, traits et combat",
+      "domains": [
+        "combat"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": null,
+      "tech_cost": null,
+      "maintenance": 0.3,
+      "claims": [
+        {
+          "cap": "combat.traits",
+          "op": "extend",
+          "level": 2,
+          "exposure": "frequent"
+        }
+      ],
+      "study": {
+        "innovation": "Faible",
+        "value": "Principalement des modificateurs de combat.",
+        "source": "étude utilisateur, 2026-12-12"
+      }
     }
   ],
   "relations": [
@@ -1263,6 +1713,62 @@
       "reason": "météo déjà retouchée par le préréglage",
       "technical_status": "unknown",
       "evidence": "demo-only"
+    },
+    {
+      "id": "r-ns-bl",
+      "participants": [
+        "nexus:cyberpunk2077:39914",
+        "nexus:cyberpunk2077:39933"
+      ],
+      "kind": "overlap",
+      "scope": [
+        "career.bounty"
+      ],
+      "reason": "chasse aux primes couverte par les deux",
+      "technical_status": "unknown",
+      "evidence": "demo-only"
+    },
+    {
+      "id": "r-ns-bo",
+      "participants": [
+        "nexus:cyberpunk2077:39914",
+        "nexus:cyberpunk2077:39609"
+      ],
+      "kind": "overlap",
+      "scope": [
+        "career.cartheft"
+      ],
+      "reason": "vol automobile aussi présent dans NightShift",
+      "technical_status": "unknown",
+      "evidence": "demo-only"
+    },
+    {
+      "id": "r-ee-lp",
+      "participants": [
+        "nexus:cyberpunk2077:38830",
+        "nexus:cyberpunk2077:2217"
+      ],
+      "kind": "overlap",
+      "scope": [
+        "combat.traits"
+      ],
+      "reason": "modificateurs de combat en double",
+      "technical_status": "unknown",
+      "evidence": "demo-only"
+    },
+    {
+      "id": "r-ee-rf",
+      "participants": [
+        "nexus:cyberpunk2077:38830",
+        "nexus:cyberpunk2077:24243"
+      ],
+      "kind": "overlap",
+      "scope": [
+        "combat.ai"
+      ],
+      "reason": "systèmes de combat qui se recoupent",
+      "technical_status": "unknown",
+      "evidence": "demo-only"
     }
   ],
   "presets": [
@@ -1284,6 +1790,40 @@
         "nexus:cyberpunk2077:27507",
         "nexus:cyberpunk2077:35847"
       ]
+    },
+    {
+      "id": "complete",
+      "name": "COMPLETE",
+      "description": "Les 18 mods étudiés (cahier des charges §11).",
+      "mods": [
+        "nexus:cyberpunk2077:35436",
+        "nexus:cyberpunk2077:35847",
+        "nexus:cyberpunk2077:40937",
+        "nexus:cyberpunk2077:29008",
+        "nexus:cyberpunk2077:27625",
+        "nexus:cyberpunk2077:39715",
+        "nexus:cyberpunk2077:38686",
+        "nexus:cyberpunk2077:10395",
+        "nexus:cyberpunk2077:24243",
+        "nexus:cyberpunk2077:40195",
+        "nexus:cyberpunk2077:39914",
+        "nexus:cyberpunk2077:38830",
+        "nexus:cyberpunk2077:7233",
+        "nexus:cyberpunk2077:34409",
+        "nexus:cyberpunk2077:39609",
+        "nexus:cyberpunk2077:39933",
+        "nexus:cyberpunk2077:2217",
+        "nexus:cyberpunk2077:27507"
+      ]
     }
+  ],
+  "study_scale": [
+    "Exceptionnelle",
+    "Très forte",
+    "Forte",
+    "Bonne",
+    "Moyenne",
+    "Faible",
+    "Dépassée"
   ]
 }
