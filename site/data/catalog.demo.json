@@ -1269,7 +1269,7 @@
     {
       "id": "essentials",
       "name": "ESSENTIALS",
-      "description": "Tous les mods réels du catalogue, retenus ou non par le moteur. Mods graphiques d'exemple exclus.",
+      "description": "Les 12 mods réels du catalogue (mods graphiques d'exemple exclus).",
       "mods": [
         "nexus:cyberpunk2077:35436",
         "nexus:cyberpunk2077:34409",

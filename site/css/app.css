@@ -77,6 +77,9 @@ select, input[type=text] { background: var(--card); border: 1px solid var(--line
 .mhead h1 { font-size: 24px; margin: 0; line-height: 1.15; }
 .mhead p { margin: 2px 0 0; color: var(--muted); }
 
+.presetbar { display: flex; align-items: center; gap: 8px; margin: -4px 0 10px; padding: 5px 10px; border: 1px solid var(--active); background: var(--active-bg); border-radius: 5px; font-size: 13px; color: var(--muted); }
+.presetbar .ic { color: var(--active); width: 16px; height: 16px; }
+.presetbar b { color: var(--text); }
 .mgrid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; align-items: start; }
 .mgrid.single { grid-template-columns: minmax(0, 1fr); }
 .why-card { grid-column: 1 / -1; }

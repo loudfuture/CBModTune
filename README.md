@@ -32,8 +32,9 @@ Aucune étape de build : HTML, CSS et modules ES servis tels quels.
   donne l'inspecteur complet.
 - **Inspecteur d'associations** : deux portées (avec la sélection, toutes les relations), partenaires exacts,
   statut technique, réserve sur les ensembles de 3 mods ou plus.
-- **Preset ESSENTIALS** (sélecteur en haut) : les 12 mods réels du catalogue, retenus ou non ; mods graphiques d'exemple exclus.
-  Il contient volontairement 2 blocages (conflit, version) : ils sont signalés, pas contournés.
+- **Presets** (sélecteur en haut) : un preset **impose la liste des mods disponibles** ; la sélection reste
+  **automatique** (combos retenus par le moteur parmi ces mods). ESSENTIALS = les 12 mods réels, mods graphiques
+  d'exemple exclus ; les mods hors preset sont masqués des modules.
 - **Épingler / exclure** un mod ; **version du jeu cible** (2.5 / 2.1) qui bloque les mods non pris en charge.
 - **Préparer le plan** : actions, frameworks requis, blocages, réserves ; export JSON. Le déploiement est interdit
   (fixture). « Enregistrer comme profil actuel » crée un snapshot et une entrée de journal, sans toucher aucun fichier.

@@ -346,6 +346,8 @@ export function recommend(idx, profile, domainId, opts = {}) {
   const excluded = new Map();
   for (const id of moduleIds) {
     if (forced.includes(id)) continue;
+    // Preset : il impose la liste des mods disponibles ; le reste n'est pas candidat.
+    if (Array.isArray(profile.pool) && !profile.pool.includes(id)) { excluded.set(id, { type: 'preset', text: 'hors du preset' }); continue; }
     if (profile.excluded.includes(id)) { excluded.set(id, { type: 'excluded', text: 'exclu par vous' }); continue; }
     if (versionStatus(idx, id, build) === 'unsupported') {
       excluded.set(id, { type: 'version', text: `version du jeu ${build} non prise en charge` }); continue;
@@ -383,7 +385,8 @@ export function recommend(idx, profile, domainId, opts = {}) {
 function explainMod(idx, id, { main, alternatives, excluded, forced, intentCaps, ctx }) {
   if (excluded.has(id)) {
     const x = excluded.get(id);
-    return { decision: x.type === 'excluded' ? 'exclu' : 'bloqué', tone: x.type === 'excluded' ? 'muted' : 'bad', text: x.text };
+    const soft = x.type === 'excluded' || x.type === 'preset';
+    return { decision: soft ? 'exclu' : 'bloqué', tone: soft ? 'muted' : 'bad', text: x.text };
   }
   if (!main) return { decision: 'non évalué', tone: 'warn', text: 'aucun combo évaluable' };
   if (main.mods.includes(id)) {

@@ -52,12 +52,7 @@ function defaultProfile() {
   };
   profile = p;
   journal('création', 'Profil créé. AI Companions déclaré installé et épinglé.');
-  // Point fixe : chaque module dépend du reste du profil ; on itère jusqu'à stabilité.
-  for (let pass = 0; pass < 4; pass++) {
-    const before = [...profile.selection].sort().join();
-    for (const d of intentDomains()) applyCombo(d.id, E.recommend(idx, profile, d.id)?.main?.mods ?? [], false);
-    if ([...profile.selection].sort().join() === before) break;
-  }
+  autoSelect();
   journal('proposition', 'Combos retenus appliqués à la sélection (proposition, rien n\'est installé).');
   return p;
 }
@@ -72,6 +67,7 @@ function sanitizeProfile(p) {
     installed: known(p.installed), selection: known(p.selection), pinned: known(p.pinned), excluded: known(p.excluded),
     journal: Array.isArray(p.journal) ? p.journal.slice(0, 200) : [],
     snapshots: Array.isArray(p.snapshots) ? p.snapshots.slice(0, 50) : [],
+    preset: (idx.cat.presets ?? []).some((x) => x.id === p.preset) ? p.preset : null,
   };
 }
 
@@ -83,17 +79,32 @@ function applyCombo(domainId, mods, log = true) {
 
 // ------------------------------------------------------------ presets
 
+// Un preset IMPOSE LA LISTE des mods disponibles. La sélection reste
+// automatique : le moteur choisit les combos retenus parmi ces mods.
 const presets = () => idx.cat.presets ?? [];
-// Un preset est « actif » quand la sélection contient exactement ses mods (plus les épinglés).
-function activePreset() {
-  return presets().find((pr) => sameSet(profile.selection, uniq([...pr.mods, ...profile.pinned]))) ?? null;
+const activePreset = () => presets().find((x) => x.id === profile.preset) ?? null;
+// Mods disponibles : ceux du preset (plus les épinglés), sinon tout le catalogue.
+const pool = () => (activePreset() ? uniq([...activePreset().mods, ...profile.pinned]) : null);
+const engineProfile = () => ({ ...profile, pool: pool() });
+const visibleIds = (d) => moduleIds(d).filter((id) => !pool() || pool().includes(id));
+
+// Point fixe : chaque module dépend du reste du profil ; on itère jusqu'à stabilité.
+function autoSelect() {
+  for (let pass = 0; pass < 4; pass++) {
+    const before = [...profile.selection].sort().join();
+    for (const d of intentDomains()) applyCombo(d.id, E.recommend(idx, engineProfile(), d.id)?.main?.mods ?? [], false);
+    if ([...profile.selection].sort().join() === before) break;
+  }
 }
+
 function applyPreset(id) {
-  const pr = presets().find((x) => x.id === id);
-  if (!pr) return;
-  profile.selection = uniq([...pr.mods, ...profile.pinned]);
-  profile.excluded = profile.excluded.filter((m) => !pr.mods.includes(m));
-  journal('preset', `Preset ${pr.name} appliqué à la sélection : ${pr.mods.length} mods (proposition, rien n'est installé).`);
+  const pr = presets().find((x) => x.id === id) ?? null;
+  profile.preset = pr?.id ?? null;
+  if (pool()) profile.selection = profile.selection.filter((m) => pool().includes(m));
+  autoSelect();
+  journal('preset', pr
+    ? `Preset ${pr.name} : ${pr.mods.length} mods disponibles ; combos retenus appliqués automatiquement (${profile.selection.length} sélectionnés).`
+    : `Preset retiré : catalogue complet ; combos retenus appliqués automatiquement.`);
 }
 
 // ------------------------------------------------------------ calcul
@@ -101,7 +112,7 @@ function applyPreset(id) {
 function recompute() {
   const t = performance.now();
   recs = {};
-  for (const d of intentDomains()) recs[d.id] = E.recommend(idx, profile, d.id);
+  for (const d of intentDomains()) recs[d.id] = E.recommend(idx, engineProfile(), d.id);
   lastMs = performance.now() - t;
 }
 
@@ -117,10 +128,9 @@ function render() {
   $('#view').innerHTML = views[ui.tab]();
   $('#statusbar').innerHTML = statusbar();
   $('#build-select').value = profile.build;
-  const ap = activePreset();
-  $('#preset-select').innerHTML = `<option value="">${ap ? 'Personnalisé' : 'Personnalisé (sélection actuelle)'}</option>` +
+  $('#preset-select').innerHTML = `<option value="">Aucun (catalogue complet)</option>` +
     presets().map((pr) => `<option value="${esc(pr.id)}">${esc(pr.name)}</option>`).join('');
-  $('#preset-select').value = ap?.id ?? '';
+  $('#preset-select').value = profile.preset ?? '';
   document.querySelectorAll('[data-scroll]').forEach((el) => { if (scrolls[el.dataset.scroll]) el.scrollTop = scrolls[el.dataset.scroll]; });
   if (ui.sheet && $('#modal').open) { const y = $('#modal-body').scrollTop; $('#modal-body').innerHTML = sheetHtml(ui.sheet); $('#modal-body').scrollTop = y; }
 }
@@ -231,6 +241,7 @@ const chip = (id, cls = '') => `<button class="chip ${cls}" data-sheet="${id}" t
 
 function domainState(d) {
   if (!d.intent) return `<span class="dstate" title="Aucune donnée">—</span>`;
+  if (!visibleIds(d.id).length) return `<span class="dstate" title="Aucun mod de ce module dans le preset">—</span>`;
   const sel = profile.selection.filter((id) => moduleIds(d.id).includes(id));
   const rec = recs[d.id];
   if (rec?.main && !sameSet(sel, rec.main.mods)) return `<span class="dstate todo" title="Votre sélection diffère du combo retenu">à décider</span>`;
@@ -255,8 +266,14 @@ function viewModules() {
       <header class="card-h"><h2>Mods du module <span>(rôle et choix)</span></h2><span class="hint">cocher = proposer · rien n'est installé</span></header>
       ${modTable(rec)}
     </section>`;
+  const hidden = moduleIds(ui.domain).length - visibleIds(ui.domain).length;
+  const presetNote = activePreset() && hidden ? `<div class="presetbar">${icon('layers')}<span>Preset <b>${esc(activePreset().name)}</b> : ${visibleIds(ui.domain).length} mod${visibleIds(ui.domain).length > 1 ? 's' : ''} disponible${visibleIds(ui.domain).length > 1 ? 's' : ''} dans ce module, ${hidden} hors preset masqué${hidden > 1 ? 's' : ''}.</span></div>` : '';
+  if (dom.intent && !visibleIds(ui.domain).length) {
+    return `<div class="modules">${nav}<div class="mmain" data-scroll="mmain">${head}${presetNote}<div class="mgrid single">${delta}
+      <section class="card"><div class="empty">Aucun mod de ce module dans le preset ${esc(activePreset()?.name ?? '')}. Choisissez « Aucun » dans Preset pour voir tout le catalogue.</div></section></div></div></div>`;
+  }
   const body = dom.intent
-    ? `<div class="mgrid">
+    ? `${presetNote}<div class="mgrid">
         ${delta}
         <section class="card combo-card">${comboCard(rec)}</section>
         ${mods}
@@ -268,7 +285,7 @@ function viewModules() {
 }
 
 function modTable(rec) {
-  const ids = moduleIds(ui.domain);
+  const ids = visibleIds(ui.domain);
   if (!ids.length) return '<div class="empty">Aucun mod de ce domaine dans le catalogue de démonstration.</div>';
   if (!ui.selectedMod || !ids.includes(ui.selectedMod)) ui.selectedMod = ids[0];
   const decision = (id) => rec?.decisions.get(id) ?? { decision: 'non évalué', tone: 'warn', text: 'domaine sans objectif défini' };
@@ -358,7 +375,7 @@ function alternativesHtml(rec) {
 // ------------------------------------------------------------ associations (vue claire)
 
 function assocCard(rec) {
-  const mine = moduleIds(ui.domain);
+  const mine = visibleIds(ui.domain);
   const sel = profile.selection;
   // 1. Se complètent : relations documentées entre mods sélectionnés, dont au moins un du module.
   const comp = idx.cat.relations.filter((r) => (r.kind === 'complements' || r.kind === 'synergy') &&
@@ -611,7 +628,7 @@ function viewProfil() {
       </div>
       <div>
         <h3>Presets</h3>
-        ${presets().map((pr) => `<div class="notice info"><b style="color:var(--text)">${esc(pr.name)}</b> ${activePreset()?.id === pr.id ? tag('actif', 'ok') : ''} — ${esc(pr.description ?? '')}
+        ${presets().map((pr) => `<div class="notice info"><b style="color:var(--text)">${esc(pr.name)}</b> ${activePreset()?.id === pr.id ? tag('actif', 'ok') : ''} — ${esc(pr.description ?? '')} Le preset fixe la liste des mods disponibles ; le moteur choisit automatiquement les combos parmi eux.
           <div style="margin-top:4px">${esc(names(pr.mods))}</div>
           <div class="row-actions"><button class="btn small" data-preset="${esc(pr.id)}">Appliquer ${esc(pr.name)}</button></div></div>`).join('') || '<div class="empty">Aucun preset.</div>'}
         <h3>Sauvegarde</h3>
@@ -804,7 +821,7 @@ function onKey(e) {
 
 function onChange(e) {
   if (e.target.id === 'preset-select') {
-    if (e.target.value) applyPreset(e.target.value);
+    applyPreset(e.target.value);
     return update();
   }
   if (e.target.id === 'build-select') {

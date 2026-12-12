@@ -215,14 +215,17 @@ test('Démo Graphismes : à note voisine, le combo aux preuves solides l\'emport
   assert.ok(idx.cat.mods.filter((m) => m.domains.includes('graphismes')).every((m) => m.nexus_id === null), 'mods d\'exemple : aucun identifiant réel');
 });
 
-test('Preset ESSENTIALS : tous les mods réels du catalogue, aucun mod d\'exemple', () => {
+test('Preset ESSENTIALS : impose la liste des mods, la sélection reste automatique', () => {
   const idx = demo();
   const pr = idx.cat.presets.find((p) => p.name === 'ESSENTIALS');
   const real = idx.cat.mods.filter((m) => !m.id.startsWith('demo:')).map((m) => m.id).sort();
-  assert.deepEqual([...pr.mods].sort(), real);
-  assert.equal(pr.mods.length, 12);
-  // Appliqué tel quel, le preset contient des blocages : le plan les signale, il ne les contourne pas.
-  const plan = E.preparePlan(idx, P({ selection: pr.mods }));
-  assert.ok(plan.blocking.length >= 2);
-  assert.equal(plan.deployAllowed, false);
+  assert.deepEqual([...pr.mods].sort(), real, 'les 12 mods réels, aucun mod d\'exemple');
+  const prof = P({ pool: pr.mods });
+  // Population : le moteur choisit toujours le combo court, pas « tous les mods ».
+  const pop = E.recommend(idx, prof, 'population');
+  assert.deepEqual(pop.main.mods.map((m) => E.modName(idx, m)).sort(), ['Crowd Gangers', 'Night City Alive']);
+  // Graphismes : aucun mod du preset, tous hors course avec la raison « hors du preset ».
+  const gfx = E.recommend(idx, prof, 'graphismes');
+  assert.equal(gfx.main.mods.length, 0);
+  for (const [, d] of gfx.decisions) assert.match(d.text, /hors du preset/);
 });
