@@ -314,7 +314,13 @@ function pickMain(front) {
   if (!front.length) return null;
   const best = front[0];
   const close = front.filter((e) => e === best || withinMargin(e, best));
-  return close.sort((a, b) => a.mods.length - b.mods.length || mid(b.score) - mid(a.score) || b.E - a.E)[0];
+  const n = Math.min(...close.map((e) => e.mods.length));
+  const pick = close.filter((e) => e.mods.length === n).sort((a, b) => mid(b.score) - mid(a.score))[0];
+  // Parmi les combos de même taille dans la marge du choix : preuves plus
+  // solides, puis moindre incertitude, puis note.
+  const width = (e) => e.score.high - e.score.low;
+  const peers = front.filter((e) => e.mods.length === n && (e === pick || withinMargin(e, pick)));
+  return peers.sort((a, b) => b.E - a.E || width(a) - width(b) || mid(b.score) - mid(a.score))[0];
 }
 function rank(idx, a, b) {
   return mid(b.score) - mid(a.score) || a.mods.length - b.mods.length ||
@@ -400,8 +406,8 @@ function explainMod(idx, id, { main, alternatives, excluded, forced, intentCaps,
     return { decision: 'redondant', tone: 'muted', text: (overlapWith.length ? `déjà couvert par ${overlapWith.join(', ')}` : 'aucun apport net') + alt };
   }
   if (with_.blockers.length) return { decision: 'bloqué', tone: 'bad', text: with_.blockers[0].text };
-  if (alternatives.some((a) => a.mods.includes(id))) return { decision: 'alternative', tone: 'warn', text: marginalText(idx, main, with_, id) };
-  return { decision: 'option', tone: 'warn', text: marginalText(idx, main, with_, id) };
+  if (alternatives.some((a) => a.mods.includes(id))) return { decision: 'alternative', tone: 'warn', text: marginalText(idx, main, with_, id, intentCaps) };
+  return { decision: 'option', tone: 'warn', text: marginalText(idx, main, with_, id, intentCaps) };
 }
 
 function coveringMods(idx, main, id) {
@@ -421,17 +427,21 @@ function lossIfReplaced(idx, main, id) {
   return out;
 }
 
-function marginalText(idx, main, with_, id) {
+function marginalText(idx, main, with_, id, intentCaps = []) {
   if (with_.score && main.score && mid(with_.score) > mid(main.score) && withinMargin(with_, main)) {
     const dC = Math.round((with_.C.low - main.C.low) * 100);
     return `${dC > 0 ? `+${dC} pts de couverture, ` : ''}note ${fmtScore(with_.score)} contre ${fmtScore(main.score)} : écart dans la marge d'indécision (±${DECISION_MARGIN}), combo plus court préféré`;
   }
   const dC = with_.C.low - main.C.low;
   const intentGain = dC > 0.0005;
-  const gains = (with_.unique.get(id) ?? []).map((g) => capLabel(idx, g.cap).toLowerCase());
+  const inIntent = new Set(intentCaps.map((c) => c.cap));
+  const own = with_.unique.get(id) ?? [];
+  const beyond = own.filter((g) => inIntent.has(g.cap)).map((g) => capLabel(idx, g.cap).toLowerCase());
+  const outside = own.filter((g) => !inIntent.has(g.cap)).map((g) => capLabel(idx, g.cap).toLowerCase());
   const parts = [];
   parts.push(intentGain ? `+${Math.round(dC * 100)} pts de couverture` : 'aucun gain sur l\'objectif');
-  if (gains.length && !intentGain) parts.push(`ajoute hors objectif : ${gains.join(', ')}`);
+  if (beyond.length && !intentGain) parts.push(`dépasse la cible : ${beyond.join(', ')}`);
+  if (outside.length && !intentGain) parts.push(`ajoute hors objectif : ${outside.join(', ')}`);
   const costs = [];
   if (with_.E < main.E) costs.push('preuves plus faibles');
   if (with_.P.unknown.includes(id)) costs.push('coût technique inconnu');

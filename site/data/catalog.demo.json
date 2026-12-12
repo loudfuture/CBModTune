@@ -139,6 +139,41 @@
       }
     },
     {
+      "id": "graphismes",
+      "label": "Graphismes",
+      "module": "Graphismes",
+      "intent": {
+        "label": "Rendre Night City plus belle sans alourdir inutilement la machine",
+        "caps": [
+          {
+            "cap": "graphics.lighting",
+            "weight": 3,
+            "target": 3
+          },
+          {
+            "cap": "graphics.weather",
+            "weight": 2,
+            "target": 3
+          },
+          {
+            "cap": "graphics.textures",
+            "weight": 2,
+            "target": 3
+          },
+          {
+            "cap": "graphics.density",
+            "weight": 1,
+            "target": 2
+          },
+          {
+            "cap": "graphics.post",
+            "weight": 1,
+            "target": 2
+          }
+        ]
+      }
+    },
+    {
       "id": "evenements",
       "label": "Événements",
       "module": null,
@@ -388,6 +423,71 @@
         "tenues seulement",
         "territoires lisibles",
         "affiliations jouables"
+      ]
+    },
+    {
+      "id": "graphics.lighting",
+      "domain": "graphismes",
+      "parent": null,
+      "label": "Éclairage",
+      "vanilla": 2,
+      "anchors": [
+        "plat",
+        "basique",
+        "soigné",
+        "réaliste"
+      ]
+    },
+    {
+      "id": "graphics.weather",
+      "domain": "graphismes",
+      "parent": null,
+      "label": "Météo et atmosphère",
+      "vanilla": 2,
+      "anchors": [
+        "fixe",
+        "peu variée",
+        "variée",
+        "variée et dense"
+      ]
+    },
+    {
+      "id": "graphics.textures",
+      "domain": "graphismes",
+      "parent": null,
+      "label": "Textures et modèles",
+      "vanilla": 2,
+      "anchors": [
+        "basse définition",
+        "standard",
+        "détaillés",
+        "haute définition"
+      ]
+    },
+    {
+      "id": "graphics.density",
+      "domain": "graphismes",
+      "parent": null,
+      "label": "Détails du monde",
+      "vanilla": 1,
+      "anchors": [
+        "vide",
+        "clairsemé",
+        "fourni",
+        "foisonnant"
+      ]
+    },
+    {
+      "id": "graphics.post",
+      "domain": "graphismes",
+      "parent": null,
+      "label": "Post-traitement (couleurs, flou, grain)",
+      "vanilla": 2,
+      "anchors": [
+        "brut",
+        "réglage minimal",
+        "réglage soigné",
+        "étalonnage complet"
       ]
     },
     {
@@ -814,6 +914,160 @@
           "exposure": "occasional"
         }
       ]
+    },
+    {
+      "id": "demo:graphismes:lighting",
+      "nexus_id": null,
+      "name": "Éclairage réaliste (exemple)",
+      "role": "Éclairage et ciel",
+      "domains": [
+        "graphismes"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": [
+        "archivexl"
+      ],
+      "tech_cost": 0.5,
+      "maintenance": 0.2,
+      "claims": [
+        {
+          "cap": "graphics.lighting",
+          "op": "extend",
+          "level": 3,
+          "exposure": "frequent"
+        },
+        {
+          "cap": "graphics.post",
+          "op": "extend",
+          "level": 2,
+          "exposure": "frequent"
+        }
+      ],
+      "note": "Mod d'exemple : aucun mod réel derrière ce nom."
+    },
+    {
+      "id": "demo:graphismes:weather",
+      "nexus_id": null,
+      "name": "Météo étendue (exemple)",
+      "role": "Météo et atmosphère",
+      "domains": [
+        "graphismes"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": [
+        "cet"
+      ],
+      "tech_cost": 0.15,
+      "maintenance": 0.2,
+      "claims": [
+        {
+          "cap": "graphics.weather",
+          "op": "extend",
+          "level": 3,
+          "exposure": "occasional"
+        }
+      ],
+      "note": "Mod d'exemple : aucun mod réel derrière ce nom."
+    },
+    {
+      "id": "demo:graphismes:textures",
+      "nexus_id": null,
+      "name": "Textures HD (exemple)",
+      "role": "Textures et modèles",
+      "domains": [
+        "graphismes"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": [
+        "archivexl"
+      ],
+      "tech_cost": 0.45,
+      "maintenance": 0.1,
+      "claims": [
+        {
+          "cap": "graphics.textures",
+          "op": "extend",
+          "level": 3,
+          "exposure": "frequent"
+        }
+      ],
+      "note": "Mod d'exemple : aucun mod réel derrière ce nom. Gourmand en mémoire vidéo."
+    },
+    {
+      "id": "demo:graphismes:density",
+      "nexus_id": null,
+      "name": "Monde plus dense (exemple)",
+      "role": "Végétation, déchets, objets",
+      "domains": [
+        "graphismes"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": [
+        "archivexl"
+      ],
+      "tech_cost": 0.4,
+      "maintenance": 0.2,
+      "claims": [
+        {
+          "cap": "graphics.density",
+          "op": "extend",
+          "level": 3,
+          "exposure": "frequent"
+        }
+      ],
+      "note": "Mod d'exemple : aucun mod réel derrière ce nom."
+    },
+    {
+      "id": "demo:graphismes:preset",
+      "nexus_id": null,
+      "name": "Préréglage visuel tout-en-un (exemple)",
+      "role": "Éclairage, météo et couleurs",
+      "domains": [
+        "graphismes"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": [
+        "cet",
+        "archivexl"
+      ],
+      "tech_cost": null,
+      "maintenance": 0.4,
+      "claims": [
+        {
+          "cap": "graphics.lighting",
+          "op": "extend",
+          "level": 3,
+          "exposure": "frequent"
+        },
+        {
+          "cap": "graphics.weather",
+          "op": "extend",
+          "level": 2,
+          "exposure": "occasional"
+        },
+        {
+          "cap": "graphics.post",
+          "op": "extend",
+          "level": 3,
+          "exposure": "frequent"
+        }
+      ],
+      "note": "Mod d'exemple : aucun mod réel derrière ce nom. Coût technique inconnu."
     }
   ],
   "relations": [
@@ -964,6 +1218,50 @@
         "exposure": "frequent"
       },
       "technical_status": "conditional",
+      "evidence": "demo-only"
+    },
+    {
+      "id": "r-gfx-lt-tx",
+      "participants": [
+        "demo:graphismes:lighting",
+        "demo:graphismes:textures"
+      ],
+      "kind": "complements",
+      "scope": [
+        "graphics.lighting",
+        "graphics.textures"
+      ],
+      "reason": "lumière et matières, rôles distincts",
+      "technical_status": "author_declared_compatible",
+      "evidence": "demo-only"
+    },
+    {
+      "id": "r-gfx-pr-lt",
+      "participants": [
+        "demo:graphismes:preset",
+        "demo:graphismes:lighting"
+      ],
+      "kind": "overlap",
+      "scope": [
+        "graphics.lighting",
+        "graphics.post"
+      ],
+      "reason": "deux réglages d'éclairage concurrents",
+      "technical_status": "suspected_conflict",
+      "evidence": "demo-only"
+    },
+    {
+      "id": "r-gfx-pr-we",
+      "participants": [
+        "demo:graphismes:preset",
+        "demo:graphismes:weather"
+      ],
+      "kind": "overlap",
+      "scope": [
+        "graphics.weather"
+      ],
+      "reason": "météo déjà retouchée par le préréglage",
+      "technical_status": "unknown",
       "evidence": "demo-only"
     }
   ]

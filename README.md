@@ -23,7 +23,7 @@ Aucune étape de build : HTML, CSS et modules ES servis tels quels.
 
 ## Ce qui est utilisable
 
-- **Modules** (Population, Relations, Factions) : cocher/décocher recalcule tout instantanément.
+- **Modules** (Population, Relations, Factions, Graphismes) : cocher/décocher recalcule tout instantanément.
   Le Delta Stats compare la sélection au **profil actuel** ou au **vanilla** ; un clic sur une ligne montre la provenance.
   Chaque mod affiche sa décision (retenu, alternative, option, redondant, remplacé, bloqué) et la raison.
 - **Combinaison recommandée** : mods en pastilles, note démo, trois constats (couverture, complémentarité, technique) ;
@@ -58,11 +58,13 @@ docs/                     cahier des charges, modèle de données
 - **Solidité des preuves E** calculée sur le combo seul (paires internes + versions). Sinon la moyenne
   se dilue quand le profil grossit et la recommandation d'un module dépend de l'ordre de calcul des autres.
   Les paires avec le reste du profil restent affichées et listées dans les réserves du plan.
-- **Marge d'indécision ±2 points** : à note quasi égale, le combo le plus court est retenu.
+- **Marge d'indécision ±2 points** : à note quasi égale, le combo le plus court est retenu ; à taille égale,
+  celui aux preuves les plus solides, puis à l'incertitude la plus faible.
 
 ## Limites
 
 - Données fictives ; aucune relation, version ni coût n'est vérifié. Aucune source Nexus n'est interrogée
   (voir §12 : pas de scraping, pas d'analyse automatisée sans autorisation).
 - Pas de variantes de mods, pas de détection de l'installation, pas de déploiement.
-- Domaines hors Population / Relations / Factions : « non évalué ».
+- Graphismes : mods **d'exemple** (« … (exemple) », `demo:graphismes:*`, sans page Nexus) en attendant une liste de vrais mods.
+- Domaines hors Population / Relations / Factions / Graphismes : « non évalué ».

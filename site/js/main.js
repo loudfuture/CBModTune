@@ -461,7 +461,7 @@ function sheetHtml(id) {
         <button class="btn small" data-toggle-sheet="${id}" ${pinned ? 'disabled' : ''}>${inSel ? 'Retirer de la sélection' : 'Proposer'}</button>
         <button class="btn small" data-pin="${id}">${pinned ? 'Désépingler' : 'Épingler'}</button>
         <button class="btn small" data-exclude="${id}" ${pinned ? 'disabled' : ''}>${excluded ? 'Réintégrer' : 'Exclure'}</button>
-        <a class="btn small" href="https://www.nexusmods.com/cyberpunk2077/mods/${m.nexus_id}" target="_blank" rel="noopener noreferrer">Page Nexus ↗</a>
+        ${m.nexus_id ? `<a class="btn small" href="https://www.nexusmods.com/cyberpunk2077/mods/${m.nexus_id}" target="_blank" rel="noopener noreferrer">Page Nexus ↗</a>` : tag('mod d\'exemple, sans page', 'warn')}
       </div></div>
     <h3 class="sub">Associations ${scope}</h3>${body}`;
 }

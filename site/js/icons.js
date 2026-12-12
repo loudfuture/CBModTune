@@ -40,6 +40,12 @@ const P = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   swap: '<path d="M4 9h14l-4-4M20 15H6l4 4"/>',
+  monitor: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>',
+  cloud: '<path d="M7 18h10a4 4 0 0 0 .6-8A6 6 0 0 0 6.2 9.5 4.3 4.3 0 0 0 7 18z"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9.5" r="1.7"/><path d="m21 16-5-5-9 9"/>',
+  tree: '<path d="M12 3 6 11h3l-4 6h14l-4-6h3z"/><path d="M12 17v4"/>',
+  sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 21c0-4.1 3.4-7 7.5-7s7.5 2.9 7.5 7"/>',
 };
 
@@ -49,7 +55,7 @@ export function icon(name, cls = '') {
 
 export const DOMAIN_ICON = {
   population: 'users', relations: 'heart', factions: 'flag', evenements: 'cube', criminalite: 'shield',
-  carriere: 'briefcase', combat: 'crosshair', survie: 'drop', mobilite: 'car', economie: 'coins',
+  graphismes: 'monitor', carriere: 'briefcase', combat: 'crosshair', survie: 'drop', mobilite: 'car', economie: 'coins',
 };
 
 export const CAP_ICON = {
@@ -58,6 +64,7 @@ export const CAP_ICON = {
   'relations.dialogue.generative': 'chat', 'relations.memory': 'bookmark', 'relations.companions.physical': 'userplus',
   'relations.companions.conversation': 'chat', 'relations.communications': 'phone',
   'factions.persistence': 'flag', 'factions.extinction': 'skull', 'factions.rivalries': 'crosshair',
+  'graphics.lighting': 'sun', 'graphics.weather': 'cloud', 'graphics.textures': 'image', 'graphics.density': 'tree', 'graphics.post': 'sliders',
   'factions.reputation': 'star', 'factions.affiliation': 'tag', 'story.main': 'book',
 };
 

@@ -194,7 +194,7 @@ test('Recommandation stable : appliquer les combos retenus ne change pas les rec
   const idx = demo();
   const AIC = 'nexus:cyberpunk2077:35436';
   const prof = P({ pinned: [AIC], selection: [AIC], installed: [AIC] });
-  const domains = ['relations', 'population', 'factions'];
+  const domains = ['relations', 'population', 'factions', 'graphismes'];
   for (const d of domains) {
     const mine = E.modulesMods(idx, d);
     prof.selection = [...new Set([...prof.selection.filter((x) => !mine.includes(x)), ...E.recommend(idx, prof, d).main.mods])];
@@ -204,4 +204,13 @@ test('Recommandation stable : appliquer les combos retenus ne change pas les rec
     const sel = prof.selection.filter((x) => mine.includes(x)).sort();
     assert.deepEqual(E.recommend(idx, prof, d).main.mods.slice().sort(), sel, `module ${d} stable`);
   }
+});
+
+test('Démo Graphismes : à note voisine, le combo aux preuves solides l\'emporte sur le coût inconnu', () => {
+  const idx = demo();
+  const r = E.recommend(idx, P(), 'graphismes');
+  const names = r.main.mods.map((m) => E.modName(idx, m));
+  assert.ok(names.includes('Éclairage réaliste (exemple)'));
+  assert.ok(!names.includes('Préréglage visuel tout-en-un (exemple)'));
+  assert.ok(idx.cat.mods.filter((m) => m.domains.includes('graphismes')).every((m) => m.nexus_id === null), 'mods d\'exemple : aucun identifiant réel');
 });
