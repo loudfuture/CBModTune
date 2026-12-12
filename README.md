@@ -26,7 +26,10 @@ Aucune étape de build : HTML, CSS et modules ES servis tels quels.
 - **Modules** (Population, Relations, Factions) : cocher/décocher recalcule tout instantanément.
   Le Delta Stats compare la sélection au **profil actuel** ou au **vanilla** ; un clic sur une ligne montre la provenance.
   Chaque mod affiche sa décision (retenu, alternative, option, redondant, remplacé, bloqué) et la raison.
-- **Combo retenu** avec la note détaillée (formule §9, coefficients non calibrés), les alternatives et la comparaison.
+- **Combinaison recommandée** : mods en pastilles, note démo, trois constats (couverture, complémentarité, technique) ;
+  détail de la note et alternatives au clic. Bandeau **« Pourquoi cette combinaison ? »** en trois cartes.
+- **Associations (vue claire)** : se complètent / en plus / écartés. La **fiche d'un mod** (clic sur son nom ou une pastille)
+  donne l'inspecteur complet.
 - **Inspecteur d'associations** : deux portées (avec la sélection, toutes les relations), partenaires exacts,
   statut technique, réserve sur les ensembles de 3 mods ou plus.
 - **Épingler / exclure** un mod ; **version du jeu cible** (2.5 / 2.1) qui bloque les mods non pris en charge.

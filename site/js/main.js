@@ -1,17 +1,17 @@
 // MEM — interface web (phase 0). Toute la logique de décision vit dans
 // engine/engine.js ; ce fichier n'affiche que ce que le moteur calcule.
 import * as E from '../engine/engine.js';
+import { icon, DOMAIN_ICON, CAP_ICON, TAB_ICON } from './icons.js';
 
 const STORE = 'mem.profile.v1';
 const UISTORE = 'mem.ui.v1';
 const PROFILE_SCHEMA = 1;
-const DECISION_ORDER = ['retenu', 'alternative', 'option', 'redondant', 'remplacé', 'bloqué', 'exclu', 'non évalué'];
 
 let idx = null;
 let profile = null;
 let recs = {};
 let lastMs = 0;
-let ui = { tab: 'modules', domain: 'population', baseline: 'current', selectedMod: null, scope: 'combo', expanded: null, scoreDetail: false };
+let ui = { tab: 'modules', domain: 'population', baseline: 'current', selectedMod: null, scope: 'combo', expanded: null, sheet: null };
 
 // ------------------------------------------------------------ utilitaires
 
@@ -103,11 +103,19 @@ function render() {
   $('#statusbar').innerHTML = statusbar();
   $('#build-select').value = profile.build;
   document.querySelectorAll('[data-scroll]').forEach((el) => { if (scrolls[el.dataset.scroll]) el.scrollTop = scrolls[el.dataset.scroll]; });
+  if (ui.sheet && $('#modal').open) { const y = $('#modal-body').scrollTop; $('#modal-body').innerHTML = sheetHtml(ui.sheet); $('#modal-body').scrollTop = y; }
 }
 
 // ------------------------------------------------------------ Delta Stats
+// Barres épaisses : gris = niveau avant, vert = gain, ambre = régression,
+// hachuré = non évalué. Échelle ordinale à 4 crans (absent → majeur) : les
+// séparateurs restent visibles pour ne pas suggérer une mesure continue.
 
-const pos = (l) => `calc(6px + (100% - 12px) * ${l / 3})`;
+const W = (l) => `${(l / 3) * 100}%`;
+
+function levelShort(x) {
+  return x.level === null ? `${E.levelLabel(x.low)}–${E.levelLabel(x.high)}` : E.levelLabel(x.level);
+}
 
 function deltaRow(cap, a, b, opts = {}) {
   const c = idx.caps.get(cap);
@@ -117,45 +125,43 @@ function deltaRow(cap, a, b, opts = {}) {
   if (a.level === null || b.level === null) dir = 'unknown';
   else if (b.level > a.level) dir = 'up';
   else if (b.level < a.level) dir = 'down';
-  const ticks = [0, 1, 2, 3].map((l) => `<span class="tick" style="left:${pos(l)}"></span>`).join('');
-  let segs = '';
   const aL = a.level ?? a.low, bL = b.level ?? b.low;
-  if (dir === 'up') segs = `<span class="seg-up" style="left:${pos(aL)};width:calc((100% - 12px) * ${(bL - aL) / 3})"></span>`;
-  if (dir === 'down') segs = `<span class="seg-down" style="left:${pos(bL)};width:calc((100% - 12px) * ${(aL - bL) / 3})"></span>`;
-  if (b.level === null) segs += `<span class="seg-unk" style="left:${pos(b.low)};width:calc((100% - 12px) * ${(b.high - b.low) / 3})"></span>`;
-  const dots = (dir === 'same' ? '' : `<span class="dot before" style="left:${pos(aL)}"></span>`) + `<span class="dot after ${dir}" style="left:${pos(bL)}"></span>`;
-  const lv = (x) => (x.level === null ? `non évalué (${E.levelLabel(x.low)} à ${E.levelLabel(x.high)})` : E.levelLabel(x.level));
-  const text = {
-    same: `<b>${esc(lv(b))}</b> · inchangé`,
-    up: `${esc(lv(a))} → <b>${esc(lv(b))}</b> <span class="up">▲ gain</span>`,
-    down: `${esc(lv(a))} → <b>${esc(lv(b))}</b> <span class="down">▼ régression</span>`,
-    unknown: `${esc(lv(a))} → <b class="unk">${esc(lv(b))}</b>`,
+  let fill = `<span class="b-base" style="width:${W(Math.min(aL, bL))}"></span>`;
+  if (dir === 'up') fill += `<span class="b-gain" style="left:${W(aL)};width:${W(bL - aL)}"></span>`;
+  if (dir === 'down') fill += `<span class="b-loss" style="left:${W(bL)};width:${W(aL - bL)}"></span>`;
+  if (dir === 'same' && bL > 0) fill = `<span class="b-same" style="width:${W(bL)}"></span>`;
+  if (b.level === null) fill += `<span class="b-unk" style="left:${W(b.low)};width:${W(b.high - b.low)}"></span>`;
+  const values = dir === 'same' ? `<b>${esc(levelShort(b))}</b>` : `${esc(levelShort(a))} → <b>${esc(levelShort(b))}</b>`;
+  const badge = {
+    up: `<span class="dbadge ok" title="+${bL - aL} cran(s) sur l'échelle absent / limité / développé / majeur">+${bL - aL}</span>`,
+    down: `<span class="dbadge warn" title="Régression">−${aL - bL}</span>`,
+    same: `<span class="dbadge muted" title="Inchangé">=</span>`,
+    unknown: `<span class="dbadge warn" title="Non évalué : fourchette">?</span>`,
   }[dir];
-  const title = provenanceTitle(b);
-  return `<button class="drow" data-expand="${esc(key)}" aria-expanded="${open}" title="${esc(title)}">
+  return `<button class="drow ${dir}" data-expand="${esc(key)}" aria-expanded="${open}" title="${esc(provenanceTitle(b))}">
+      <span class="dic">${icon(CAP_ICON[cap] ?? 'cube')}</span>
       <span class="cap">${esc(c.label)}${opts.note ? `<small>${esc(opts.note)}</small>` : ''}</span>
-      <span class="track" aria-hidden="true">${ticks}${segs}${dots}</span>
-      <span class="dtext">${text}</span>
+      <span class="bar" aria-hidden="true">${fill}<i style="left:33.33%"></i><i style="left:66.66%"></i></span>
+      <span class="dval">${values}</span>${badge}
     </button>${open ? provenance(cap, a, b) : ''}`;
 }
 
 function provenanceTitle(l) {
   if (!l.contributors.length) return 'Niveau vanilla, aucun mod';
-  return 'Provenance : ' + l.contributors.map((c) => (c.mod ? nm(c.mod) : names(c.pair))).join(', ');
+  return 'Provenance : ' + l.contributors.map((c) => (c.mod ? nm(c.mod) : names(c.pair))).join(', ') + ' (clic : détail)';
 }
 
 function contribLine(l, c) {
-  const who = c.mod ? nm(c.mod) : `${names(c.pair)} (synergie documentée)`;
+  const who = c.mod ? nm(c.mod) : `${names(c.pair)} (synergie)`;
   const isWinner = l.winners.includes(c);
-  const role = c.level === null ? 'niveau non évalué' : isWinner ? (l.winners.length > 1 ? 'niveau retenu, à égalité' : 'niveau retenu') : 'recoupement, niveau inférieur : non additionné';
-  const exp = c.exposure ? ` · exposition ${E.EXPOSURE_LABELS[c.exposure]}` : '';
-  return `<li><b>${esc(who)}</b> — ${esc(E.levelLabel(c.level))} (${esc(c.op)})${esc(exp)} — ${esc(role)}</li>`;
+  const role = c.level === null ? tag('non évalué', 'warn') : isWinner ? tag('retenu', 'ok') : tag('recoupement, non additionné', 'muted');
+  return `<li><b>${esc(who)}</b> ${esc(E.levelLabel(c.level))} ${role}</li>`;
 }
 
 function provenance(cap, a, b) {
   const c = idx.caps.get(cap);
-  const after = b.contributors.length ? `<ul>${b.contributors.map((x) => contribLine(b, x)).join('')}</ul>` : '<div>Niveau vanilla : aucun mod sélectionné n\'agit sur cette mécanique.</div>';
-  const grid = c.anchor_only ? '' : `<div class="legend">Grille : ${c.anchors.map((t, i) => `${i} ${esc(t)}`).join(' · ')} (ordinale, pas une mesure).</div>`;
+  const after = b.contributors.length ? `<ul>${b.contributors.map((x) => contribLine(b, x)).join('')}</ul>` : '<div>Niveau vanilla : aucun mod ne la modifie.</div>';
+  const grid = c.anchor_only ? '' : `<div class="legend">${c.anchors.map((t, i) => `<b>${E.LEVEL_LABELS[i]}</b> ${esc(t)}`).join(' · ')}</div>`;
   const comp = b.unknownComposition ? '<div class="unk">Composition inconnue : un mod ajoute, un autre retire.</div>' : '';
   return `<div class="prov">${after}${comp}${grid}</div>`;
 }
@@ -172,7 +178,7 @@ function deltaBlock(groups) {
 
 function baselineToggle() {
   return `<span class="seg" role="group" aria-label="Référence de comparaison">
-    <button data-baseline="current" aria-pressed="${ui.baseline === 'current'}" title="Avant = profil actuel (mods déclarés installés)">Profil actuel</button>
+    <button data-baseline="current" aria-pressed="${ui.baseline === 'current'}" title="Avant = profil actuel (mods déclarés installés)">Actuel</button>
     <button data-baseline="vanilla" aria-pressed="${ui.baseline === 'vanilla'}" title="Avant = jeu sans mod">Vanilla</button>
   </span>`;
 }
@@ -181,7 +187,6 @@ function moduleDeltaGroups(domainId) {
   const dom = idx.domains.get(domainId);
   const intentCaps = dom.intent ? dom.intent.caps.map((c) => c.cap) : [];
   const domainCaps = idx.cat.capabilities.filter((c) => c.domain === domainId && !intentCaps.includes(c.id)).map((c) => c.id);
-  // Mécaniques hors domaine touchées par les mods de ce module et modifiées.
   const baseSet = ui.baseline === 'vanilla' ? [] : profile.installed;
   const LA = E.effectiveLevels(idx, baseSet), LB = E.effectiveLevels(idx, profile.selection);
   const touched = uniq(moduleIds(domainId).flatMap((m) => idx.mods.get(m).claims.map((c) => c.cap)));
@@ -191,151 +196,225 @@ function moduleDeltaGroups(domainId) {
     (LA.get(c).low !== LB.get(c).low || LA.get(c).high !== LB.get(c).high) &&
     LB.get(c).contributors.some((x) => mineSel.includes(x.mod)));
   return [
-    { title: dom.intent ? '' : 'Mécaniques du domaine', caps: intentCaps.length ? intentCaps : domainCaps },
+    { title: '', caps: intentCaps.length ? intentCaps : domainCaps },
     { title: 'Autres mécaniques du domaine', caps: intentCaps.length ? domainCaps : [] },
-    { title: 'Hors objectif — visible, ne gonfle pas la note', caps: outside, note: (c) => idx.domains.get(idx.caps.get(c).domain)?.label ?? '' },
-    { title: 'Référence', caps: ['story.main'] },
+    { title: 'Hors objectif', caps: outside, note: (c) => idx.domains.get(idx.caps.get(c).domain)?.label ?? '' },
+    { title: '', caps: ['story.main'] },
   ];
 }
 
 // ------------------------------------------------------------ écran Modules
 
+const DECISION_LABEL = { retenu: 'Retenu', option: 'Option', alternative: 'Alternative', redondant: 'Écarté', 'remplacé': 'Remplacé', 'bloqué': 'Bloqué', exclu: 'Exclu', 'non évalué': 'Non évalué' };
+const DECISION_TONE = { retenu: 'ok', option: 'active', alternative: 'warn', redondant: 'muted', 'remplacé': 'muted', 'bloqué': 'bad', exclu: 'muted', 'non évalué': 'warn' };
+const modIcon = (id) => CAP_ICON[idx.mods.get(id)?.claims[0]?.cap] ?? 'cube';
+const chip = (id, cls = '') => `<button class="chip ${cls}" data-sheet="${id}" title="Fiche : ${esc(nm(id))}">${icon(modIcon(id))}<span>${esc(nm(id))}</span></button>`;
+
 function domainState(d) {
-  if (!d.intent) return `<span class="dstate">non évalué</span>`;
+  if (!d.intent) return `<span class="dstate" title="Aucune donnée">—</span>`;
   const sel = profile.selection.filter((id) => moduleIds(d.id).includes(id));
   const rec = recs[d.id];
-  const todo = rec?.main && !sameSet(sel, rec.main.mods);
-  if (todo) return `<span class="dstate todo" title="Votre sélection diffère du combo retenu">● à décider</span>`;
-  return sel.length ? `<span class="dstate on">● actif</span>` : `<span class="dstate">inactif</span>`;
+  if (rec?.main && !sameSet(sel, rec.main.mods)) return `<span class="dstate todo" title="Votre sélection diffère du combo retenu">à décider</span>`;
+  return sel.length ? `<span class="dstate on" title="Module actif">${sel.length}</span>` : `<span class="dstate">0</span>`;
 }
 
 function viewModules() {
   const dom = idx.domains.get(ui.domain);
   const rec = recs[ui.domain];
-  const left = `<nav class="domains" aria-label="Domaines d'expérience" data-scroll="domains">${idx.cat.domains.map((d) =>
-    `<button data-domain="${d.id}" aria-current="${d.id === ui.domain}" class="${d.intent ? '' : 'none'}"><span class="dlabel">${esc(d.label)}</span>${domainState(d)}</button>`).join('')}</nav>`;
+  const nav = `<nav class="domains" aria-label="Modules d'expérience">
+      <div class="nav-h">Modules <span>(expérience)</span></div>
+      ${idx.cat.domains.map((d) => `<button data-domain="${d.id}" aria-current="${d.id === ui.domain}" class="${d.intent ? '' : 'none'}">${icon(DOMAIN_ICON[d.id])}<span class="dlabel">${esc(d.label)}</span>${domainState(d)}</button>`).join('')}
+    </nav>`;
+  const head = `<div class="mhead">${icon(DOMAIN_ICON[ui.domain], 'big')}<div><h1>${esc(dom.module ?? dom.label)}</h1>
+      <p>${dom.intent ? esc(dom.intent.label) : 'Aucune donnée pour ce domaine dans le catalogue de démonstration.'}</p></div></div>`;
 
-  const center = `<section class="col split">
-    <div class="pane" data-scroll="delta">
-      <h2 class="ph">Delta Stats<span class="sp"></span>${baselineToggle()}</h2>
-      <div class="module-title">${esc(dom.module ?? dom.label)}</div>
-      <p class="intent">${dom.intent ? `Objectif : ${esc(dom.intent.label)}` : 'Aucune donnée pour ce domaine dans le catalogue de démonstration : non évalué.'}</p>
+  const delta = `<section class="card delta-card">
+      <header class="card-h"><h2>Impact sur le jeu <span>(avant → après)</span></h2>${baselineToggle()}</header>
       <div class="delta">${deltaBlock(moduleDeltaGroups(ui.domain))}</div>
-      <div class="legend">○ avant (${ui.baseline === 'vanilla' ? 'vanilla' : 'profil actuel'}) · ● après (sélection) · niveaux ordinaux absent / limité / développé / majeur · clic : provenance</div>
-    </div>
-    <div class="pane" data-scroll="mods">
-      <h2 class="ph">Mods du module<span class="sp"></span><span class="hint" style="text-transform:none;letter-spacing:0;color:var(--faint)">cocher = proposer, rien n'est installé</span></h2>
-      ${modList(rec)}
-    </div>
-  </section>`;
-
-  const right = `<section class="col split">
-    <div class="pane" data-scroll="combo">${comboPanel(rec)}</div>
-    <div class="pane" data-scroll="assoc">${inspector()}</div>
-  </section>`;
-  return `<div class="modules">${left}${center}${right}</div>`;
+    </section>`;
+  const mods = `<section class="card">
+      <header class="card-h"><h2>Mods du module <span>(rôle et choix)</span></h2><span class="hint">cocher = proposer · rien n'est installé</span></header>
+      ${modTable(rec)}
+    </section>`;
+  const body = dom.intent
+    ? `<div class="mgrid">
+        ${delta}
+        <section class="card combo-card">${comboCard(rec)}</section>
+        ${mods}
+        <section class="card">${assocCard(rec)}</section>
+        <section class="card why-card">${whyCard(rec)}</section>
+      </div>`
+    : `<div class="mgrid single">${delta}${mods}</div>`;
+  return `<div class="modules">${nav}<div class="mmain" data-scroll="mmain">${head}${body}</div></div>`;
 }
 
-function modList(rec) {
+function modTable(rec) {
   const ids = moduleIds(ui.domain);
   if (!ids.length) return '<div class="empty">Aucun mod de ce domaine dans le catalogue de démonstration.</div>';
   if (!ui.selectedMod || !ids.includes(ui.selectedMod)) ui.selectedMod = ids[0];
   const decision = (id) => rec?.decisions.get(id) ?? { decision: 'non évalué', tone: 'warn', text: 'domaine sans objectif défini' };
-  const sorted = [...ids].sort((a, b) => DECISION_ORDER.indexOf(decision(a).decision) - DECISION_ORDER.indexOf(decision(b).decision));
-  return `<div class="modlist" role="listbox" aria-label="Mods du module">${sorted.map((id) => {
-    const m = idx.mods.get(id);
-    const d = decision(id);
+  const order = ['retenu', 'option', 'alternative', 'redondant', 'remplacé', 'bloqué', 'exclu', 'non évalué'];
+  const sorted = [...ids].sort((a, b) => order.indexOf(decision(a).decision) - order.indexOf(decision(b).decision));
+  const rows = sorted.map((id) => {
+    const m = idx.mods.get(id), d = decision(id);
     const inSel = profile.selection.includes(id), inst = profile.installed.includes(id), pinned = profile.pinned.includes(id);
-    const state = inSel && inst ? tag('installé', 'plain', 'Déclaré dans le profil actuel') : inSel ? tag('ajout proposé', 'active') : inst ? tag('retrait proposé', 'warn') : '';
-    return `<div class="mrow" role="option" tabindex="0" data-select="${id}" aria-selected="${id === ui.selectedMod}">
-      <input type="checkbox" data-toggle="${id}" ${inSel ? 'checked' : ''} ${pinned ? 'disabled title="Épinglé : désépinglez-le pour le retirer"' : ''} aria-label="Proposer ${esc(m.name)}">
-      <div><span class="name">${esc(m.name)}</span><span class="role">${esc(m.role)}</span></div>
-      <div class="flags">${pinned ? tag('épinglé', 'active') : ''}${state}${tag(d.decision, d.tone)}</div>
-      <div class="why">${esc(d.text)}</div>
-    </div>`;
-  }).join('')}</div>`;
+    const sel = id === ui.selectedMod;
+    const state = inSel && !inst ? 'ajout proposé' : !inSel && inst ? 'retrait proposé' : inst ? 'installé' : '';
+    return `<tr class="mrow${sel ? ' sel' : ''}" data-select="${id}" tabindex="0" aria-selected="${sel}">
+        <td class="c-mod"><div class="mcell"><input type="checkbox" data-toggle="${id}" ${inSel ? 'checked' : ''} ${pinned ? 'disabled title="Épinglé"' : ''} aria-label="Proposer ${esc(m.name)}">
+          ${icon(modIcon(id))}<span class="name">${esc(m.name)}</span>${pinned ? `<span class="pinmark" title="Épinglé">${icon('pin')}</span>` : ''}</div></td>
+        <td class="c-role">${esc(m.role)}</td>
+        <td class="c-choice"><span class="choice ${DECISION_TONE[d.decision]}">${DECISION_LABEL[d.decision]}</span></td>
+      </tr>${sel ? `<tr class="why-row"><td colspan="3">${state ? `${tag(state, state === 'retrait proposé' ? 'warn' : state === 'installé' ? 'plain' : 'active')} ` : ''}${esc(d.text)} <button class="linkbtn" data-sheet="${id}">Fiche et associations ›</button></td></tr>` : ''}`;
+  }).join('');
+  return `<table class="mods"><thead><tr><th>Mod</th><th>Apporte (en bref)</th><th>Choix</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 function techSummary(pairs) {
-  if (!pairs.length) return { tone: 'plain', text: 'aucune association à évaluer' };
+  if (!pairs.length) return { tone: 'plain', text: 'aucune association à évaluer', worst: null };
   const worst = pairs.map((p) => p.tech).sort((a, b) => E.TECH[b].severity - E.TECH[a].severity)[0];
   const undocumented = pairs.filter((p) => p.tech === 'unknown').length;
-  return { tone: E.TECH[worst].tone, text: E.TECH[worst].label + (undocumented ? ` · ${undocumented} paire${undocumented > 1 ? 's' : ''} sans preuve` : '') };
+  return { tone: E.TECH[worst].tone, text: E.TECH[worst].label, undocumented, worst };
 }
 
-function comboPanel(rec) {
-  if (!rec) return `<h2 class="ph">Combo retenu</h2><div class="empty">Non évalué : aucun objectif défini pour ce domaine.</div>`;
-  if (!rec.main) return `<h2 class="ph">Combo retenu</h2><div class="notice bad">Aucun combo viable : ${esc(rec.skippedConflicts[0] ? `conflit confirmé ${names([rec.skippedConflicts[0].conflict.a, rec.skippedConflicts[0].conflict.b])}` : 'contraintes impossibles')}.</div>`;
+const checkLine = (tone, text) => `<li class="${tone}">${icon(tone === 'ok' ? 'check' : tone === 'bad' ? 'x' : tone === 'muted' ? 'minus' : 'alert')}<span>${text}</span></li>`;
+
+function comboCard(rec) {
+  const head = (score) => `<header class="card-h">${icon('trophy')}<h2>Combinaison recommandée</h2>${score}</header>`;
+  if (!rec?.main) return head('') + `<ul class="checks">${checkLine('bad', 'Aucun combo viable : contraintes impossibles.')}</ul>`;
   const m = rec.main;
-  const intentSet = new Set(rec.intent.caps.map((c) => c.cap));
-  const roles = m.mods.map((id) => {
-    const g = (m.unique.get(id) ?? []).filter((x) => intentSet.has(x.cap)).map((x) => E.capLabel(idx, x.cap).toLowerCase());
-    return profile.pinned.includes(id) && !g.length ? `${nm(id)} : épinglé` : `${nm(id)} → ${g.join(', ') || '—'}`;
-  });
-  const shared = rec.intent.caps.filter((c) => m.levels.get(c.cap).contributors.filter((w) => m.mods.includes(w.mod)).length > 1).map((c) => E.capLabel(idx, c.cap).toLowerCase());
-  const why = `Rôles distincts : ${roles.join(' ; ')}.${shared.length ? ` Recoupement sans double comptage sur : ${shared.join(', ')}.` : ''}`;
-  const comboPairs = m.pairs.filter((p) => m.mods.includes(p.a) && m.mods.includes(p.b));
-  const tech = techSummary(comboPairs);
+  const score = m.score ? `<span class="score" title="Note de démonstration, coefficients non calibrés : ni compatibilité ni stabilité">${esc(E.fmtScore(m.score))}<small>/100</small><em>démo</em></span>` : '';
+  const chips = m.mods.map((id) => chip(id, profile.pinned.includes(id) ? 'pinned' : '')).join('<span class="plus">+</span>');
+  const intentSet = rec.intent.caps.map((c) => c.cap);
+  const reached = intentSet.filter((c) => m.levels.get(c).low > (idx.caps.get(c).vanilla ?? 0)).map((c) => E.capLabel(idx, c).toLowerCase());
+  const shared = intentSet.filter((c) => m.levels.get(c).contributors.filter((w) => m.mods.includes(w.mod)).length > 1).map((c) => E.capLabel(idx, c).toLowerCase());
+  const inner = techSummary(m.pairs.filter((p) => m.mods.includes(p.a) && m.mods.includes(p.b)));
   const withProfile = techSummary(m.pairs);
+  const lines = [
+    checkLine(reached.length ? 'ok' : 'warn', `Couvre ${esc(reached.join(', ') || 'rien de plus que le vanilla')}`),
+    shared.length ? checkLine('ok', `Complémentaires — recoupement compté une fois : ${esc(shared.join(', '))}`) : checkLine('ok', 'Complémentaires (rôles différents)'),
+    checkLine(inner.tone === 'ok' && !withProfile.undocumented ? 'ok' : inner.tone === 'bad' ? 'bad' : 'warn',
+      `Technique : ${esc(inner.text)}${withProfile.undocumented ? ` · ${withProfile.undocumented} paire${withProfile.undocumented > 1 ? 's' : ''} avec le profil sans preuve` : ''} <span class="fict">(démo)</span>`),
+  ];
   const sel = profile.selection.filter((id) => moduleIds(ui.domain).includes(id));
   const plus = sel.filter((x) => !m.mods.includes(x)), minus = m.mods.filter((x) => !sel.includes(x));
-  const diff = sameSet(sel, m.mods)
-    ? `<div class="notice info">Votre sélection correspond au combo retenu.</div>`
-    : `<div class="notice warn">Votre sélection diffère du combo retenu${plus.length ? ` : + ${esc(names(plus))}` : ''}${minus.length ? `${plus.length ? ',' : ' :'} − ${esc(names(minus))}` : ''}.
-         <div class="row-actions"><button class="btn small" data-apply="main">Revenir au combo retenu</button><button class="btn small" data-compare-sel>Comparer avec ma sélection</button></div></div>`;
-  const detail = ui.scoreDetail ? scoreDetail(m) : '';
-  const alts = rec.alternatives.length ? `<h2 class="ph" style="margin-top:12px">Alternatives</h2><ul class="alts">${rec.alternatives.map((a, i) => altItem(rec, a, i)).join('')}</ul>` : '';
-  return `<h2 class="ph">Combo retenu<span class="sp"></span><button class="btn small ghost" data-score-detail aria-expanded="${ui.scoreDetail}">${ui.scoreDetail ? 'Masquer la note' : 'Détail de la note'}</button></h2>
-    <div class="combo-names">${esc(names(m.mods))}</div>
-    <div class="combo-meta">${m.mods.length} mod${m.mods.length > 1 ? 's' : ''} · note démo ${esc(E.fmtScore(m.score))}/100 · couverture de l'objectif ${esc(range(m.C.low, m.C.high, pct))}${m.C.exact ? '' : ' (fourchette)'}</div>
-    <p class="combo-why">${esc(why)}</p>
-    <dl class="kv">
-      <dt>Technique (combo)</dt><dd>${tag(tech.text, tech.tone)}</dd>
-      <dt>Avec le profil</dt><dd>${tag(withProfile.text, withProfile.tone)}</dd>
-      <dt>Preuves</dt><dd>démonstration uniquement ${tag('fictif', 'warn')}</dd>
-      <dt>Charge technique</dt><dd>${esc(range(m.P.low, m.P.high, dec2))} sur 1 · maintenance ${esc(dec2(m.M))} <span style="color:var(--faint)">(métrique distincte de l'enrichissement)</span></dd>
-    </dl>
-    ${detail}${!rec.optimal ? '<div class="notice warn">Recherche bornée : optimum non garanti.</div>' : ''}${diff}${alts}`;
+  const diff = sameSet(sel, m.mods) ? '' : `<div class="diffbar">${icon('alert')}<span>Votre sélection diffère${plus.length ? ` : + ${esc(names(plus))}` : ''}${minus.length ? ` − ${esc(names(minus))}` : ''}</span>
+      <button class="btn small" data-apply="main">Revenir</button><button class="btn small" data-compare-sel>Comparer</button></div>`;
+  const links = `<div class="card-links"><button class="linkbtn" data-score-detail>Détail de la note</button>${rec.alternatives.length ? `<button class="linkbtn" data-alternatives>Alternatives (${rec.alternatives.length})</button>` : ''}${!rec.optimal ? tag('optimum non garanti', 'warn') : ''}</div>`;
+  return head(score) + `<div class="chips">${chips}</div><ul class="checks">${lines.join('')}</ul>${diff}${links}`;
 }
 
-function scoreDetail(m) {
+function scoreDetailHtml(m) {
   const w = E.SCORE_WEIGHTS;
   const rows = [
     ['C', 'couverture de l\'objectif', range(m.C.low, m.C.high, dec2), `+${w.C}`],
     ['D', 'profondeur / exposition utile', range(m.D.low, m.D.high, dec2), `+${w.D}`],
-    ['E', 'solidité des preuves', dec2(m.E), `+${w.E}`],
+    ['E', 'solidité des preuves (combo)', dec2(m.E), `+${w.E}`],
     ['R', 'redondance résiduelle', dec2(m.R), `−${w.R}`],
     ['M', 'charge de maintenance', dec2(m.M), `−${w.M}`],
     ['P', 'coût technique estimé', range(m.P.low, m.P.high, dec2), `−${w.P}`],
   ];
-  return `<div class="score-detail notice info">Note = 100 × (somme pondérée), bornée 0–1. Coefficients proposés, <b>non calibrés</b>. Ce n'est ni un pourcentage de compatibilité ni une prédiction de stabilité. Écart ≤ ${E.DECISION_MARGIN} pts : le combo le plus court est préféré.
-    <table>${rows.map((r) => `<tr><td><b>${r[0]}</b></td><td>${esc(r[1])}</td><td class="num">${esc(r[2])}</td><td class="num">${esc(r[3])}</td></tr>`).join('')}</table></div>`;
+  return `<p class="lead">Note = 100 × somme pondérée, bornée à 0–1. Coefficients proposés, <b>non calibrés</b>. Ce n'est ni un pourcentage de compatibilité ni une prédiction de stabilité. Si deux combos sont à ${E.DECISION_MARGIN} points ou moins, le plus court l'emporte. Données de démonstration fictives.</p>
+    <table class="t"><thead><tr><th></th><th>Composante</th><th>Valeur</th><th>Poids</th></tr></thead><tbody>${rows.map((r) => `<tr><td><b>${r[0]}</b></td><td>${esc(r[1])}</td><td class="num">${esc(r[2])}</td><td class="num">${esc(r[3])}</td></tr>`).join('')}</tbody></table>
+    <p class="lead" style="margin-top:10px">Note : <b>${esc(E.fmtScore(m.score))}/100</b> · couverture ${esc(range(m.C.low, m.C.high, pct))}${m.C.exact ? '' : ' (fourchette)'}.</p>`;
 }
 
-function altItem(rec, a, i) {
+function altGainText(rec, mods) {
+  const cmp = E.compare(idx, uniq([...rec.fixed, ...rec.main.mods]), uniq([...rec.fixed, ...mods]));
+  const g = cmp.gains.map((r) => E.capLabel(idx, r.cap).toLowerCase());
+  const l = cmp.losses.map((r) => E.capLabel(idx, r.cap).toLowerCase());
+  return { gains: g, losses: l };
+}
+
+function alternativesHtml(rec) {
+  return `<ul class="alts">${rec.alternatives.map((a, i) => {
+    const added = a.mods.filter((x) => !rec.main.mods.includes(x)), removed = rec.main.mods.filter((x) => !a.mods.includes(x));
+    const { gains, losses } = altGainText(rec, a.mods);
+    return `<li><div class="chips">${a.mods.map((id) => chip(id)).join('<span class="plus">+</span>')}</div>
+      <div class="ad">${added.length ? `+ ${esc(names(added))} ` : ''}${removed.length ? `− ${esc(names(removed))} ` : ''}— ${gains.length ? `gagne : ${esc(gains.join(', '))}` : ''}${gains.length && losses.length ? ' ; ' : ''}${losses.length ? `perd : ${esc(losses.join(', '))}` : ''}${!gains.length && !losses.length ? 'même couverture' : ''} · note ${esc(E.fmtScore(a.score))}</div>
+      <div class="actions"><button class="btn small" data-compare-alt="${i}">Comparer</button><button class="btn small" data-apply="${i}" data-close-after>Appliquer à la sélection</button></div></li>`;
+  }).join('')}</ul>`;
+}
+
+// ------------------------------------------------------------ associations (vue claire)
+
+function assocCard(rec) {
+  const mine = moduleIds(ui.domain);
+  const sel = profile.selection;
+  // 1. Se complètent : relations documentées entre mods sélectionnés, dont au moins un du module.
+  const comp = idx.cat.relations.filter((r) => (r.kind === 'complements' || r.kind === 'synergy') &&
+    r.participants.every((p) => sel.includes(p)) && r.participants.some((p) => mine.includes(p)));
+  // 2. En plus : options et alternatives du module.
+  const extras = mine.filter((id) => ['option', 'alternative'].includes(rec?.decisions.get(id)?.decision) && !sel.includes(id));
+  // 3. Écartés : redondants, remplacés, bloqués, exclus.
+  const out = mine.filter((id) => ['redondant', 'remplacé', 'bloqué', 'exclu'].includes(rec?.decisions.get(id)?.decision) && !sel.includes(id));
+  // Sélectionnés hors combo retenu, signalés avec leur relation au combo.
+  const techTag = (t) => tag(E.TECH[t].label, E.TECH[t].tone);
+  const worstWith = (id, others) => techSummary(others.filter((o) => o !== id).map((o) => E.pairStatus(idx, id, o)));
+
+  const g1 = comp.map((r) => `<li><div class="chips">${r.participants.map((p) => chip(p)).join('<span class="plus">+</span>')}</div>
+      <div class="gline">${esc(r.reason)} · ${techTag(r.technical_status ?? 'unknown')}</div></li>`).join('');
+  const g2 = extras.map((id) => {
+    const { gains } = altGainText(rec, [...rec.main.mods, id]);
+    const t = worstWith(id, rec.main.mods);
+    return `<li><div class="chips">${chip(id)}</div><div class="gline">${gains.length ? `+ ${esc(gains.join(', '))}` : 'aucun gain mesuré'} · ${tag(t.text, t.tone)}</div></li>`;
+  }).join('');
+  const g3 = out.map((id) => {
+    const d = rec.decisions.get(id);
+    let why;
+    if (d.decision === 'remplacé') why = `${icon('arrow')} remplacé par ${esc(nm(d.by))}`;
+    else if (d.decision === 'redondant') why = `${icon('swap')} ${esc(d.text.replace(/^déjà couvert par /, 'recouvre '))}`;
+    else why = `${icon('x')} ${esc(d.text)}`;
+    return `<li class="${d.decision === 'bloqué' ? 'is-bad' : ''}"><div class="chips">${chip(id, 'dim')}</div><div class="gline">${why}</div></li>`;
+  }).join('');
+  const g = E.groupReserve(idx, sel);
+  const unknown = E.pairsOf(idx, sel).filter((p) => p.tech === 'unknown' || p.tech === 'suspected_conflict').length;
+  const group = (cls, ic, title, sub, items) => items ? `<div class="agroup ${cls}"><div class="ag-h">${icon(ic)}<b>${title}</b> <span>${sub}</span></div><ul>${items}</ul></div>` : '';
+  return `<header class="card-h">${icon('link')}<h2>Associations <span>(vue claire)</span></h2></header>
+    ${group('ok', 'check', 'Se complètent', '(relation documentée)', g1)}
+    ${group('warn', 'alert', 'En plus', '(option, à vérifier)', g2)}
+    ${group('muted', 'minus', 'Écartés', '(redondant, remplacé ou bloqué)', g3)}
+    ${!g1 && !g2 && !g3 ? '<div class="empty">Aucune association à afficher pour ce module.</div>' : ''}
+    <div class="reserve">${icon('alert')}<span>${g ? `Ensemble de ${sel.length} mods : non certifié` : 'Moins de 3 mods'} · ${unknown} paire${unknown > 1 ? 's' : ''} sans preuve. Les paires seules ne garantissent pas la stabilité de l'ensemble.</span></div>`;
+}
+
+// ------------------------------------------------------------ pourquoi cette combinaison ?
+
+function whyCard(rec) {
+  if (!rec?.main) return '';
   const m = rec.main;
-  const added = a.mods.filter((x) => !m.mods.includes(x)), removed = m.mods.filter((x) => !a.mods.includes(x));
-  const cmp = E.compare(idx, [...rec.fixed, ...m.mods], [...rec.fixed, ...a.mods]);
-  const gains = cmp.gains.map((r) => E.capLabel(idx, r.cap).toLowerCase());
-  const losses = cmp.losses.map((r) => E.capLabel(idx, r.cap).toLowerCase());
-  const parts = [];
-  if (added.length) parts.push(`+ ${names(added)}`);
-  if (removed.length) parts.push(`− ${names(removed)}`);
-  const effect = [gains.length ? `gagne : ${gains.join(', ')}` : '', losses.length ? `perd : ${losses.join(', ')}` : ''].filter(Boolean).join(' ; ') || 'aucune mécanique modifiée';
-  return `<li><div class="an">${esc(names(a.mods))}</div>
-    <div class="ad">${esc(parts.join(' · '))} — ${esc(effect)} · note ${esc(E.fmtScore(a.score))}</div>
-    <div class="actions"><button class="btn small" data-compare-alt="${i}">Comparer</button><button class="btn small" data-apply="${i}">Appliquer à la sélection</button></div></li>`;
+  const caps = rec.intent.caps;
+  const full = caps.filter((c) => m.levels.get(c.cap).low >= c.target).map((c) => E.capLabel(idx, c.cap).toLowerCase());
+  const partial = caps.filter((c) => m.levels.get(c.cap).low < c.target).map((c) => E.capLabel(idx, c.cap).toLowerCase());
+  const shared = caps.filter((c) => m.levels.get(c.cap).contributors.filter((w) => m.mods.includes(w.mod)).length > 1).map((c) => E.capLabel(idx, c.cap).toLowerCase());
+  const cov = Math.round(m.C.low * 100);
+  const card1 = { tone: partial.length ? 'warn' : 'ok', title: `Couverture ${cov} %${m.C.exact ? '' : '+'}`, text: `${full.length ? `Atteint : ${full.join(', ')}.` : ''}${partial.length ? ` Partiel : ${partial.join(', ')}.` : ''}` };
+  const card2 = m.useless.length
+    ? { tone: 'warn', title: 'Redondance', text: `${names(m.useless)} n'apporte rien de propre.` }
+    : { tone: 'ok', title: 'Peu de redondance', text: shared.length ? `Chaque mod a un rôle distinct ; ${shared.join(', ')} compté une fois.` : 'Chaque mod a un rôle distinct.' };
+  let card3;
+  const alt = rec.alternatives.find((a) => a.mods.length > m.mods.length);
+  if (alt) {
+    const add = alt.mods.filter((x) => !m.mods.includes(x));
+    const d = rec.decisions.get(add[0]);
+    const { gains } = altGainText(rec, alt.mods);
+    card3 = { tone: 'ok', title: 'Évolutive', text: `${names(add)} ajouterait ${gains.join(', ') || 'peu'} — écarté : ${(d?.text.split('ne compense pas : ')[1] ?? 'gain trop faible pour son coût')}.` };
+  } else {
+    const opt = moduleIds(ui.domain).find((id) => rec.decisions.get(id)?.decision === 'option');
+    card3 = opt ? { tone: 'ok', title: 'Évolutive', text: `Peut ajouter ${nm(opt)} si vous voulez ${(altGainText(rec, [...m.mods, opt]).gains.join(', ') || 'plus de variété')}.` }
+      : { tone: 'muted', title: 'Pas d\'alternative proche', text: 'Les autres combinaisons sont nettement moins bonnes.' };
+  }
+  const card = (c) => `<div class="why">${icon(c.tone === 'ok' ? 'check' : c.tone === 'muted' ? 'minus' : 'alert', c.tone)}<div><b>${esc(c.title)}</b><p>${esc(c.text)}</p></div></div>`;
+  return `<header class="card-h">${icon('bulb')}<h2>Pourquoi cette combinaison ?</h2></header><div class="whys">${card(card1)}${card(card2)}${card(card3)}</div>`;
 }
 
-// ------------------------------------------------------------ inspecteur d'associations
+// ------------------------------------------------------------ fiche d'un mod (inspecteur complet)
 
 const KIND_TONE = { complements: 'ok', synergy: 'ok', overlap: 'muted', replaces: 'muted', technical: 'plain' };
 
 function relItem(r, focus) {
   const others = r.participants.filter((p) => p !== focus);
-  let pair;
-  if (r.kind === 'replaces') pair = `${nm(r.direction)} → ${names(r.participants.filter((p) => p !== r.direction))}`;
-  else pair = `${nm(focus)} + ${names(others)}`;
+  const pair = r.kind === 'replaces' ? `${nm(r.direction)} → ${names(r.participants.filter((p) => p !== r.direction))}` : `${nm(focus)} + ${names(others)}`;
   const k = E.RELATION_KINDS[r.kind];
   const tech = r.technical_status ?? 'unknown';
   const outside = others.filter((o) => !profile.selection.includes(o));
@@ -348,17 +427,13 @@ function relItem(r, focus) {
   </li>`;
 }
 
-function inspector() {
-  const id = ui.selectedMod;
-  if (!id || !idx.mods.has(id)) return `<h2 class="ph">Associations</h2><div class="empty">Sélectionnez un mod.</div>`;
+function sheetHtml(id) {
   const m = idx.mods.get(id);
-  const pinned = profile.pinned.includes(id), excluded = profile.excluded.includes(id);
-  const inSel = profile.selection.includes(id);
-  const head = `<div class="inspector-head"><span class="nm">${esc(m.name)}</span>
-      <button class="btn small" data-pin="${id}">${pinned ? 'Désépingler' : 'Épingler'}</button>
-      <button class="btn small" data-exclude="${id}" ${pinned ? 'disabled' : ''}>${excluded ? 'Réintégrer' : 'Exclure'}</button>
-      <a class="btn small" href="https://www.nexusmods.com/cyberpunk2077/mods/${m.nexus_id}" target="_blank" rel="noopener noreferrer">Fiche ↗</a></div>
-    <div class="legend" style="margin:-4px 0 8px">Version ${esc(m.release.version)} · jeu ${esc(profile.build)} : ${esc({ supported: 'déclarée prise en charge (démo)', unknown: 'prise en charge inconnue', unsupported: 'non prise en charge' }[E.versionStatus(idx, id, profile.build)])} · requiert ${esc((m.requires ?? []).map((f) => idx.cat.frameworks.find((x) => x.id === f)?.label ?? f).join(', ') || 'rien')}${m.note ? ` · ${esc(m.note)}` : ''}</div>`;
+  const pinned = profile.pinned.includes(id), excluded = profile.excluded.includes(id), inSel = profile.selection.includes(id);
+  const dom = m.domains.find((d) => recs[d]) ?? m.domains[0];
+  const d = recs[dom]?.decisions.get(id);
+  const vs = { supported: tag('version déclarée (démo)', 'ok'), unknown: tag('prise en charge inconnue', 'warn'), unsupported: tag('version non prise en charge', 'bad') }[E.versionStatus(idx, id, profile.build)];
+  const caps = m.claims.map((c) => `<li>${icon(CAP_ICON[c.cap] ?? 'cube')}<span>${esc(E.capLabel(idx, c.cap))}</span><b>${esc(E.levelLabel(c.level))}</b></li>`).join('');
   const scope = `<span class="seg" role="group" aria-label="Portée">
       <button data-scope="combo" aria-pressed="${ui.scope === 'combo'}">Avec la sélection</button>
       <button data-scope="mod" aria-pressed="${ui.scope === 'mod'}">Toutes ses relations</button></span>`;
@@ -370,16 +445,31 @@ function inspector() {
     const undocumented = statuses.filter((s) => !s.documented);
     const items = documented.flatMap((s) => s.rels.map((r) => relItem(r, id)));
     if (undocumented.length) items.push(`<li><div class="pair">Sans association documentée</div><div class="rel">${esc(undocumented.map((s) => nm(s.b)).join(', '))}</div>
-      <div class="tech">Technique : ${tag('inconnu — à vérifier', 'warn')} · aucune preuve ; « aucun conflit connu » ne veut pas dire compatible.</div></li>`);
+      <div class="tech">Technique : ${tag('inconnu — à vérifier', 'warn')} · « aucun conflit connu » ne veut pas dire compatible.</div></li>`);
     const g = E.groupReserve(idx, [id, ...partners]);
-    if (g && g.status !== 'tested_compatible') items.push(`<li><div class="pair">Ensemble de ${partners.length + 1} mods</div><div class="tech">${tag('non certifié', 'warn')} Aucune preuve portant sur l'ensemble : les paires seules ne garantissent pas sa stabilité.</div></li>`);
-    body = `<div class="legend" style="margin-bottom:6px">Référence : sélection actuelle (${partners.length} autre${partners.length > 1 ? 's' : ''} mod${partners.length > 1 ? 's' : ''})${inSel ? '' : ' — si ce mod était ajouté'}.</div>
-      ${items.length ? `<ul class="assoc">${items.join('')}</ul>` : '<div class="empty">Aucun autre mod dans la sélection.</div>'}`;
+    if (g && g.status !== 'tested_compatible') items.push(`<li><div class="pair">Ensemble de ${partners.length + 1} mods</div><div class="tech">${tag('non certifié', 'warn')} Aucune preuve portant sur l'ensemble.</div></li>`);
+    body = `<div class="legend" style="margin-bottom:6px">Référence : sélection actuelle${inSel ? '' : ', si ce mod était ajouté'}.</div><ul class="assoc">${items.join('') || '<li class="empty">Aucun autre mod dans la sélection.</li>'}</ul>`;
   } else {
     const rels = idx.relsByMod.get(id) ?? [];
-    body = rels.length ? `<ul class="assoc">${rels.map((r) => relItem(r, id)).join('')}</ul>` : '<div class="empty">Aucune relation documentée dans le catalogue. Technique : inconnue.</div>';
+    body = rels.length ? `<ul class="assoc">${rels.map((r) => relItem(r, id)).join('')}</ul>` : '<div class="empty">Aucune relation documentée. Technique : inconnue.</div>';
   }
-  return `<h2 class="ph">Associations<span class="sp"></span>${scope}</h2>${head}${body}`;
+  return `<div class="sheet-top">
+      <div>${d ? `<span class="choice ${DECISION_TONE[d.decision]}">${DECISION_LABEL[d.decision]}</span> <span class="sheet-why">${esc(d.text)}</span>` : ''}</div>
+      <div class="sheet-meta">${esc(m.role)} · version ${esc(m.release.version)} · ${vs} · requiert ${esc((m.requires ?? []).map((f) => idx.cat.frameworks.find((x) => x.id === f)?.label ?? f).join(', ') || 'rien')}${m.note ? ` · ${esc(m.note)}` : ''}</div>
+      <ul class="capl">${caps}</ul>
+      <div class="row-actions">
+        <button class="btn small" data-toggle-sheet="${id}" ${pinned ? 'disabled' : ''}>${inSel ? 'Retirer de la sélection' : 'Proposer'}</button>
+        <button class="btn small" data-pin="${id}">${pinned ? 'Désépingler' : 'Épingler'}</button>
+        <button class="btn small" data-exclude="${id}" ${pinned ? 'disabled' : ''}>${excluded ? 'Réintégrer' : 'Exclure'}</button>
+        <a class="btn small" href="https://www.nexusmods.com/cyberpunk2077/mods/${m.nexus_id}" target="_blank" rel="noopener noreferrer">Page Nexus ↗</a>
+      </div></div>
+    <h3 class="sub">Associations ${scope}</h3>${body}`;
+}
+
+function openSheet(id) {
+  ui.sheet = id;
+  ui.selectedMod = idx.mods.get(id)?.domains.includes(ui.domain) ? id : ui.selectedMod;
+  openModal(nm(id), sheetHtml(id));
 }
 
 // ------------------------------------------------------------ pied de fenêtre
@@ -394,20 +484,23 @@ function profileFacts() {
 
 function statusbar() {
   const f = profileFacts();
-  return `<div class="facts">
-      <span>${esc(profile.name)} · jeu ${esc(profile.build)}</span>
-      <span><b>${f.adds}</b> ajout${f.adds > 1 ? 's' : ''} proposé${f.adds > 1 ? 's' : ''}</span>
-      <span><b>${f.removes}</b> retrait${f.removes > 1 ? 's' : ''}</span>
-      <span class="${f.blocking ? 'bad' : ''}"><b>${f.blocking}</b> conflit${f.blocking > 1 ? 's' : ''} bloquant${f.blocking > 1 ? 's' : ''} connu${f.blocking > 1 ? 's' : ''}</span>
-      <span class="${f.unknown ? 'warn' : ''}"><b>${f.unknown}</b> association${f.unknown > 1 ? 's' : ''} sans preuve</span>
-      <span title="Temps de recalcul local de tous les modules">recalcul ${lastMs.toFixed(0)} ms</span>
+  const s = (n, one, many) => `${n} ${n > 1 ? many : one}`;
+  return `<div class="ppill ${f.blocking ? 'bad' : ''}" title="Profil et version cible">${icon(f.blocking ? 'x' : 'user')}<span>${esc(profile.name)} · ${esc(profile.build)}</span></div>
+    <div class="facts">
+      <span>Mods : <b>${profile.selection.length}</b></span>
+      <span>${s(f.adds, 'ajout proposé', 'ajouts proposés').replace(/^(\d+)/, '<b>$1</b>')}</span>
+      <span>${s(f.removes, 'retrait', 'retraits').replace(/^(\d+)/, '<b>$1</b>')}</span>
+      <span class="${f.blocking ? 'bad' : ''}">Conflits bloquants : <b>${f.blocking}</b></span>
+      <span class="${f.unknown ? 'warn' : ''}" title="Paires de mods sans preuve : « aucun conflit connu » ne veut pas dire compatible">Sans preuve : <b>${f.unknown}</b></span>
+      <span class="ms" title="Recalcul local de tous les modules">${lastMs.toFixed(0)} ms</span>
     </div>
-    <div class="buttons"><button class="btn" data-compare-profile>Comparer</button><button class="btn primary" data-plan>Préparer le plan</button></div>`;
+    <div class="buttons"><button class="btn" data-compare-profile>Comparer</button><button class="btn primary" data-plan>${icon('play')}Préparer le plan</button></div>`;
 }
 
 // ------------------------------------------------------------ modales
 
 function openModal(title, body, foot = '') {
+  if (!body.includes('sheet-top')) ui.sheet = null;
   $('#modal-title').textContent = title;
   $('#modal-body').innerHTML = body;
   $('#modal-foot').innerHTML = foot + '<button class="btn" data-close>Fermer</button>';
@@ -593,8 +686,16 @@ function onClick(e) {
   if (ds.baseline) { ui.baseline = ds.baseline; save(); return render(); }
   if (ds.scope) { ui.scope = ds.scope; save(); return render(); }
   if (ds.expand) { ui.expanded = ui.expanded === ds.expand ? null : ds.expand; return render(); }
+  if (ds.sheet) return openSheet(ds.sheet);
+  if (ds.toggleSheet) {
+    const id = ds.toggleSheet, on = !profile.selection.includes(id);
+    profile.selection = on ? uniq([...profile.selection, id]) : profile.selection.filter((x) => x !== id);
+    journal('sélection', `${on ? 'Proposé' : 'Retiré de la proposition'} : ${nm(id)}.`);
+    return update();
+  }
   if (ds.select !== undefined && !e.target.closest('input')) { ui.selectedMod = ds.select; return render(); }
-  if ('scoreDetail' in ds) { ui.scoreDetail = !ui.scoreDetail; return render(); }
+  if ('scoreDetail' in ds) { ui.sheet = null; return openModal('Détail de la note — ' + idx.domains.get(ui.domain).module, scoreDetailHtml(recs[ui.domain].main)); }
+  if ('alternatives' in ds) { ui.sheet = null; return openModal('Alternatives — ' + idx.domains.get(ui.domain).module, alternativesHtml(recs[ui.domain])); }
   if (ds.pin) {
     const id = ds.pin;
     if (profile.pinned.includes(id)) { profile.pinned = profile.pinned.filter((x) => x !== id); journal('épinglage', `Désépinglé : ${nm(id)}.`); }
@@ -658,11 +759,12 @@ function onKey(e) {
   if (row && (e.key === 'Enter' || e.key === ' ') && e.target === row) {
     e.preventDefault();
     if (e.key === ' ') row.querySelector('input[data-toggle]:not(:disabled)')?.click();
-    else { ui.selectedMod = row.dataset.select; render(); document.querySelector(`[data-select="${CSS.escape(row.dataset.select)}"]`)?.focus(); }
+    else openSheet(row.dataset.select);
   }
   if (row && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
     e.preventDefault();
-    const sib = e.key === 'ArrowDown' ? row.nextElementSibling : row.previousElementSibling;
+    let sib = e.key === 'ArrowDown' ? row.nextElementSibling : row.previousElementSibling;
+    while (sib && !sib.dataset.select) sib = e.key === 'ArrowDown' ? sib.nextElementSibling : sib.previousElementSibling;
     if (sib) { ui.selectedMod = sib.dataset.select; render(); document.querySelector(`[data-select="${CSS.escape(sib.dataset.select)}"]`)?.focus(); }
   }
 }
@@ -706,6 +808,8 @@ async function boot() {
   if (savedUi) ui = { ...ui, ...savedUi };
   if (!idx.domains.get(ui.domain)) ui.domain = 'population';
   profile = sanitizeProfile(load(STORE)) ?? defaultProfile();
+  document.querySelectorAll('.tabs button').forEach((b) => { b.innerHTML = icon(TAB_ICON[b.dataset.tab]) + `<span>${b.textContent}</span>`; });
+  $('#modal').addEventListener('close', () => { ui.sheet = null; });
   document.addEventListener('click', onClick);
   document.addEventListener('keydown', onKey);
   document.addEventListener('change', onChange);
