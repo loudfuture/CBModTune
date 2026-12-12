@@ -343,6 +343,7 @@ details summary { cursor: pointer; color: var(--muted); }
   .agroup li { align-items: flex-start; }
   .chip { white-space: normal; text-align: left; }
   .c-role, table.mods th:nth-child(2) { display: none; }
+  .mcell .tag { display: none; }
   table.mods td, table.mods th { padding-left: 8px; padding-right: 8px; }
   .c-mod { width: auto; }
   .choice { min-width: 0; }
