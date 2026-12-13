@@ -98,8 +98,8 @@ en bas de la barre. Le magenta n'habille que la navigation et les boutons d'acti
 
 ## Graphismes : trois modes
 
-Un seul écran de décision : en haut, **Essential** (GPU normal, sans path tracing obligatoire), **Premium Normal**
-et **Premium Full** (GPU premium) ; à gauche les mods retenus (impact visuel /10, ce qu'ils améliorent, FPS/VRAM,
+Un seul écran de décision : en haut, **Beau** (GPU normal, sans path tracing obligatoire), **Superbe**
+et **Spectaculaire** (GPU premium) ; à gauche les mods retenus (impact visuel /10, ce qu'ils améliorent, FPS/VRAM,
 apport en points et dans le combo), les non retenus repliés dessous, puis les priorités (Nova Rain > Nova City 2,
 ETO > HD Reworked, Ultra Plus X > Render Tweaks et LODs) ; à droite le Delta Stats par rapport au jeu de base ;
 en bas, nombre de mods, adéquation GPU, conflits et arbitrages à vérifier, **Appliquer** (ouvre la fenêtre d'installation).

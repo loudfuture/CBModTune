@@ -457,9 +457,9 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     « exclu ». Un mod coché qui bloque l'installation est marqué « Conflit » ou « Incompatible ». Cela vaut pour les
     modules à recommandation ; Graphismes, décidé par modes, indique à la place l'apport de chaque mod retenu dans le
     combo (seul à apporter, partagé, redondant) et ce qu'ajouterait chaque mod non retenu.
-11. **Graphismes par modes** (§2 Variante, §10 étape 2) : trois modes prédéfinis, Essential (GPU normal, sans path
-    tracing obligatoire), Premium Normal et Premium Full (GPU premium). Le mode recommandé dépend du GPU, lu via WebGL
-    si le navigateur le permet, sinon choisi à la main : Premium Normal pour un GPU premium, Essential sinon.
+11. **Graphismes par modes** (§2 Variante, §10 étape 2) : trois modes prédéfinis, Beau (ex-Essential, GPU normal, sans path
+    tracing obligatoire), Superbe (ex-Premium Normal) et Spectaculaire (ex-Premium Full) (GPU premium). Le mode recommandé dépend du GPU, lu via WebGL
+    si le navigateur le permet, sinon choisi à la main : Superbe pour un GPU premium, Beau sinon.
     Les variantes (HD Reworked Balanced / Ultra, Nova City 2 No Custom Rain, Ultra Plus X PTNext, ETO 4K) changent les
     niveaux, sans addition. Priorités affichées en phrases : Nova Rain avant Nova City 2 (avec correction de variante
     en un clic), ETO avant HD Reworked, Ultra Plus X avant Render Tweaks et avant Improved LODs. Impact /10 = estimation
@@ -486,6 +486,12 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
 18. **Navigation** : Vue d'ensemble, Presets et Graphismes en haut, hors de la section Modules. L'onglet Presets
     compare Custom (tous les mods) et chaque preset dans un tableau façon grille tarifaire, avec un ✓ par mod.
 
+19. **Choix par « offres »** : les presets se choisissent uniquement dans l'onglet Presets (plus de menu déroulant en
+    haut ; le menu latéral affiche le preset actif). Presets et modes graphiques utilisent le même composant : une carte
+    cliquable avec nom, phrase, chiffre clé et bouton « Choisir », la carte active en bleu « ton choix actuel ».
+    Les modes graphiques sont renommés Beau / Superbe / Spectaculaire pour ne pas se confondre avec les presets
+    ESSENTIALS / COMPLETE.
+
 ### Non fait / en attente
 
 - NightCoop et SPARKY Protocol : non ajoutés, rôle à confirmer par l'utilisateur.
@@ -495,6 +501,6 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
   - lors d'une mise à jour, ne présenter que les changements utiles (fonction de l'ancien écran Évolution, retiré) ;
   - restauration de l'état précédent (§14) ;
   - vérification réelle des dépendances et de la prise en charge de la version 2.5 (non renseignées pour les mods graphiques) ;
-  - règle derrière « conditionnel » (Cyberpunk Render Tweaks en Premium Full) : aujourd'hui une phrase affichée, sans effet sur le calcul ;
+  - règle derrière « conditionnel » (Cyberpunk Render Tweaks en Spectaculaire) : aujourd'hui une phrase affichée, sans effet sur le calcul ;
   - interface Qt (§13) : le prototype reste web.
 - Identifiants Nexus des 9 mods ajoutés le 13/12/2026 : à fournir par l'utilisateur (affichés « sans lien Nexus »).

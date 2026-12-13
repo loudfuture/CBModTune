@@ -211,9 +211,9 @@ const N = (n) => `nexus:cyberpunk2077:${n}`;
 test('Graphismes : trois modes valides, du plus léger au plus complet', () => {
   const idx = demo();
   const modes = idx.domains.get('graphismes').modes;
-  assert.deepEqual(modes.map((m) => m.name), ['Essential', 'Premium Normal', 'Premium Full']);
+  assert.deepEqual(modes.map((m) => m.name), ['Beau', 'Superbe', 'Spectaculaire']);
   assert.equal(modes[0].gpu, 'normal');
-  assert.ok(!modes[0].mods.some((x) => x.mod === N(10490)), 'Essential : pas de path tracing obligatoire (Ultra Plus X absent)');
+  assert.ok(!modes[0].mods.some((x) => x.mod === N(10490)), 'Beau (essential) : pas de path tracing obligatoire (Ultra Plus X absent)');
   const ids = (m) => m.mods.map((x) => x.mod);
   assert.ok(ids(modes[0]).every((id) => ids(modes[1]).includes(id)) && ids(modes[1]).every((id) => ids(modes[2]).includes(id)), 'chaque mode inclut le précédent');
   for (const m of idx.cat.mods.filter((x) => x.domains.includes('graphismes'))) assert.ok(m.visual?.impact >= 1 && m.visual.impact <= 10, `${m.name} : impact /10`);

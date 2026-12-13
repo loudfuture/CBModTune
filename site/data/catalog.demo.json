@@ -211,7 +211,7 @@
       "modes": [
         {
           "id": "essential",
-          "name": "Essential",
+          "name": "Beau",
           "gpu": "normal",
           "label": "Carte graphique normale",
           "summary": "Change beaucoup l'image, sans exiger la lumière calculée comme en vrai (path tracing).",
@@ -230,7 +230,7 @@
         },
         {
           "id": "premium",
-          "name": "Premium Normal",
+          "name": "Superbe",
           "gpu": "premium",
           "label": "Carte graphique puissante",
           "summary": "Change l'image en profondeur, avec la lumière calculée comme en vrai (path tracing).",
@@ -263,10 +263,10 @@
         },
         {
           "id": "full",
-          "name": "Premium Full",
+          "name": "Spectaculaire",
           "gpu": "premium",
           "label": "Carte graphique puissante",
-          "summary": "Premium Normal, plus les petites finitions utiles.",
+          "summary": "Superbe, plus les petites finitions utiles.",
           "mods": [
             {
               "mod": "nexus:cyberpunk2077:12490",

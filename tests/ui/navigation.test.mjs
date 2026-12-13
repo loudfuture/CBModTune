@@ -56,10 +56,12 @@ describe('interface : navigation', { skip: skip ?? false }, () => {
     assert.deepEqual(page.errors, []);
   });
 
-  test('presets : chaque valeur sans erreur, un preset réduit la liste des mods affichés', async () => {
+  test('presets : choisis dans l\'onglet Presets, un preset réduit la liste des mods affichés', async () => {
     const page = await bench.open();
-    const values = await page.$$eval('#preset-select option', (l) => l.map((o) => o.value));
-    assert.ok(values.includes(''), 'option « aucun preset » attendue');
+    assert.equal(await page.locator('#preset-select').count(), 0, 'plus de menu déroulant des presets en haut');
+    await page.click('[data-tab="presets"]');
+    const values = await page.$$eval('[data-preset]', (l) => l.map((o) => o.dataset.preset));
+    assert.ok(values.includes(''), 'offre Custom attendue');
     assert.ok(values.some((v) => v), 'au moins un preset attendu');
     const domains = await navDomains(page);
     const visibleRows = async () => {
@@ -67,16 +69,20 @@ describe('interface : navigation', { skip: skip ?? false }, () => {
       for (const d of domains) { await goModule(page, d); n += await page.locator('.mrow').count(); }
       return n;
     };
-    await page.selectOption('#preset-select', '');
+    const choose = async (v) => {
+      await page.click('[data-tab="presets"]');
+      await page.click(`[data-preset="${v}"]`);
+      assert.equal(await page.getAttribute(`[data-preset="${v}"]`, 'aria-pressed'), 'true', `offre ${v || 'Custom'} active`);
+    };
     const full = await visibleRows();
     assert.ok(full > 0, 'aucune ligne de mod sans preset');
     for (const v of values.filter(Boolean)) {
-      await page.selectOption('#preset-select', v);
+      await choose(v);
       const n = await visibleRows();
       assert.ok(n < full, `preset ${v} : ${n} mods affichés, attendu moins que ${full}`);
     }
-    await page.selectOption('#preset-select', '');
-    assert.equal(await visibleRows(), full, 'revenir à « aucun preset » rend toute la liste');
+    await choose('');
+    assert.equal(await visibleRows(), full, 'revenir à Custom rend toute la liste');
     assert.deepEqual(page.errors, []);
   });
 });

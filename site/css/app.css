@@ -70,7 +70,7 @@ em { font-style: normal; }
 .topbar { display: flex; align-items: center; gap: 20px; padding: 10px 32px; border-bottom: 1px solid var(--line); }
 .demo-flag { color: var(--warn); font-size: 12.5px; }
 .build { color: var(--faint); display: flex; gap: 8px; align-items: center; font-size: 13px; }
-.build.preset { margin-left: auto; }
+.build { margin-left: auto; }
 select, input[type=text] { background: var(--raise); border: 1px solid var(--line-2); border-radius: 4px; padding: 4px 8px; }
 .body { min-height: 0; overflow: hidden; }
 
@@ -184,14 +184,6 @@ tr.why-row b { color: var(--text); font-weight: 500; }
 /* ---------------------------------------------------------- Graphismes */
 .mhead .gpu { display: flex; align-items: center; gap: 8px; color: var(--faint); font-size: 13px; }
 .mhead .gpu b { color: var(--text); font-weight: 500; }
-.modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--line-2); border-radius: 6px; margin-bottom: 20px; overflow: hidden; }
-.mode { display: grid; gap: 2px; align-content: start; text-align: left; background: none; border: 0; border-top: 2px solid transparent; padding: 12px 18px 14px; cursor: pointer; color: var(--muted); }
-.mode + .mode { border-left: 1px solid var(--line-2); }
-.mode:hover { background: rgba(255, 255, 255, .02); }
-.mode.on { border-top-color: var(--active); background: var(--active-bg); color: var(--text); }
-.mode b { font-size: 16px; font-weight: 600; color: var(--text); }
-.mode-sum { font-size: 13px; }
-.mode-f { font-size: 12.5px; color: var(--faint); margin-top: 4px; }
 .glist { list-style: none; margin: 0; padding: 0; }
 .gmod { display: grid; grid-template-columns: 20px 36px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .gmod input { width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--active); }
@@ -375,16 +367,13 @@ dialog[open] { display: grid; grid-template-rows: auto 1fr auto; }
   .topbar { padding: 8px 16px; flex-wrap: wrap; }
   .body { overflow: visible; }
   .mmain, .page { height: auto; overflow: visible; padding: 20px 16px; }
-  .modes { grid-template-columns: 1fr; }
-  .mode + .mode { border-left: 0; border-top: 1px solid var(--line-2); }
-  .mode.on { border-top-color: var(--active); }
   .mhead { flex-wrap: wrap; }
   .statusbar { position: sticky; bottom: 0; }
 }
 @media (max-width: 560px) {
   .topbar { gap: 6px 10px; }
   .demo-flag { width: 100%; font-size: 12px; }
-  .build, .build.preset { margin-left: 0; flex: 1; min-width: 0; font-size: 12px; gap: 6px; }
+  .build { margin-left: 0; flex: 1; min-width: 0; font-size: 12px; gap: 6px; }
   .build select { flex: 1; min-width: 0; }
   .mhead { align-items: flex-start; }
   .mhead h1 { font-size: 20px; }
@@ -413,4 +402,26 @@ dialog[open] { display: grid; grid-template-rows: auto 1fr auto; }
   .statusbar .facts { gap: 2px 12px; font-size: 12px; }
   .statusbar .buttons .btn { flex: 1; justify-content: center; }
   .modal-foot .btn { flex: 1; justify-content: center; }
+}
+
+/* Offres à choisir : un seul composant pour les presets et les modes graphiques */
+.offers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+.offer { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; height: 100%; text-align: center;
+  background: none; border: 1px solid var(--line-2); border-top: 3px solid var(--line-2); border-radius: 6px; padding: 14px 14px 16px; cursor: pointer; color: var(--muted); font-weight: 400; }
+.offer:hover { border-color: var(--muted); }
+.offer.on { border-color: var(--active); background: var(--active-bg); cursor: default; }
+.oname { font-size: 17px; font-weight: 650; color: var(--text); }
+.opitch { font-size: 13px; line-height: 1.4; flex: 1; }
+.obig { font-size: 30px; font-weight: 600; color: var(--text); line-height: 1.1; margin-top: 6px; }
+.obig small { display: block; font-size: 12px; font-weight: 400; color: var(--faint); }
+.ometa { font-size: 12.5px; color: var(--faint); }
+.ochoose { margin-top: 8px; padding: 5px 22px; border-radius: 4px; border: 1px solid var(--line-2); background: var(--raise); color: var(--text); font-size: 13px; font-weight: 600; }
+.offer:hover .ochoose { border-color: var(--active); color: #fff; background: var(--active); }
+.onow { margin-top: 8px; padding: 5px 0; color: var(--active); font-size: 13px; font-weight: 600; }
+table.ptable th.pcol { padding: 0 6px 12px; border-bottom: 0; vertical-align: stretch; height: 1px; }
+@media (max-width: 860px) { .offers { grid-template-columns: 1fr; } }
+@media (max-width: 560px) {
+  table.ptable .offer { padding: 10px 4px 12px; }
+  table.ptable .oname { font-size: 14px; } table.ptable .opitch { font-size: 11.5px; } table.ptable .obig { font-size: 22px; }
+  table.ptable .ochoose { padding: 4px 8px; font-size: 12px; }
 }

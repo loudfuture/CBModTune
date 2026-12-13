@@ -53,7 +53,7 @@ Les capacités du domaine absentes de `intent.caps` sont affichées (« Autres m
 | Champ | Type | Oblig. | Sens | Validation |
 |---|---|---|---|---|
 | `id` | chaîne | oui | identifiant, mémorisé dans le profil (`gfxMode`). L'interface attend `essential` et `premium` pour la recommandation selon le GPU. | aucune |
-| `name` | chaîne | oui | nom affiché : `Essential`, `Premium Normal`, `Premium Full`. | aucune |
+| `name` | chaîne | oui | nom affiché : `Beau`, `Superbe`, `Spectaculaire` (ids `essential`, `premium`, `full`). | aucune |
 | `label` | chaîne | non | libellé de la classe de GPU (« Normal GPU »). Non affiché actuellement. | aucune |
 | `gpu` | `"normal"` ou `"premium"` | oui | classe de GPU requise. Un mod qui n'apparaît dans aucun mode `normal` est réputé exiger un GPU premium (adéquation GPU de la barre du bas). | aucune |
 | `summary` | chaîne | oui | une phrase sous le nom du mode. | aucune |
@@ -63,8 +63,8 @@ Les capacités du domaine absentes de `intent.caps` sont affichées (« Autres m
 | `mods[].conditional` | chaîne | non | condition à vérifier par l'utilisateur ; affichée « conditionnel » avec la phrase en infobulle. Sans effet sur le calcul. | aucune |
 
 Appliquer un mode remplace les mods du domaine dans la sélection et fixe leurs variantes. Cocher ou décocher ensuite
-donne un « combo personnalisé ». Mode recommandé : Premium Normal (`premium`) si le GPU est premium, sinon Essential
-(`essential`) ; Premium Full n'est jamais recommandé d'office. Un domaine à modes n'est pas passé à `recommend()` par l'interface.
+donne un « combo personnalisé ». Mode recommandé : Superbe (`premium`) si le GPU est premium, sinon Beau
+(`essential`) ; Spectaculaire n'est jamais recommandé d'office. Un domaine à modes n'est pas passé à `recommend()` par l'interface.
 L'écran dédié est aujourd'hui câblé sur le seul domaine `graphismes`.
 
 ## Capacités (`capabilities[]`)

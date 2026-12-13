@@ -185,9 +185,6 @@ function render() {
   $('#view').innerHTML = views[ui.tab]();
   $('#statusbar').innerHTML = statusbar();
   $('#build-select').value = profile.build;
-  $('#preset-select').innerHTML = `<option value="">Custom (tous les mods)</option>` +
-    presets().map((pr) => `<option value="${esc(pr.id)}">${esc(pr.name)}</option>`).join('');
-  $('#preset-select').value = profile.preset ?? '';
   document.querySelectorAll('[data-scroll]').forEach((el) => { if (scrolls[el.dataset.scroll]) el.scrollTop = scrolls[el.dataset.scroll]; });
   if (ui.sheet && $('#modal').open) { const y = $('#modal-body').scrollTop; $('#modal-body').innerHTML = sheetHtml(ui.sheet); $('#modal-body').scrollTop = y; }
 }
@@ -204,7 +201,7 @@ function sidebar() {
   return `<div class="brand"><span class="logo">MEM</span><span class="game">Cyberpunk 2077</span></div>
     <nav class="snav">
       <button class="snav-i" data-tab="impact" ${cur(ui.tab === 'impact')}><span class="lbl">Vue d'ensemble</span></button>
-      <button class="snav-i" data-tab="presets" ${cur(ui.tab === 'presets')}><span class="lbl">Presets</span></button>
+      <button class="snav-i" data-tab="presets" ${cur(ui.tab === 'presets')}><span class="lbl">Presets</span><span class="dn">${esc(activePreset()?.name ?? 'Custom')}</span></button>
       ${gfx.map(navDom).join('')}
       <div class="snav-h">Modules</div>
       ${doms}
@@ -457,6 +454,18 @@ function gfxStatus() {
     <div class="buttons"><button class="btn primary" data-plan>Appliquer</button></div>`;
 }
 
+// Une « offre » à choisir : même composant pour les presets et les modes graphiques.
+// Toute la carte est un bouton ; « Choisir » est visible tant qu'elle n'est pas active.
+function offer({ attr, on, name, pitch, big, bigLabel, meta = '', title = '' }) {
+  return `<button class="offer${on ? ' on' : ''}" ${attr} aria-pressed="${on}"${title ? ` title="${esc(title)}"` : ''}>
+      <span class="oname">${esc(name)}</span>
+      <span class="opitch">${esc(pitch)}</span>
+      <span class="obig">${big}<small>${esc(bigLabel)}</small></span>
+      ${meta ? `<span class="ometa">${meta}</span>` : ''}
+      <span class="${on ? 'onow' : 'ochoose'}">${on ? '✓ ton choix actuel' : 'Choisir'}</span>
+    </button>`;
+}
+
 function viewGraphics() {
   const dom = idx.domains.get(GFX);
   const cur = currentMode(), rec = recommendedMode(), tier = gpuTier(), gpu = detectGpu();
@@ -464,9 +473,8 @@ function viewGraphics() {
   const L = E.effectiveLevels(idx, profile.selection, profile.variants);
   const fits = (md) => !tier || md.gpu === 'normal' || tier === 'premium';
   const card = (g) => (g === 'premium' ? 'très puissante' : 'normale');
-  const modes = gfxModes().map((md) => `<button class="mode ${cur?.id === md.id ? 'on' : ''}" data-mode="${md.id}" aria-pressed="${cur?.id === md.id}">
-      <b>${esc(md.name)}</b><span class="mode-sum">${esc(md.summary)}</span>
-      <span class="mode-f">${md.mods.length} mods · carte graphique ${card(md.gpu)}${md.id === rec ? ' · <em class="ok">conseillé pour toi</em>' : ''}${!fits(md) ? ' · <em class="warn">carte trop faible</em>' : ''}</span></button>`).join('');
+  const modes = gfxModes().map((md) => offer({ attr: `data-mode="${md.id}"`, on: cur?.id === md.id, name: md.name, pitch: md.summary, big: md.mods.length, bigLabel: 'mods',
+    meta: `carte graphique ${card(md.gpu)}${md.id === rec ? ' · <em class="ok">conseillé pour toi</em>' : ''}${!fits(md) ? ' · <em class="warn">carte trop faible</em>' : ''}` })).join('');
   const gpuLine = `<label class="gpu" title="GPU">Carte graphique ${gpu ? `<b>${esc(gpu.name)}</b>` : '<span class="faint">non trouvée</span>'}
       <select id="gpu-select" aria-label="Puissance de la carte graphique"><option value="auto" ${profile.gpu === 'auto' ? 'selected' : ''}>${gpu ? `auto : ${gpu.tier === 'premium' ? 'très puissante' : 'normale'}` : 'choisir…'}</option><option value="normal" ${profile.gpu === 'normal' ? 'selected' : ''}>Normale</option><option value="premium" ${profile.gpu === 'premium' ? 'selected' : ''}>Très puissante (path tracing)</option></select></label>`;
   const custom = cur ? '' : `<p class="note">Ton propre mélange${profile.gfxMode ? `, parti de ${esc(modeName(profile.gfxMode))}. <button class="linkbtn" data-mode="${profile.gfxMode}">Revenir au mode ${esc(modeName(profile.gfxMode))}</button>` : '.'}</p>`;
@@ -477,8 +485,8 @@ function viewGraphics() {
   return `<div class="modules"><div class="mmain gfx" data-scroll="mmain">
     <header class="mhead"><div><h1>${esc(dom.module)}</h1><p>Objectif : ${esc(dom.intent.label)}</p></div>${gpuLine}</header>
     ${helpBox(true)}
-    <p class="intro">Un mode est un groupe de mods tout prêt. Choisis-en un.</p>
-    <div class="modes">${modes}</div>
+    <p class="intro">Clique sur un mode pour le choisir. Un mode est un groupe de mods graphiques tout prêt.</p>
+    <div class="offers">${modes}</div>
     ${custom}
     <div class="mlayout">
       <section class="sec"><h2>Mods choisis <span>${sel.length}</span></h2>
@@ -821,12 +829,7 @@ function viewPresets() {
     const cost = costOf(sel);
     return { ...o, on: (profile.preset ?? '') === o.id, auto: sel.filter((m) => !gfx.includes(m)).length, cost };
   });
-  const th = cols.map((c) => `<th class="pcol${c.on ? ' on' : ''}" scope="col"${c.description ? ` title="${esc(c.description)}"` : ''}>
-      <div class="pname">${esc(c.name)}</div>
-      <div class="ppitch">${esc(PITCH[c.id] ?? '')}</div>${c.description ? `<div class="pdesc">${esc(c.description)}</div>` : ''}
-      <div class="pbig">${c.mods.length}<small>mods au choix</small></div>
-    </th>`).join('');
-  const act = cols.map((c) => `<th class="pact${c.on ? ' on' : ''}">${c.on ? '<span class="pnow">ton choix actuel</span>' : `<button class="btn small" data-preset="${esc(c.id)}">Choisir ${esc(c.name)}</button>`}</th>`).join('');
+  const th = cols.map((c) => `<th class="pcol" scope="col">${offer({ attr: `data-preset="${esc(c.id)}"`, on: c.on, name: c.name, pitch: PITCH[c.id] ?? '', big: c.mods.length, bigLabel: 'mods au choix', title: c.description ?? '' })}</th>`).join('');
   const row = (label, cells, title = '') => `<tr><th scope="row"${title ? ` title="${esc(title)}"` : ''}>${label}</th>${cells.map((x, i) => `<td class="${cols[i].on ? 'on' : ''}">${x}</td>`).join('')}</tr>`;
   const summary = [
     row('Mods au choix', cols.map((c) => `<b>${c.mods.length}</b>`), 'Hors graphismes'),
@@ -839,9 +842,9 @@ function viewPresets() {
     moduleIds(d.id).map((id) => row(`<button class="linkbtn" data-sheet="${id}">${esc(nm(id))}</button>`, cols.map((c) => (c.custom || c.mods.includes(id) ? '<span class="yes" aria-label="inclus">✓</span>' : '<span class="sr">non</span>')))).join('')).join('');
   return `<div class="page">
     <header class="mhead"><div><h1>Presets</h1><p>Un preset est une liste de mods toute prête. L'outil choisit les meilleurs dedans.</p></div></header>
-    <p class="intro">Compare les listes, puis clique sur « Choisir ». Tu peux revenir à Custom à tout moment.</p>
+    <p class="intro">Clique sur une liste pour la choisir. Tu peux revenir à Custom à tout moment.</p>
     <div class="tscroll"><table class="t ptable">
-      <thead><tr><th class="pcorner"></th>${th}</tr><tr><th class="pcorner"></th>${act}</tr></thead>
+      <thead><tr><th class="pcorner"></th>${th}</tr></thead>
       <tbody>${summary}${modRows}</tbody></table></div>
     <p class="legend">✓ : le mod fait partie de la liste. Les graphismes ne dépendent jamais du preset.</p>
   </div>`;
@@ -987,10 +990,6 @@ function onKey(e) {
 }
 
 function onChange(e) {
-  if (e.target.id === 'preset-select') {
-    applyPreset(e.target.value);
-    return update();
-  }
   if (e.target.dataset.variant) {
     profile.variants[e.target.dataset.variant] = e.target.value;
     journal('graphismes', `${nm(e.target.dataset.variant)} : réglage ${e.target.value}.`);
