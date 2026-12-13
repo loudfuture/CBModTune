@@ -405,7 +405,7 @@ Le projet réussit si le joueur n'a plus besoin de parcourir individuellement la
 
 Indicateurs à mesurer : temps de décision, nombre de fiches ouvertes, précision des relations validées, proportion de recommandations expliquées, nombre de modifications inutiles évitées, temps de reprise d'un profil ancien, erreurs de déploiement et rollback vérifié.
 
-Décisions encore ouvertes : nom final ; stack et licence de distribution ; autorisations des fournisseurs de données ; modalités de contribution et révision du catalogue ; pondérations du score ; intégration Vortex ; niveau d'automatisation du déploiement ; calibration des niveaux et performance sur matériel réel. La RTX 3060 12 Go / 32 Go constitue un profil de test possible, pas une configuration minimale universelle.
+Décisions encore ouvertes : nom final ; stack et licence de distribution ; autorisations des fournisseurs de données ; modalités de contribution et révision du catalogue ; pondérations du score ; niveau d'automatisation du déploiement (Vortex écarté, voir §20 point 21) ; calibration des niveaux et performance sur matériel réel. La RTX 3060 12 Go / 32 Go constitue un profil de test possible, pas une configuration minimale universelle.
 
 ## 19. Première mission à donner au LLM développeur
 
@@ -498,6 +498,21 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     sur le nombre disponible. Le détail de ce qui change dans le jeu reste dans Vue d'ensemble.
     Un preset n'active jamais toute sa liste : le moteur garde le meilleur combo, le reste est visible sur OFF.
     (Remplace la grille à ✓, qui laissait croire que tous les mods de la liste étaient activés.)
+
+21. **Pas de Vortex** (§13 « Installation », §18 « intégration Vortex ») : décision de l'utilisateur, le launcher doit
+    installer lui-même, sans gestionnaire tiers. Principe retenu : aucune logique écrite à la main par mod. Trois
+    mécanismes génériques pilotés par les données : (a) résolveur de dépendances façon gestionnaire de paquets
+    (`provides` / `requires` / `conflicts`, emplacements « un parmi » pour les alternatives, par ex. le service d'IA
+    d'AI Companions) avec points de choix présentés à l'utilisateur et choix par défaut calculé par règles
+    (matériel, clé d'API présente…), y compris « installer plusieurs alternatives » quand elles ne s'excluent pas ;
+    (b) installation par type d'élément et non par mod : archive de mod (racine détectée d'après les dossiers connus
+    du jeu), installateur FOMOD embarqué (choix lus dans l'archive), outil externe hors du jeu (téléchargement,
+    vérification de présence, configuration) ; une exception = une règle de données, jamais du code ;
+    (c) déploiement en staging, manifeste des fichiers gérés, journal et rollback (§14). Téléchargements Nexus
+    uniquement par l'API officielle avec la clé de l'utilisateur et les liens « Mod Manager Download » (nxm://),
+    jamais par scraping (§12). L'installation réelle demande une application locale (un navigateur ne peut pas écrire
+    dans le dossier du jeu) : elle reste hors du prototype, qui n'écrit rien (CLAUDE.md) et peut seulement simuler
+    le plan et ses choix.
 
 ### Non fait / en attente
 
