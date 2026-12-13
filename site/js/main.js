@@ -822,32 +822,64 @@ function viewProfil() {
 // « Cochés automatiquement » : la même fonction autoSelection que l'application d'un preset, sur une copie du profil.
 function viewPresets() {
   const gfx = gfxIds();
-  const offers = [{ id: '', name: 'Custom', mods: idx.cat.mods.filter((m) => !gfx.includes(m.id)).map((m) => m.id), custom: true }, ...presets()];
-  const PITCH = { '': 'Pour tout voir : tous les mods sont permis.', essentials: 'Pour bien commencer : l\'essentiel, sans prise de tête.', complete: 'Pour aller plus loin : plus de mods à essayer.' };
-  const cols = offers.map((o) => {
-    const sel = autoSelection({ ...profile, preset: o.id || null });
-    const cost = costOf(sel);
-    return { ...o, on: (profile.preset ?? '') === o.id, auto: sel.filter((m) => !gfx.includes(m)).length, cost };
-  });
-  const th = cols.map((c) => `<th class="pcol" scope="col">${offer({ attr: `data-preset="${esc(c.id)}"`, on: c.on, name: c.name, pitch: PITCH[c.id] ?? '', big: c.mods.length, bigLabel: 'mods au choix', title: c.description ?? '' })}</th>`).join('');
-  const row = (label, cells, title = '') => `<tr><th scope="row"${title ? ` title="${esc(title)}"` : ''}>${label}</th>${cells.map((x, i) => `<td class="${cols[i].on ? 'on' : ''}">${x}</td>`).join('')}</tr>`;
-  const summary = [
-    row('Mods au choix', cols.map((c) => `<b>${c.mods.length}</b>`), 'Hors graphismes'),
-    row('Cochés pour toi', cols.map((c) => `<b>${c.auto}</b>`), 'Mods que l\'outil cocherait tout seul avec ce preset (hors graphismes)'),
-    row('Poids pour l\'ordinateur', cols.map((c) => esc(loadLabel(c.cost.low, c.cost.high))), 'Estimation, avec les graphismes actuels'),
-    row('Graphismes', cols.map(() => 'choisis par mode')),
-  ].join('');
-  const modRows = idx.cat.domains.filter((d) => !isModes(d.id) && moduleIds(d.id).length).map((d) =>
-    `<tr class="pgroup"><th scope="rowgroup" colspan="${cols.length + 1}">${esc(d.label)}</th></tr>` +
-    moduleIds(d.id).map((id) => row(`<button class="linkbtn" data-sheet="${id}">${esc(nm(id))}</button>`, cols.map((c) => (c.custom || c.mods.includes(id) ? '<span class="yes" aria-label="inclus">✓</span>' : '<span class="sr">non</span>')))).join('')).join('');
-  return `<div class="page">
-    <header class="mhead"><div><h1>Presets</h1><p>Un preset est une liste de mods toute prête. L'outil choisit les meilleurs dedans.</p></div></header>
-    <p class="intro">Clique sur une liste pour la choisir. Tu peux revenir à Custom à tout moment.</p>
-    <div class="tscroll"><table class="t ptable">
-      <thead><tr><th class="pcorner"></th>${th}</tr></thead>
-      <tbody>${summary}${modRows}</tbody></table></div>
-    <p class="legend">✓ : le mod fait partie de la liste. Les graphismes ne dépendent jamais du preset.</p>
-  </div>`;
+  const all = idx.cat.mods.filter((m) => !gfx.includes(m.id)).map((m) => m.id);
+  const offers = [{ id: '', name: 'Custom', mods: all }, ...presets()];
+  const PITCH = { '': 'Tous les mods sont permis. L\'outil garde les meilleurs.', essentials: 'Pour bien commencer : l\'essentiel, sans prise de tête.', complete: 'Pour aller plus loin : plus de mods à départager.' };
+  const cards = offers.map((o) => {
+    const on = (profile.preset ?? '') === o.id;
+    const sel = on ? profile.selection : autoSelection({ ...profile, preset: o.id || null });
+    const nOn = o.mods.filter((m) => sel.includes(m)).length;
+    return offer({ attr: `data-preset="${esc(o.id)}"`, on, name: o.name, pitch: PITCH[o.id] ?? '', big: nOn, bigLabel: 'mods activés',
+      meta: `${o.mods.length} dans la liste · ${o.mods.length - nOn} sur off`, title: o.description ?? '' });
+  }).join('');
+
+  // La formule active : chaque mod de la liste, ON s'il fait partie du combo parfait, OFF sinon, avec la raison.
+  const pool = activePreset()?.mods ?? all;
+  const blk = selectionBlockers();
+  const reason = (d) => {
+    if (!d) return 'Pas noté.';
+    const why = d.why ? ` Pas choisi car : ${d.why}.` : '';
+    const label = DECISION_LABEL[d.decision] ?? d.decision;
+    const text = d.text.charAt(0).toUpperCase() + d.text.slice(1);
+    return `${d.text.toLowerCase().startsWith(label.toLowerCase()) ? text : `${label} : ${d.text}`}.${why}`;
+  };
+  const groups = idx.cat.domains.filter((d) => !isModes(d.id) && moduleIds(d.id).some((id) => pool.includes(id))).map((d) => {
+    const ids = moduleIds(d.id).filter((id) => pool.includes(id));
+    const onIds = ids.filter((id) => profile.selection.includes(id)), offIds = ids.filter((id) => !profile.selection.includes(id));
+    const row = (id) => {
+      const inSel = profile.selection.includes(id), b = blk.get(id);
+      const tone = b ? 'bad' : inSel ? 'ok' : 'muted';
+      const text = b ? `${b.text}, à retirer.` : inSel ? 'Dans le combo parfait de ce module.' : reason(recs[d.id]?.decisions.get(id));
+      return `<li class="pmod ${inSel ? 'on' : 'off'}">
+        <input type="checkbox" data-toggle="${id}" ${inSel ? 'checked' : ''} ${profile.pinned.includes(id) ? 'disabled title="Toujours gardé"' : ''} aria-label="Activer ${esc(nm(id))}">
+        <span class="pstate ${tone}">${b ? 'BLOQUE' : inSel ? 'ON' : 'OFF'}</span>
+        <div class="gbody"><button class="linkbtn strong" data-sheet="${id}">${esc(nm(id))}</button><div class="gimpr">${esc(text)}</div></div>
+        <div class="pcontrib">${contribBar(d.id, id)}</div></li>`;
+    };
+    return `<div class="pgrp"><h3 class="pgrp-h"><button class="linkbtn" data-open-module="${d.id}">${esc(d.label)}</button><span>${onIds.length} on · ${offIds.length} off</span></h3>
+      <ul class="glist">${[...onIds, ...offIds].map(row).join('')}</ul></div>`;
+  }).join('');
+  const gfxSel = profile.selection.filter((id) => gfx.includes(id));
+  // un mod peut appartenir à deux modules : on compte chaque mod une seule fois
+  const nOn = pool.filter((id) => profile.selection.includes(id)).length, nOff = pool.length - nOn;
+  const groupsDelta = idx.cat.domains.map((d) => ({ title: d.label, caps: idx.cat.capabilities.filter((c) => c.domain === d.id).map((c) => c.id), hideSame: true }));
+  groupsDelta.push({ title: '', caps: ['story.main'] });
+  return `<div class="modules"><div class="mmain" data-scroll="presets">
+    <header class="mhead"><div><h1>Presets</h1><p>Un preset est une liste de mods. L'outil y active le combo parfait et laisse le reste sur OFF.</p></div></header>
+    <p class="intro">Clique sur un preset pour le choisir. Tu peux revenir à Custom à tout moment.</p>
+    <div class="offers">${cards}</div>
+    <div class="mlayout">
+      <section class="sec"><h2>Les mods de ${esc(activePreset()?.name ?? 'Custom')} <span>${nOn} on · ${nOff} off</span></h2>
+        <p class="intro">ON = dans le combo parfait. OFF = moins bon, ou fait doublon avec un mod déjà ON. Le chiffre dit les points gagnés ou perdus.</p>
+        ${groups}
+        <div class="pgrp"><h3 class="pgrp-h"><button class="linkbtn" data-open-module="${GFX}">Graphismes</button><span>${gfxSel.length} on</span></h3>
+          <p class="note">Les graphismes ne dépendent pas du preset : ils se choisissent par mode (${esc(currentMode()?.name ?? 'ton mélange')}).</p></div>
+      </section>
+      <section class="sec delta-sec"><h2>Ce qui change dans le jeu <span>avec ce preset</span></h2>
+        <p class="intro">Le jeu de base (sans mods) comparé au jeu avec les mods ON.</p>
+        <div class="delta">${deltaBlock(groupsDelta)}</div></section>
+    </div>
+  </div></div>`;
 }
 
 function viewCombos() {

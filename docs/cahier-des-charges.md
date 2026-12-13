@@ -492,6 +492,12 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     Les modes graphiques sont renommés Beau / Superbe / Spectaculaire pour ne pas se confondre avec les presets
     ESSENTIALS / COMPLETE.
 
+20. **Onglet Presets composé comme Graphismes** : offres en haut (Custom, ESSENTIALS, COMPLETE ; chiffre clé = mods
+    activés), puis à gauche les mods de la liste active par module, ON s'ils sont dans le combo parfait, OFF sinon avec
+    la raison (moins bon, doublon, remplacé, ne marche pas) et leurs points ; à droite le Delta Stats de la sélection.
+    Un preset n'active jamais toute sa liste : le moteur garde le meilleur combo, le reste est visible sur OFF.
+    (Remplace la grille à ✓, qui laissait croire que tous les mods de la liste étaient activés.)
+
 ### Non fait / en attente
 
 - NightCoop et SPARKY Protocol : non ajoutés, rôle à confirmer par l'utilisateur.

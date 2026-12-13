@@ -271,23 +271,12 @@ table.combos thead th.num { white-space: normal; width: 92px; line-height: 1.3; 
 table.t td small.hint { display: block; color: var(--faint); font-size: 12px; }
 
 /* Presets : grille comparative façon grille tarifaire. Colonne active en bleu (§3). */
-table.ptable { table-layout: fixed; min-width: 560px; }
-table.ptable th, table.ptable td { text-align: center; vertical-align: middle; }
-table.ptable th[scope=row], table.ptable .pcorner { text-align: left; width: 34%; color: var(--muted); font-weight: 400; font-size: 13px; }
-table.ptable thead tr:first-child th { vertical-align: top; padding: 14px 10px 4px; border-top: 2px solid transparent; border-bottom: 0; }
-table.ptable thead th.pact { padding: 4px 10px 14px; }
-table.ptable .on { background: var(--active-bg); }
-table.ptable thead th.on { border-top-color: var(--active); }
 .pname { font-size: 16px; font-weight: 650; color: var(--text); }
 .ppitch { font-size: 12.5px; color: var(--muted); margin: 4px 0 0; min-height: 3em; }
 .pdesc { font-size: 12px; color: var(--faint); margin: 2px 0 0; }
 .pbig { font-size: 30px; font-weight: 650; color: var(--text); line-height: 1.1; margin: 10px 0 8px; }
 .pbig small { display: block; font-size: 12px; font-weight: 400; color: var(--faint); }
 .pnow { color: var(--active); font-size: 13px; font-weight: 600; padding: 2px 0; }
-table.ptable td b { font-weight: 600; }
-table.ptable tr.pgroup th { text-align: left; font-size: 12.5px; color: var(--faint); padding-top: 18px; }
-table.ptable .yes { color: var(--ok); font-weight: 700; font-size: 15px; }
-table.ptable .linkbtn { text-align: left; color: var(--text); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 table.combos .c-act { text-align: right; white-space: nowrap; }
 table.combos tr.cur td { background: var(--active-bg); }
@@ -382,11 +371,7 @@ dialog[open] { display: grid; grid-template-rows: auto 1fr auto; }
   .drow { grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 10px; }
   .drow .bar { grid-column: 1 / -1; grid-row: 2; margin: 2px 0; }
   .help { margin-top: 0; }
-  table.ptable { min-width: 0; font-size: 12px; }
-  table.ptable th[scope=row], table.ptable .pcorner { width: 30%; font-size: 12px; }
-  table.ptable thead tr:first-child th { padding: 10px 4px 4px; } table.ptable thead th.pact { padding: 4px 4px 10px; }
   .pname { font-size: 12px; overflow-wrap: anywhere; } .pbig { font-size: 22px; } .ppitch { font-size: 11.5px; min-height: 0; } .pdesc { display: none; }
-  table.ptable .btn.small { padding: 1px 6px; font-size: 11.5px; white-space: normal; }
   table.combos th small { display: none; }
   table.mods td, table.mods th { padding-left: 6px; padding-right: 6px; }
   .cbar { display: none; }
@@ -418,10 +403,20 @@ dialog[open] { display: grid; grid-template-rows: auto 1fr auto; }
 .ochoose { margin-top: 8px; padding: 5px 22px; border-radius: 4px; border: 1px solid var(--line-2); background: var(--raise); color: var(--text); font-size: 13px; font-weight: 600; }
 .offer:hover .ochoose { border-color: var(--active); color: #fff; background: var(--active); }
 .onow { margin-top: 8px; padding: 5px 0; color: var(--active); font-size: 13px; font-weight: 600; }
-table.ptable th.pcol { padding: 0 6px 12px; border-bottom: 0; vertical-align: stretch; height: 1px; }
 @media (max-width: 860px) { .offers { grid-template-columns: 1fr; } }
 @media (max-width: 560px) {
-  table.ptable .offer { padding: 10px 4px 12px; }
-  table.ptable .oname { font-size: 14px; } table.ptable .opitch { font-size: 11.5px; } table.ptable .obig { font-size: 22px; }
-  table.ptable .ochoose { padding: 4px 8px; font-size: 12px; }
 }
+
+/* Presets : même composition que Graphismes, mods ON / OFF */
+.pgrp { margin-bottom: 18px; }
+.pgrp-h { display: flex; align-items: baseline; gap: 10px; font-size: 14px; font-weight: 600; margin: 0; padding-bottom: 6px; border-bottom: 1px solid var(--line-2); }
+.pgrp-h .linkbtn { color: var(--text); font-weight: 600; }
+.pgrp-h span { font-size: 12.5px; font-weight: 400; color: var(--faint); }
+.pmod { display: grid; grid-template-columns: 20px 52px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.pmod input { width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--active); }
+.pstate { font-size: 12px; font-weight: 700; letter-spacing: .04em; padding-top: 1px; }
+.pstate.muted { color: var(--faint); }
+.pmod.off .linkbtn.strong { color: var(--muted); }
+.pmod.off .gimpr { color: var(--faint); }
+.pcontrib { padding-top: 1px; }
+@media (max-width: 560px) { .pmod { grid-template-columns: 18px 40px minmax(0, 1fr); } .pcontrib { grid-column: 3; } }
