@@ -1163,7 +1163,7 @@
       ],
       "study": {
         "innovation": "Exceptionnelle",
-        "value": "Conversations inventées par une IA, personnages qui se souviennent, relations qui changent.",
+        "value": "Conversations génératives, mémoire et relations évolutives.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1207,7 +1207,7 @@
       ],
       "study": {
         "innovation": "Forte",
-        "value": "Personnages plus sociables, c'est intéressant, mais il fait en partie la même chose qu'AI Companions.",
+        "value": "IA sociale intéressante, mais recoupements avec AI Companions.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1239,7 +1239,7 @@
       ],
       "study": {
         "innovation": "Forte",
-        "value": "Compagnons présents dans le jeu : on les recrute, on les équipe, et ils ont leur façon d'agir.",
+        "value": "Compagnons physiques, recrutement, équipement et comportements.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1279,7 +1279,7 @@
       ],
       "study": {
         "innovation": "Forte",
-        "value": "Gangs en voiture, courses-poursuites, fusillades en roulant. Ça se voit tout de suite.",
+        "value": "Gangs motorisés, poursuites, fusillades mobiles. Impact visuel immédiat.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1319,7 +1319,7 @@
       ],
       "study": {
         "innovation": "Forte",
-        "value": "Gangs à pied, chacun avec son caractère. Combats qui éclatent tout seuls, et ils rejoignent les combats d'à côté.",
+        "value": "Gangs à pied, tempéraments, affrontements spontanés et participation aux combats voisins.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1358,7 +1358,7 @@
       ],
       "study": {
         "innovation": "Forte",
-        "value": "Des événements surprises, qui peuvent se passer de plusieurs façons.",
+        "value": "Événements imprévisibles avec différents déroulements.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1403,7 +1403,7 @@
       ],
       "study": {
         "innovation": "Bonne",
-        "value": "Plus de gangs dans les rues, et on voit qui appartient à quel gang. Fait souvent la même chose que des mods plus récents.",
+        "value": "Affiliations et présence accrue des gangs. Nombreux recoupements avec les mods modernes.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1435,7 +1435,7 @@
       ],
       "study": {
         "innovation": "Bonne",
-        "value": "Les passants (PNJ) jouent des petites scènes de vie, mais leur vie n'est pas vraiment simulée tout le temps.",
+        "value": "Mise en scène sociale des PNJ, sans véritable simulation permanente de leur vie.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1475,7 +1475,7 @@
       ],
       "study": {
         "innovation": "Bonne",
-        "value": "Les combats grossissent : des renforts arrivent, et les autorités interviennent selon le quartier.",
+        "value": "Escalade des affrontements, renforts et interventions des autorités selon le territoire.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1521,7 +1521,7 @@
       ],
       "study": {
         "innovation": "Forte",
-        "value": "Les groupes se souviennent de ce qui leur arrive, et s'affaiblissent pour de bon.",
+        "value": "Mémoire collective et affaiblissement persistant des factions.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1585,7 +1585,7 @@
       ],
       "study": {
         "innovation": "Très forte",
-        "value": "Système Nemesis (des ennemis personnels qui se souviennent), rivalités et vengeances.",
+        "value": "Système Nemesis, rivalités individuelles et représailles.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1626,7 +1626,7 @@
       ],
       "study": {
         "innovation": "Forte",
-        "value": "La police va plus loin que dans le jeu de base (vanilla).",
+        "value": "Conséquences policières dépassant le système vanilla.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1673,7 +1673,7 @@
       ],
       "study": {
         "innovation": "Bonne",
-        "value": "Crée toutes sortes de missions, et on monte en grade dans son métier.",
+        "value": "Générateur polyvalent de contrats et progression professionnelle.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1702,7 +1702,7 @@
       ],
       "study": {
         "innovation": "Moyenne",
-        "value": "Vol de voitures plus poussé, avec des outils spéciaux et des antivols.",
+        "value": "Vol automobile approfondi, outils spécialisés et antivols.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1731,7 +1731,7 @@
       ],
       "study": {
         "innovation": "Moyenne",
-        "value": "Un vrai métier de chasseur de primes. Fait en partie la même chose que NightShift.",
+        "value": "Chasse aux primes spécialisée. Recoupements avec NightShift.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1767,7 +1767,7 @@
       "note": "Neuf parties qu'on peut éteindre une par une. Les niveaux affichés sont des exemples, pour les réglages de départ.",
       "study": {
         "innovation": "Bonne",
-        "value": "Change beaucoup de choses, mais fait souvent la même chose que d'autres mods. Neuf parties qu'on peut éteindre une par une.",
+        "value": "Beaucoup de systèmes, mais nombreux recoupements. Neuf modules désactivables individuellement.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1796,7 +1796,7 @@
       ],
       "study": {
         "innovation": "Faible",
-        "value": "Surtout des bonus et des malus de combat.",
+        "value": "Principalement des modificateurs de combat.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -2771,7 +2771,7 @@
     {
       "id": "complete",
       "name": "COMPLETE",
-      "description": "Les 18 mods étudiés (cahier des charges, §11). Les graphismes se choisissent par mode.",
+      "description": "Les 18 mods de ton étude. Les graphismes se choisissent par mode.",
       "mods": [
         "nexus:cyberpunk2077:35436",
         "nexus:cyberpunk2077:35847",

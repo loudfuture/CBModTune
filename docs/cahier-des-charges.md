@@ -475,6 +475,17 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     Leurs mods, comme ceux ajoutés en Combat et Carrière, sont des mods réels sans identifiant Nexus connu
     (`nexus_id: null`, id `demo:…`), avec des niveaux de démonstration, hors presets. L'identifiant n'est pas cherché sur Nexus (§12).
 
+15. **Lisible par un enfant de 8 ans** (§4) : textes de l'interface et du catalogue en mots simples, tutoiement,
+    une phrase d'usage par section, aide « Comment ça marche » masquable. Les termes techniques restent en infobulle,
+    dans la fiche et dans « Comment la note est calculée » ; aucune donnée retirée. Les avis de l'étude gardent
+    les mots de l'utilisateur.
+16. **Échelle des niveaux** (§8) : Rien / Basique / Boosté / Max au lieu de absent / limité / développé / majeur
+    (mêmes 4 crans, mêmes valeurs 0 à 3).
+17. **Jeu de base toujours situé** (§4.B) : sur chaque barre de niveau, sur toutes les pages, un trait blanc marque le
+    niveau vanilla, et le texte donne toujours les deux niveaux (jeu de base → avec tes mods), même quand rien ne change.
+18. **Navigation** : Vue d'ensemble, Presets et Graphismes en haut, hors de la section Modules. L'onglet Presets
+    compare Custom (tous les mods) et chaque preset dans un tableau façon grille tarifaire, avec un ✓ par mod.
+
 ### Non fait / en attente
 
 - NightCoop et SPARKY Protocol : non ajoutés, rôle à confirmer par l'utilisateur.
