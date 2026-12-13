@@ -327,6 +327,15 @@ const mid = (s) => (s ? (s.low + s.high) / 2 : -1);
 // Apport d'un mod à son module, en points de note : sélection actuelle du module
 // avec ce mod, moins sans lui. Coché : ce qu'on perdrait en le retirant ;
 // non coché : ce qu'on gagnerait en l'ajoutant. null si l'un des deux cas est bloqué.
+// Note de la sélection actuelle d'un module (et non du combo recommandé). null si bloquée.
+export function moduleScore(idx, profile, domainId) {
+  const dom = idx.domains.get(domainId);
+  if (!dom?.intent) return null;
+  const mine = modulesMods(idx, domainId);
+  const ctx = { build: profile.build, pinned: profile.pinned ?? [], fixed: profile.selection.filter((m) => !mine.includes(m)), variants: profile.variants ?? null };
+  return evaluate(idx, ctx, profile.selection.filter((m) => mine.includes(m)), dom.intent.caps).score;
+}
+
 export function modContribution(idx, profile, domainId, id) {
   const dom = idx.domains.get(domainId);
   if (!dom?.intent) return null;

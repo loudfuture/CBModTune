@@ -23,13 +23,12 @@ Aucune étape de build : HTML, CSS et modules ES servis tels quels.
 
 ## Ce qui est utilisable
 
-- **Modules** (Population, Relations, Factions, Graphismes, Criminalité, Carrière, Combat) : cocher/décocher recalcule tout instantanément.
-  Le Delta Stats compare toujours la sélection au **jeu vanilla** (référence unique) ; sous chaque barre, une phrase grise dit ce que le niveau veut dire en jeu et quel mod l'apporte.
-  Chaque mod affiche sa décision (retenu, alternative, option, redondant, remplacé, bloqué) et la raison.
-- **Combinaison recommandée** : mods en pastilles, note démo, trois constats (couverture, complémentarité, technique) ;
-  détail de la note et alternatives au clic. Bandeau **« Pourquoi cette combinaison ? »** en trois cartes.
-- **Associations (vue claire)** : se complètent / en plus / écartés. La **fiche d'un mod** (clic sur son nom ou une pastille)
-  donne l'inspecteur complet.
+- **Modules** : une page par module, en deux colonnes. À gauche, l'action : la liste des mods à cocher
+  (apport en points, statut retenu / ajoutable / redondant / incompatible / conflit), la recommandation en une phrase
+  au-dessus, les relations utiles en phrases dessous. À droite, le résultat : le Delta Stats, toujours comparé au
+  **jeu vanilla**, avec une phrase grise sous chaque barre. En haut à droite, la note de **votre** sélection
+  (et celle du combo recommandé si elle diffère). Cliquer une ligne affiche la raison et le lien vers la fiche.
+- **Composition** : pas de cartes, d'icônes décoratives ni de pastilles ; hiérarchie par la typographie et les filets.
 - **Inspecteur d'associations** : deux portées (avec la sélection, toutes les relations), partenaires exacts,
   statut technique, réserve sur les ensembles de 3 mods ou plus.
 - **Presets** (sélecteur en haut) : un preset **impose la liste des mods disponibles** ; la sélection reste
