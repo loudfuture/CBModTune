@@ -373,6 +373,11 @@
             "cap": "career.cartheft",
             "weight": 1,
             "target": 3
+          },
+          {
+            "cap": "career.faction",
+            "weight": 1,
+            "target": 3
           }
         ]
       }
@@ -398,6 +403,36 @@
             "cap": "combat.traits",
             "weight": 1,
             "target": 2
+          },
+          {
+            "cap": "combat.variety",
+            "weight": 2,
+            "target": 3
+          },
+          {
+            "cap": "combat.stealth",
+            "weight": 1,
+            "target": 3
+          },
+          {
+            "cap": "combat.humanity",
+            "weight": 1,
+            "target": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "camera",
+      "label": "Caméra",
+      "module": "Vue à la troisième personne",
+      "intent": {
+        "label": "Jouer à la troisième personne, à pied et en combat",
+        "caps": [
+          {
+            "cap": "camera.thirdperson",
+            "weight": 3,
+            "target": 3
           }
         ]
       }
@@ -405,20 +440,57 @@
     {
       "id": "survie",
       "label": "Survie",
-      "module": null,
-      "intent": null
+      "module": "Survie",
+      "intent": {
+        "label": "Des besoins vitaux qui comptent au quotidien",
+        "caps": [
+          {
+            "cap": "survival.needs",
+            "weight": 3,
+            "target": 3
+          },
+          {
+            "cap": "survival.fatigue",
+            "weight": 2,
+            "target": 3
+          }
+        ]
+      }
     },
     {
       "id": "mobilite",
       "label": "Mobilité",
-      "module": null,
-      "intent": null
+      "module": "Mobilité",
+      "intent": {
+        "label": "Des véhicules plus crédibles, et plus de façons de se déplacer",
+        "caps": [
+          {
+            "cap": "mobility.simulation",
+            "weight": 2,
+            "target": 3
+          },
+          {
+            "cap": "mobility.flight",
+            "weight": 2,
+            "target": 3
+          }
+        ]
+      }
     },
     {
       "id": "economie",
       "label": "Économie",
-      "module": null,
-      "intent": null
+      "module": "Économie",
+      "intent": {
+        "label": "Une économie où l'argent se gagne autrement",
+        "caps": [
+          {
+            "cap": "economy.market",
+            "weight": 3,
+            "target": 3
+          }
+        ]
+      }
     }
   ],
   "capabilities": [
@@ -901,6 +973,136 @@
         "flou",
         "net",
         "net et lisible"
+      ]
+    },
+    {
+      "id": "survival.needs",
+      "domain": "survie",
+      "parent": null,
+      "label": "Besoins vitaux",
+      "vanilla": 0,
+      "anchors": [
+        "absents",
+        "symboliques",
+        "à surveiller",
+        "déterminants"
+      ]
+    },
+    {
+      "id": "survival.fatigue",
+      "domain": "survie",
+      "parent": null,
+      "label": "Fatigue et sommeil",
+      "vanilla": 0,
+      "anchors": [
+        "absents",
+        "symboliques",
+        "à gérer",
+        "déterminants"
+      ]
+    },
+    {
+      "id": "mobility.simulation",
+      "domain": "mobilite",
+      "parent": null,
+      "label": "Simulation des véhicules",
+      "vanilla": 1,
+      "anchors": [
+        "absente",
+        "arcade",
+        "carburant et usure",
+        "complète"
+      ]
+    },
+    {
+      "id": "mobility.flight",
+      "domain": "mobilite",
+      "parent": null,
+      "label": "Véhicules volants",
+      "vanilla": 0,
+      "anchors": [
+        "absents",
+        "scriptés",
+        "pilotables",
+        "libres et intégrés"
+      ]
+    },
+    {
+      "id": "economy.market",
+      "domain": "economie",
+      "parent": null,
+      "label": "Marché et placements",
+      "vanilla": 0,
+      "anchors": [
+        "absent",
+        "symbolique",
+        "bourse jouable",
+        "marché réactif"
+      ]
+    },
+    {
+      "id": "camera.thirdperson",
+      "domain": "camera",
+      "parent": null,
+      "label": "Vue à la troisième personne",
+      "vanilla": 0,
+      "anchors": [
+        "véhicules seulement",
+        "basique",
+        "à pied et en combat",
+        "complète et soignée"
+      ]
+    },
+    {
+      "id": "combat.variety",
+      "domain": "combat",
+      "parent": null,
+      "label": "Variété des ennemis",
+      "vanilla": 1,
+      "anchors": [
+        "répétitive",
+        "limitée",
+        "variée",
+        "très variée"
+      ]
+    },
+    {
+      "id": "combat.stealth",
+      "domain": "combat",
+      "parent": null,
+      "label": "Infiltration",
+      "vanilla": 1,
+      "anchors": [
+        "absente",
+        "basique",
+        "approfondie",
+        "systémique"
+      ]
+    },
+    {
+      "id": "combat.humanity",
+      "domain": "combat",
+      "parent": null,
+      "label": "Humanité et cyberpsychose",
+      "vanilla": 0,
+      "anchors": [
+        "absente",
+        "symbolique",
+        "à gérer",
+        "déterminante"
+      ]
+    },
+    {
+      "id": "career.faction",
+      "domain": "carriere",
+      "parent": null,
+      "label": "Carrière dans une faction",
+      "vanilla": 0,
+      "anchors": [
+        "absente",
+        "contrats isolés",
+        "rangs dans une faction",
+        "carrière complète"
       ]
     },
     {
@@ -1989,6 +2191,246 @@
         "vram": "nul",
         "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
       }
+    },
+    {
+      "id": "demo:dark-future",
+      "nexus_id": null,
+      "name": "Dark Future",
+      "role": "Survie : faim, soif, sommeil, addictions",
+      "domains": [
+        "survie"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": null,
+      "tech_cost": 0.2,
+      "maintenance": 0.3,
+      "claims": [
+        {
+          "cap": "survival.needs",
+          "op": "extend",
+          "level": 3,
+          "exposure": "frequent"
+        },
+        {
+          "cap": "survival.fatigue",
+          "op": "extend",
+          "level": 3,
+          "exposure": "frequent"
+        }
+      ]
+    },
+    {
+      "id": "demo:third-person",
+      "nexus_id": null,
+      "name": "Complete Third-person Overhaul",
+      "role": "Vue à la troisième personne complète",
+      "domains": [
+        "camera"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": null,
+      "tech_cost": 0.2,
+      "maintenance": 0.3,
+      "claims": [
+        {
+          "cap": "camera.thirdperson",
+          "op": "extend",
+          "level": 3,
+          "exposure": "frequent"
+        }
+      ]
+    },
+    {
+      "id": "demo:flight",
+      "nexus_id": null,
+      "name": "Let There Be Flight",
+      "role": "Véhicules volants pilotables",
+      "domains": [
+        "mobilite"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": null,
+      "tech_cost": 0.25,
+      "maintenance": 0.3,
+      "claims": [
+        {
+          "cap": "mobility.flight",
+          "op": "extend",
+          "level": 3,
+          "exposure": "occasional"
+        }
+      ]
+    },
+    {
+      "id": "demo:vss",
+      "nexus_id": null,
+      "name": "Vehicle Systems Simulation",
+      "role": "Carburant, usure et pannes des véhicules",
+      "domains": [
+        "mobilite"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": null,
+      "tech_cost": 0.15,
+      "maintenance": 0.3,
+      "claims": [
+        {
+          "cap": "mobility.simulation",
+          "op": "extend",
+          "level": 3,
+          "exposure": "frequent"
+        }
+      ]
+    },
+    {
+      "id": "demo:theft-market",
+      "nexus_id": null,
+      "name": "Vehicle Theft and Stock Market",
+      "role": "Vol de véhicules et bourse",
+      "domains": [
+        "economie"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": null,
+      "tech_cost": 0.15,
+      "maintenance": 0.3,
+      "claims": [
+        {
+          "cap": "economy.market",
+          "op": "extend",
+          "level": 3,
+          "exposure": "occasional"
+        },
+        {
+          "cap": "career.cartheft",
+          "op": "extend",
+          "level": 2,
+          "exposure": "occasional"
+        }
+      ]
+    },
+    {
+      "id": "demo:enemies",
+      "nexus_id": null,
+      "name": "Enemies of Night City",
+      "role": "Nouveaux types d'ennemis et rencontres",
+      "domains": [
+        "combat"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": null,
+      "tech_cost": 0.2,
+      "maintenance": 0.3,
+      "claims": [
+        {
+          "cap": "combat.variety",
+          "op": "extend",
+          "level": 3,
+          "exposure": "frequent"
+        },
+        {
+          "cap": "combat.ai",
+          "op": "extend",
+          "level": 2,
+          "exposure": "frequent"
+        }
+      ]
+    },
+    {
+      "id": "demo:stealthrunner",
+      "nexus_id": null,
+      "name": "Stealthrunner",
+      "role": "Infiltration approfondie",
+      "domains": [
+        "combat"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": null,
+      "tech_cost": 0.1,
+      "maintenance": 0.3,
+      "claims": [
+        {
+          "cap": "combat.stealth",
+          "op": "extend",
+          "level": 3,
+          "exposure": "occasional"
+        }
+      ]
+    },
+    {
+      "id": "demo:wannabe",
+      "nexus_id": null,
+      "name": "Wannabe Edgerunner",
+      "role": "Humanité et cyberpsychose liées aux implants",
+      "domains": [
+        "combat"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": null,
+      "tech_cost": 0.1,
+      "maintenance": 0.3,
+      "claims": [
+        {
+          "cap": "combat.humanity",
+          "op": "extend",
+          "level": 3,
+          "exposure": "frequent"
+        }
+      ]
+    },
+    {
+      "id": "demo:trauma-team",
+      "nexus_id": null,
+      "name": "Join Trauma Team",
+      "role": "Carrière au sein de Trauma Team",
+      "domains": [
+        "carriere"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": null,
+      "tech_cost": 0.15,
+      "maintenance": 0.3,
+      "claims": [
+        {
+          "cap": "career.faction",
+          "op": "extend",
+          "level": 3,
+          "exposure": "occasional"
+        },
+        {
+          "cap": "career.contracts",
+          "op": "extend",
+          "level": 2,
+          "exposure": "occasional"
+        }
+      ]
     }
   ],
   "relations": [
@@ -2290,6 +2732,20 @@
       "technical_status": "unknown",
       "evidence": "demo-only",
       "priority": "nexus:cyberpunk2077:10490"
+    },
+    {
+      "id": "r-vtsm-boosted",
+      "participants": [
+        "demo:theft-market",
+        "nexus:cyberpunk2077:39609"
+      ],
+      "kind": "overlap",
+      "scope": [
+        "career.cartheft"
+      ],
+      "reason": "vol de véhicules couvert par les deux",
+      "technical_status": "unknown",
+      "evidence": "demo-only"
     }
   ],
   "presets": [

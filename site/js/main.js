@@ -325,6 +325,17 @@ function domainState(d) {
   return sel.length ? `<span class="dstate on" title="Module actif">${sel.length}</span>` : `<span class="dstate">0</span>`;
 }
 
+// Barre d'apport : combien de points de note le mod pèse dans son module (même code couleur que le Delta Stats).
+function contribBar(domainId, id) {
+  const c = E.modContribution(idx, profile, domainId, id);
+  if (!c) return '';
+  if (c.blocked) return `<span class="contrib" title="Ce mod bloque la note du module (version ou conflit)"><span class="cbar"><i class="mid"></i></span><b class="bad">bloque</b></span>`;
+  const w = Math.min(50, Math.abs(c.delta) * 50 / 30);
+  const cls = c.delta > 0 ? 'gain' : c.delta < 0 ? 'loss' : '';
+  const title = c.checked ? `Coché : le retirer ferait perdre ${c.delta} points` : `Non coché : l'ajouter ferait gagner ${c.delta} points`;
+  return `<span class="contrib" title="${esc(title)}"><span class="cbar"><i class="mid"></i>${cls ? `<span class="${cls}" style="${c.delta > 0 ? `left:50%;width:${w}%` : `right:50%;width:${w}%`}"></span>` : ''}</span><b class="${cls}">${c.delta > 0 ? '+' : c.delta < 0 ? '−' : '±'}${Math.abs(c.delta)}</b></span>`;
+}
+
 // ------------------------------------------------------------ écran Graphismes (un seul écran de décision)
 const COST_TONE = { nul: 'ok', faible: 'ok', moyen: 'warn', 'élevé': 'bad' };
 const vramOf = (id) => E.variantOf(idx, id, profile.variants)?.vram ?? idx.mods.get(id).visual?.vram;
@@ -365,7 +376,7 @@ function gfxRow(id, L, inSel) {
     <div class="gbody">
       <div class="gname"><button class="linkbtn strong" data-sheet="${id}">${esc(m.name)}</button>${variant}${cond && inSel ? tag('conditionnel', 'warn', cond) : ''}</div>
       <div class="gimpr">${esc(v.improves ?? m.role)}</div>
-      <div class="gmeta">${tag(`FPS ${v.fps ?? '?'}`, COST_TONE[v.fps] ?? 'plain', 'Impact sur les performances (estimation démo)')} ${tag(`VRAM ${vramOf(id) ?? '?'}`, COST_TONE[vramOf(id)] ?? 'plain', 'Mémoire vidéo (estimation démo)')} ${value}</div>
+      <div class="gmeta">${contribBar(GFX, id)} ${tag(`FPS ${v.fps ?? '?'}`, COST_TONE[v.fps] ?? 'plain', 'Impact sur les performances (estimation démo)')} ${tag(`VRAM ${vramOf(id) ?? '?'}`, COST_TONE[vramOf(id)] ?? 'plain', 'Mémoire vidéo (estimation démo)')} ${value}</div>
     </div></li>`;
 }
 
@@ -501,10 +512,11 @@ function modTable(rec) {
         <td class="c-mod"><div class="mcell"><input type="checkbox" data-toggle="${id}" ${inSel ? 'checked' : ''} ${pinned ? 'disabled title="Épinglé"' : ''} aria-label="Proposer ${esc(m.name)}">
           ${icon(modIcon(id))}<span class="name">${esc(m.name)} ${studyTag(m)}</span>${pinned ? `<span class="pinmark" title="Épinglé">${icon('pin')}</span>` : ''}</div></td>
         <td class="c-role">${esc(m.role)}</td>
+        <td class="c-contrib">${contribBar(ui.domain, id)}</td>
         <td class="c-choice"><span class="choice ${DECISION_TONE[d.decision]}">${DECISION_LABEL[d.decision]}</span></td>
-      </tr>${sel ? `<tr class="why-row"><td colspan="3">${state ? `${tag(state, state === 'à retirer' ? 'warn' : state === 'installé' ? 'plain' : 'active')} ` : ''}${esc(d.text)} <button class="linkbtn" data-sheet="${id}">Fiche et associations ›</button></td></tr>` : ''}`;
+      </tr>${sel ? `<tr class="why-row"><td colspan="4">${state ? `${tag(state, state === 'à retirer' ? 'warn' : state === 'installé' ? 'plain' : 'active')} ` : ''}${esc(d.text)} <button class="linkbtn" data-sheet="${id}">Fiche et associations ›</button></td></tr>` : ''}`;
   }).join('');
-  return `<table class="mods"><thead><tr><th>Mod</th><th>Apporte (en bref)</th><th>Avec le combo</th></tr></thead><tbody>${rows}</tbody></table>`;
+  return `<table class="mods"><thead><tr><th>Mod</th><th>Apporte (en bref)</th><th title="Points de note du module apportés par ce mod">Apport</th><th>Avec le combo</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 function techSummary(pairs) {

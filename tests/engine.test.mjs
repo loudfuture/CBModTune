@@ -255,7 +255,7 @@ test('Preset ESSENTIALS : impose la liste des mods, la sélection reste automati
 test('Preset COMPLETE : les 18 mods étudiés, chacun avec son évaluation ; chaque module retient au moins un mod', () => {
   const idx = demo();
   const pr = idx.cat.presets.find((p) => p.name === 'COMPLETE');
-  const real = idx.cat.mods.filter((m) => !m.domains.includes('graphismes')).map((m) => m.id).sort();
+  const real = idx.cat.mods.filter((m) => m.study).map((m) => m.id).sort();
   assert.equal(pr.mods.length, 18);
   assert.deepEqual([...pr.mods].sort(), real);
   for (const id of pr.mods) assert.ok(idx.mods.get(id).study?.innovation, `évaluation manquante : ${id}`);
@@ -286,4 +286,24 @@ test('Ajoutable / à éviter : chaque mod non retenu est classé par rapport au 
   }
   const f = E.recommend(idx, P(), 'factions');
   assert.equal(f.decisions.get('nexus:cyberpunk2077:27507').fit, 'avoid', 'Faction Extinction remplacé : à éviter');
+});
+
+test('Apport d\'un mod : points gagnés en le cochant, perdus en le retirant ; bloqué si incompatible', () => {
+  const idx = demo();
+  const NCA = 'nexus:cyberpunk2077:10395', CG = 'nexus:cyberpunk2077:38686', RF = 'nexus:cyberpunk2077:24243', TG = 'nexus:cyberpunk2077:7233';
+  const prof = P({ selection: [NCA, CG] });
+  const kept = E.modContribution(idx, prof, 'population', NCA);
+  assert.ok(kept.checked && kept.delta > 0, 'Night City Alive coché : le retirer coûte des points');
+  assert.ok(!E.modContribution(idx, prof, 'population', TG).checked);
+  assert.ok(E.modContribution(idx, prof, 'population', TG).delta <= 0, 'The Gangs of Night City redondant : n\'ajoute rien');
+  assert.ok(E.modContribution(idx, prof, 'population', RF).blocked, 'Reinforcements : version 2.5 non prise en charge');
+});
+
+test('Liste élargie : les mods demandés sont dans le catalogue, chacun dans un module', () => {
+  const idx = demo();
+  for (const n of ['Dark Future', 'Complete Third-person Overhaul', 'Let There Be Flight', 'Enemies of Night City', 'Vehicle Theft and Stock Market', 'Stealthrunner', 'Join Trauma Team', 'Wannabe Edgerunner', 'Vehicle Systems Simulation']) {
+    const m = idx.cat.mods.find((x) => x.name === n);
+    assert.ok(m, `${n} absent`);
+    assert.ok(idx.domains.get(m.domains[0]).intent, `${n} : module sans objectif`);
+  }
 });

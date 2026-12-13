@@ -271,7 +271,7 @@ export function evaluate(idx, ctx, modIds, intentCaps) {
   const { build, pinned = [], fixed = [] } = ctx;
   const S = [...new Set(modIds)];
   const all = [...new Set([...S, ...fixed])];
-  const levels = effectiveLevels(idx, all);
+  const levels = effectiveLevels(idx, all, ctx.variants ?? null);
   const C = coverage(levels, intentCaps);
   const D = depth(levels, intentCaps);
   const pairs = pairsOf(idx, S, fixed);
@@ -323,6 +323,21 @@ export function dominates(a, b) {
 }
 
 const mid = (s) => (s ? (s.low + s.high) / 2 : -1);
+
+// Apport d'un mod à son module, en points de note : sélection actuelle du module
+// avec ce mod, moins sans lui. Coché : ce qu'on perdrait en le retirant ;
+// non coché : ce qu'on gagnerait en l'ajoutant. null si l'un des deux cas est bloqué.
+export function modContribution(idx, profile, domainId, id) {
+  const dom = idx.domains.get(domainId);
+  if (!dom?.intent) return null;
+  const mine = modulesMods(idx, domainId);
+  const sel = profile.selection.filter((m) => mine.includes(m));
+  const ctx = { build: profile.build, pinned: profile.pinned ?? [], fixed: profile.selection.filter((m) => !mine.includes(m)), variants: profile.variants ?? null };
+  const withM = evaluate(idx, ctx, [...new Set([...sel, id])], dom.intent.caps);
+  const without = evaluate(idx, ctx, sel.filter((m) => m !== id), dom.intent.caps);
+  if (!withM.score || !without.score) return { blocked: true, checked: sel.includes(id) };
+  return { delta: Math.round(mid(withM.score) - mid(without.score)), checked: sel.includes(id) };
+}
 
 // Marge d'indécision : la note n'est pas calibrée (§9). Si un combo plus long
 // ne dépasse le meilleur plus court que de MARGIN points ou moins, ou si les

@@ -461,3 +461,14 @@ details summary { cursor: pointer; color: var(--muted); }
 @media (max-width: 860px) { .modes { grid-template-columns: 1fr; } .mhead { flex-wrap: wrap; } .mhead .gpu { margin-left: 0; } }
 @media (max-width: 560px) { .gmod { grid-template-columns: 20px 40px minmax(0, 1fr); gap: 8px; } .gimp b { font-size: 20px; } .gbar { gap: 10px; } .gbar .btn { width: 100%; justify-content: center; } }
 .statusbar .facts b.okc { color: var(--ok); } .statusbar .facts b.badc { color: var(--bad); } .statusbar .facts b.warnc { color: var(--warn); }
+
+/* Apport d'un mod en points (Delta Stats miniature, divergent autour de 0) */
+.c-contrib { width: 1%; white-space: nowrap; }
+.contrib { display: inline-flex; align-items: center; gap: 8px; }
+.cbar { position: relative; display: inline-block; width: 90px; height: 10px; background: var(--bar-bg); border-radius: 5px; overflow: hidden; }
+.cbar .mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--line-2); }
+.cbar .gain { position: absolute; top: 0; bottom: 0; background: var(--ok); }
+.cbar .loss { position: absolute; top: 0; bottom: 0; background: var(--warn); }
+.contrib b { min-width: 30px; font-size: 13px; font-weight: 700; color: var(--faint); text-align: right; }
+.contrib b.gain { color: var(--ok); } .contrib b.loss { color: var(--warn); } .contrib b.bad { color: var(--bad); }
+@media (max-width: 560px) { .cbar { width: 44px; } .c-contrib { padding-left: 4px !important; padding-right: 4px !important; } }

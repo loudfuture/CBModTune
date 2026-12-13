@@ -55,7 +55,7 @@ export function icon(name, cls = '') {
 
 export const DOMAIN_ICON = {
   population: 'users', relations: 'heart', factions: 'flag', evenements: 'cube', criminalite: 'shield',
-  graphismes: 'monitor', carriere: 'briefcase', combat: 'crosshair', survie: 'drop', mobilite: 'car', economie: 'coins',
+  graphismes: 'monitor', carriere: 'briefcase', combat: 'crosshair', survie: 'drop', mobilite: 'car', economie: 'coins', camera: 'user',
 };
 
 export const CAP_ICON = {
@@ -67,6 +67,8 @@ export const CAP_ICON = {
   'graphics.ambiance': 'sun', 'graphics.grading': 'sliders', 'graphics.weather': 'cloud', 'graphics.pbr': 'bulb', 'graphics.lights': 'bolt',
   'graphics.reflections': 'star', 'graphics.textures': 'image', 'graphics.materials': 'cube', 'graphics.lod': 'tree', 'graphics.shaders': 'grid',
   'graphics.rain': 'drop', 'graphics.glass': 'monitor',
+  'survival.needs': 'drop', 'survival.fatigue': 'trend', 'mobility.simulation': 'car', 'mobility.flight': 'cloud', 'economy.market': 'coins',
+  'camera.thirdperson': 'user', 'combat.variety': 'users', 'combat.stealth': 'minus', 'combat.humanity': 'heart', 'career.faction': 'flag',
   'crime.identification': 'user', 'crime.police': 'shield', 'crime.consequences': 'bookmark',
   'career.contracts': 'briefcase', 'career.progression': 'trend', 'career.bounty': 'crosshair', 'career.cartheft': 'car',
   'combat.ai': 'swords', 'combat.traits': 'tag',
