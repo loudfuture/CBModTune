@@ -234,8 +234,10 @@ function moduleDeltaGroups(domainId) {
 
 // ------------------------------------------------------------ écran Modules
 
-const DECISION_LABEL = { retenu: 'Retenu', option: 'Option', alternative: 'Alternative', redondant: 'Écarté', 'remplacé': 'Remplacé', 'bloqué': 'Bloqué', exclu: 'Exclu', 'non évalué': 'Non évalué' };
-const DECISION_TONE = { retenu: 'ok', option: 'active', alternative: 'warn', redondant: 'muted', 'remplacé': 'muted', 'bloqué': 'bad', exclu: 'muted', 'non évalué': 'warn' };
+// Par rapport au combo retenu : retenu · ajoutable (optionnel) · à éviter (incompatible, conflit suspecté, redondant, remplacé).
+const DECISION_LABEL = { retenu: 'Retenu', ajoutable: 'Ajoutable', incompatible: 'Incompatible', 'conflit suspecté': 'Conflit suspecté', redondant: 'Redondant', 'remplacé': 'Remplacé', exclu: 'Exclu', 'non évalué': 'Non évalué' };
+const DECISION_TONE = { retenu: 'ok', ajoutable: 'active', incompatible: 'bad', 'conflit suspecté': 'warn', redondant: 'muted', 'remplacé': 'muted', exclu: 'muted', 'non évalué': 'warn' };
+const FIT_LABEL = { addable: 'optionnel — ajoutable au combo', avoid: 'à éviter avec ce combo' };
 const STUDY_TONE = { 'Exceptionnelle': 'ok', 'Très forte': 'ok', 'Forte': 'ok', 'Bonne': 'plain', 'Moyenne': 'plain', 'Faible': 'muted', 'Dépassée': 'muted' };
 const studyTag = (m) => (m.study ? tag(m.study.innovation, STUDY_TONE[m.study.innovation] ?? 'plain', `Innovation selon votre étude : ${m.study.value}`) : '');
 const requiresText = (m) => (m.requires === null || m.requires === undefined ? 'dépendances non renseignées' : `requiert ${m.requires.map((f) => idx.cat.frameworks.find((x) => x.id === f)?.label ?? f).join(', ') || 'rien'}`);
@@ -292,7 +294,7 @@ function modTable(rec) {
   if (!ids.length) return '<div class="empty">Aucun mod de ce domaine dans le catalogue de démonstration.</div>';
   if (!ui.selectedMod || !ids.includes(ui.selectedMod)) ui.selectedMod = ids[0];
   const decision = (id) => rec?.decisions.get(id) ?? { decision: 'non évalué', tone: 'warn', text: 'domaine sans objectif défini' };
-  const order = ['retenu', 'option', 'alternative', 'redondant', 'remplacé', 'bloqué', 'exclu', 'non évalué'];
+  const order = ['retenu', 'ajoutable', 'conflit suspecté', 'incompatible', 'redondant', 'remplacé', 'exclu', 'non évalué'];
   const sorted = [...ids].sort((a, b) => order.indexOf(decision(a).decision) - order.indexOf(decision(b).decision));
   const rows = sorted.map((id) => {
     const m = idx.mods.get(id), d = decision(id);
@@ -306,7 +308,7 @@ function modTable(rec) {
         <td class="c-choice"><span class="choice ${DECISION_TONE[d.decision]}">${DECISION_LABEL[d.decision]}</span></td>
       </tr>${sel ? `<tr class="why-row"><td colspan="3">${state ? `${tag(state, state === 'retrait proposé' ? 'warn' : state === 'installé' ? 'plain' : 'active')} ` : ''}${esc(d.text)} <button class="linkbtn" data-sheet="${id}">Fiche et associations ›</button></td></tr>` : ''}`;
   }).join('');
-  return `<table class="mods"><thead><tr><th>Mod</th><th>Apporte (en bref)</th><th>Choix</th></tr></thead><tbody>${rows}</tbody></table>`;
+  return `<table class="mods"><thead><tr><th>Mod</th><th>Apporte (en bref)</th><th>Avec le combo</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 function techSummary(pairs) {
@@ -383,11 +385,12 @@ function assocCard(rec) {
   // 1. Se complètent : relations documentées entre mods sélectionnés, dont au moins un du module.
   const comp = idx.cat.relations.filter((r) => (r.kind === 'complements' || r.kind === 'synergy') &&
     r.participants.every((p) => sel.includes(p)) && r.participants.some((p) => mine.includes(p)));
-  // 2. En plus : options et alternatives du module.
+  // 2. Ajoutables : optionnels, compatibles avec le combo retenu (apport propre, aucun conflit connu).
   const mainMods = rec?.main?.mods ?? [];
-  const extras = mine.filter((id) => ['option', 'alternative'].includes(rec?.decisions.get(id)?.decision) && !mainMods.includes(id));
-  // 3. Écartés : redondants, remplacés, bloqués, exclus.
-  const out = mine.filter((id) => ['redondant', 'remplacé', 'bloqué', 'exclu'].includes(rec?.decisions.get(id)?.decision) && !mainMods.includes(id));
+  const fit = (id) => rec?.decisions.get(id)?.fit;
+  const extras = mine.filter((id) => fit(id) === 'addable' && !mainMods.includes(id));
+  // 3. À éviter avec ce combo : incompatibles, conflits suspectés, redondants, remplacés.
+  const out = mine.filter((id) => fit(id) === 'avoid' && !mainMods.includes(id));
   // 0. Bloquant : ce que la sélection contient réellement et qui empêche le plan.
   const conflicts = E.pairsOf(idx, sel).filter((p) => p.tech === 'confirmed_conflict' && (mine.includes(p.a) || mine.includes(p.b)));
   const badVersion = mine.filter((id) => sel.includes(id) && E.versionStatus(idx, id, profile.build) === 'unsupported');
@@ -410,9 +413,9 @@ function assocCard(rec) {
     const d = rec.decisions.get(id);
     let why;
     if (d.decision === 'remplacé') why = `${icon('arrow')} remplacé par ${esc(nm(d.by))}`;
-    else if (d.decision === 'redondant') why = `${icon('swap')} ${esc(d.text.replace(/^déjà couvert par /, 'recouvre '))}`;
-    else why = `${icon('x')} ${esc(d.text)}`;
-    return `<li class="${d.decision === 'bloqué' ? 'is-bad' : ''}"><div class="chips">${chip(id, 'dim')}</div><div class="gline">${why}${selTag(id)}</div></li>`;
+    else if (d.decision === 'redondant') why = `<span>${esc(d.text)}</span>`;
+    else why = `${icon(d.decision === 'conflit suspecté' ? 'alert' : 'x')} ${esc(d.text)}`;
+    return `<li class="${d.decision === 'incompatible' ? 'is-bad' : ''}"><div class="chips">${chip(id, 'dim')}</div><div class="gline">${tag(DECISION_LABEL[d.decision], DECISION_TONE[d.decision])} ${why}${selTag(id)}</div></li>`;
   }).join('');
   const g = E.groupReserve(idx, sel);
   const unknown = E.pairsOf(idx, sel).filter((p) => p.tech === 'unknown' || p.tech === 'suspected_conflict').length;
@@ -420,8 +423,8 @@ function assocCard(rec) {
   return `<header class="card-h">${icon('link')}<h2>Associations <span>(vue claire)</span></h2></header>
     ${group('bad', 'x', 'Bloquant', '(dans votre sélection)', g0)}
     ${group('ok', 'check', 'Se complètent', '(relation documentée)', g1)}
-    ${group('warn', 'alert', 'En plus', '(option, à vérifier)', g2)}
-    ${group('muted', 'minus', 'Écartés', '(redondant, remplacé ou bloqué)', g3)}
+    ${group('ok', 'plus', 'Ajoutables au combo', '(optionnels, technique à vérifier)', g2)}
+    ${group('muted', 'x', 'À éviter avec ce combo', '(incompatible, conflit, redondant, remplacé)', g3)}
     ${!g0 && !g1 && !g2 && !g3 ? '<div class="empty">Aucune association à afficher pour ce module.</div>' : ''}
     <div class="reserve">${icon('alert')}<span>${g ? `Ensemble de ${sel.length} mods : non certifié` : 'Moins de 3 mods'} · ${unknown} paire${unknown > 1 ? 's' : ''} sans preuve. Les paires seules ne garantissent pas la stabilité de l'ensemble.</span></div>`;
 }
@@ -448,7 +451,7 @@ function whyCard(rec) {
     const { gains } = altGainText(rec, alt.mods);
     card3 = { tone: 'ok', title: 'Évolutive', text: `${names(add)} ajouterait ${gains.join(', ') || 'peu'} — écarté : ${(d?.text.split('ne compense pas : ')[1] ?? 'gain trop faible pour son coût')}.` };
   } else {
-    const opt = moduleIds(ui.domain).find((id) => rec.decisions.get(id)?.decision === 'option');
+    const opt = visibleIds(ui.domain).find((id) => rec.decisions.get(id)?.fit === 'addable');
     card3 = opt ? { tone: 'ok', title: 'Évolutive', text: `Peut ajouter ${nm(opt)} si vous voulez ${(altGainText(rec, [...m.mods, opt]).gains.join(', ') || 'plus de variété')}.` }
       : { tone: 'muted', title: 'Pas d\'alternative proche', text: 'Les autres combinaisons sont nettement moins bonnes.' };
   }
@@ -502,7 +505,7 @@ function sheetHtml(id) {
     body = rels.length ? `<ul class="assoc">${rels.map((r) => relItem(r, id)).join('')}</ul>` : '<div class="empty">Aucune relation documentée. Technique : inconnue.</div>';
   }
   return `<div class="sheet-top">
-      <div>${d ? `<span class="choice ${DECISION_TONE[d.decision]}">${DECISION_LABEL[d.decision]}</span> <span class="sheet-why">${esc(d.text)}</span>` : ''}</div>
+      <div>${d ? `<span class="choice ${DECISION_TONE[d.decision]}">${DECISION_LABEL[d.decision]}</span>${FIT_LABEL[d.fit] ? ` <b class="fit ${d.fit}">${FIT_LABEL[d.fit]}</b>` : ''} <span class="sheet-why">${esc(d.text)}</span>` : ''}</div>
       <div class="sheet-meta">${esc(m.role)} · version ${esc(m.release.version)} · ${vs} · ${esc(requiresText(m))}${m.note ? ` · ${esc(m.note)}` : ''}</div>
       ${m.study ? `<div class="study">${icon('star')}<span><b>Votre étude</b> · innovation ${studyTag(m)} — ${esc(m.study.value)}</span></div>` : ''}
       <ul class="capl">${caps}</ul>

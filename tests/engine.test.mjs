@@ -87,7 +87,7 @@ test('Version du jeu incompatible : candidat bloqué, aucune note ne contourne',
   const idx = mini({ mods: { A: { id: 'A', name: 'A', role: '', domains: ['d'], release: { version: '1', game_builds: ['2.1'] }, requires: [], tech_cost: 0, maintenance: 0, claims: [{ cap: 'x', op: 'add', level: 3, exposure: 'frequent' }] } } });
   const r = E.recommend(idx, P(), 'd');
   assert.ok(!r.main.mods.includes('A'));
-  assert.equal(r.decisions.get('A').decision, 'bloqué');
+  assert.equal(r.decisions.get('A').decision, 'incompatible');
 });
 
 test('Support inconnu (même récent) : statut inconnu, jamais compatible', () => {
@@ -105,7 +105,7 @@ test('Mod épinglé : conservé, conflit explicite si solution impossible', () =
   assert.ok(r.skippedConflicts.every((s) => s.conflict.tech === 'confirmed_conflict'));
   const r2 = E.recommend(idx, P({ pinned: ['B'], selection: ['B'] }), 'd');
   assert.ok(r2.main.mods.includes('B'), 'l\'épinglé reste');
-  assert.equal(r2.decisions.get('A').decision, 'bloqué');
+  assert.equal(r2.decisions.get('A').decision, 'incompatible');
 });
 
 test('Retrait d\'un mod qui apporte une capacité : delta négatif visible', () => {
@@ -172,7 +172,7 @@ test('Démo Population : combo court retenu, Street Life écarté, raison lisibl
   const r = E.recommend(idx, P({ pinned: ['nexus:cyberpunk2077:35436'], selection: ['nexus:cyberpunk2077:35436'] }), 'population');
   assert.deepEqual(r.main.mods.map((m) => E.modName(idx, m)).sort(), ['Crowd Gangers', 'Night City Alive']);
   assert.match(r.decisions.get('nexus:cyberpunk2077:40195').text, /ne compense pas/);
-  assert.equal(r.decisions.get('nexus:cyberpunk2077:24243').decision, 'bloqué');
+  assert.equal(r.decisions.get('nexus:cyberpunk2077:24243').decision, 'incompatible');
 });
 
 test('Démo Factions : Faction Extinction remplacé avec perte visible', () => {
@@ -247,4 +247,20 @@ test('Combo vide : aucune preuve, il ne gagne pas par défaut contre un mod util
   const idx = mini();
   const ev = E.evaluate(idx, { build: '2.5' }, [], idx.domains.get('d').intent.caps);
   assert.equal(ev.E, 0);
+});
+
+test('Ajoutable / à éviter : chaque mod non retenu est classé par rapport au combo actuel', () => {
+  const idx = demo();
+  const AIC = 'nexus:cyberpunk2077:35436';
+  const r = E.recommend(idx, P({ pinned: [AIC], selection: [AIC] }), 'population');
+  const d = (n) => r.decisions.get(`nexus:cyberpunk2077:${n}`);
+  assert.equal(d(40937).fit, 'addable', 'World Events : ajoutable (événements, apport propre)');
+  assert.equal(d(7233).decision, 'redondant', 'The Gangs of Night City : gangs déjà couverts');
+  assert.equal(d(24243).decision, 'incompatible', 'Reinforcements : version 2.5');
+  for (const dom of ['population', 'relations', 'factions', 'criminalite', 'carriere', 'combat']) {
+    const rr = E.recommend(idx, P({ pinned: [AIC], selection: [AIC] }), dom);
+    for (const [, x] of rr.decisions) assert.ok(['retained', 'addable', 'avoid', 'excluded'].includes(x.fit), `${dom} : fit manquant`);
+  }
+  const f = E.recommend(idx, P(), 'factions');
+  assert.equal(f.decisions.get('nexus:cyberpunk2077:27507').fit, 'avoid', 'Faction Extinction remplacé : à éviter');
 });

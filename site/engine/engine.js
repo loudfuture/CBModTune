@@ -387,35 +387,51 @@ function explainMod(idx, id, { main, alternatives, excluded, forced, intentCaps,
   if (excluded.has(id)) {
     const x = excluded.get(id);
     const soft = x.type === 'excluded' || x.type === 'preset';
-    return { decision: soft ? 'exclu' : 'bloqué', tone: soft ? 'muted' : 'bad', text: x.text };
+    return soft ? { decision: 'exclu', fit: 'excluded', tone: 'muted', text: x.text } : { decision: 'incompatible', fit: 'avoid', tone: 'bad', text: x.text };
   }
-  if (!main) return { decision: 'non évalué', tone: 'warn', text: 'aucun combo évaluable' };
+  if (!main) return { decision: 'non évalué', fit: 'excluded', tone: 'warn', text: 'aucun combo évaluable' };
   if (main.mods.includes(id)) {
     const gains = main.unique.get(id) ?? [];
     const intentSet = new Set(intentCaps.map((c) => c.cap));
     const useful = gains.filter((g) => intentSet.has(g.cap));
     const shown = (useful.length ? useful : gains).map((g) => capLabel(idx, g.cap).toLowerCase());
-    if (forced.includes(id)) return { decision: 'retenu', tone: 'active', pinned: true, text: 'épinglé — conservé par le solveur' };
-    return { decision: 'retenu', tone: 'ok', text: shown.length ? `apporte : ${shown.join(', ')}` : 'retenu' };
+    if (forced.includes(id)) return { decision: 'retenu', fit: 'retained', tone: 'active', pinned: true, text: 'épinglé — conservé par le solveur' };
+    return { decision: 'retenu', fit: 'retained', tone: 'ok', text: shown.length ? `apporte : ${shown.join(', ')}` : 'retenu' };
   }
   // Remplacé : un mod du combo retenu le remplace fonctionnellement.
   for (const r of idx.relsByMod.get(id) ?? []) {
     if (r.kind === 'replaces' && r.direction !== id && main.mods.includes(r.direction)) {
       const loss = lossIfReplaced(idx, main, id);
-      return { decision: 'remplacé', tone: 'muted', by: r.direction, relation: r.id,
+      return { decision: 'remplacé', fit: 'avoid', tone: 'muted', by: r.direction, relation: r.id,
         text: `remplacé par ${modName(idx, r.direction)} — ${r.reason}` + (loss.length ? ` ; perte : ${loss.join(', ')}` : '') };
     }
   }
+  // Par rapport au combo retenu (et au reste du profil) : AJOUTABLE ou À ÉVITER.
   const with_ = evaluate(idx, ctx, [...main.mods, id], intentCaps);
-  const gains = with_.unique.get(id) ?? [];
-  if (!gains.length) {
-    const overlapWith = coveringMods(idx, main, id);
-    const alt = alternatives.some((a) => a.mods.includes(id)) ? ' ; interchangeable dans une alternative' : '';
-    return { decision: 'redondant', tone: 'muted', text: (overlapWith.length ? `déjà couvert par ${overlapWith.join(', ')}` : 'aucun apport net') + alt };
+  const inAlt = alternatives.some((a) => a.mods.includes(id));
+  // 1. Incompatible : version non prise en charge, conflit confirmé avec le combo ou le profil.
+  if (with_.blockers.length) return { decision: 'incompatible', fit: 'avoid', tone: 'bad', text: with_.blockers[0].text };
+  // 2. Conflit suspecté avec un mod du combo ou du profil.
+  const suspect = with_.pairs.find((p) => (p.a === id || p.b === id) && p.tech === 'suspected_conflict');
+  if (suspect) {
+    const other = suspect.a === id ? suspect.b : suspect.a;
+    return { decision: 'conflit suspecté', fit: 'avoid', tone: 'warn', with: other, text: `conflit suspecté avec ${modName(idx, other)} : à vérifier avant tout ajout` };
   }
-  if (with_.blockers.length) return { decision: 'bloqué', tone: 'bad', text: with_.blockers[0].text };
-  if (alternatives.some((a) => a.mods.includes(id))) return { decision: 'alternative', tone: 'warn', text: marginalText(idx, main, with_, id, intentCaps) };
-  return { decision: 'option', tone: 'warn', text: marginalText(idx, main, with_, id, intentCaps) };
+  // 3. Redondant : son apport principal (première capacité déclarée) est déjà couvert.
+  const gains = with_.unique.get(id) ?? [];
+  const primary = idx.mods.get(id).claims[0];
+  const L = primary ? main.levels.get(primary.cap) : null;
+  if (!gains.length || (primary && primary.level !== null && L.low >= primary.level)) {
+    const by = coveringMods(idx, main, id);
+    const extra = gains.map((g) => capLabel(idx, g.cap).toLowerCase());
+    const head = primary ? `apport principal (${capLabel(idx, primary.cap).toLowerCase()}) déjà couvert` : 'aucun apport net';
+    return { decision: 'redondant', fit: 'avoid', tone: 'muted', by,
+      text: `${head}${by.length ? ` par ${by.join(', ')}` : ''}${extra.length ? ` ; n'ajouterait que : ${extra.join(', ')}` : ''}${inAlt ? ' ; interchangeable dans une alternative' : ''}` };
+  }
+  // 4. Ajoutable : apport propre, aucun conflit connu avec le combo (technique à vérifier si non documentée).
+  const own = gains.map((g) => capLabel(idx, g.cap).toLowerCase());
+  return { decision: 'ajoutable', fit: 'addable', tone: 'active', alternative: inAlt, adds: gains.map((g) => g.cap),
+    text: `ajoute : ${own.join(', ')} — non retenu : ${marginalText(idx, main, with_, id, intentCaps)}` };
 }
 
 function coveringMods(idx, main, id) {

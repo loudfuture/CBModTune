@@ -73,3 +73,11 @@ docs/                     cahier des charges, modèle de données
 - Graphismes : mods **d'exemple** (« … (exemple) », `demo:graphismes:*`, sans page Nexus) en attendant une liste de vrais mods.
 - Domaines Événements, Survie, Mobilité, Économie : « non évalué ».
 - Edgerunner Expanded : ses 9 modules (variantes) ne sont pas modélisés ; niveaux non évalués.
+
+## Statut d'un mod par rapport au combo retenu
+
+Chaque mod non retenu d'un module est classé par rapport au combo actuel :
+
+- **Ajoutable** (optionnel) : apport propre, aucun conflit connu avec le combo ; technique à vérifier.
+- **À éviter** : **Incompatible** (version non prise en charge, conflit confirmé), **Conflit suspecté**,
+  **Redondant** (son apport principal est déjà couvert), **Remplacé**.
