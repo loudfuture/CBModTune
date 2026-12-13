@@ -1,6 +1,7 @@
 // MEM — interface web (phase 0). Toute la logique de décision vit dans
 // engine/engine.js ; ce fichier n'affiche que ce que le moteur calcule.
 import * as E from '../engine/engine.js';
+import { initUpdater } from './updater.js';
 
 const STORE = 'mem.profile.v1';
 const UISTORE = 'mem.ui.v1';
@@ -1082,4 +1083,5 @@ async function boot() {
   update();
 }
 
+initUpdater(document.getElementById('updater'));
 boot();

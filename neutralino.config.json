@@ -1,0 +1,59 @@
+{
+  "$schema": "https://raw.githubusercontent.com/neutralinojs/neutralinojs/main/schemas/neutralino.config.schema.json",
+  "applicationId": "mem.cyberlauncher1.launcher",
+  "version": "0.0.0-dev",
+  "defaultMode": "window",
+  "port": 47328,
+  "documentRoot": "/site/",
+  "url": "/",
+  "enableServer": true,
+  "enableNativeAPI": true,
+  "tokenSecurity": "one-time",
+  "dataLocation": "app",
+  "storageLocation": "app",
+  "logging": {
+    "enabled": true,
+    "writeToLogFile": false
+  },
+  "nativeAllowList": [
+    "app.exit",
+    "os.execCommand",
+    "net.request",
+    "filesystem.writeBinaryFile",
+    "filesystem.move"
+  ],
+  "commandAllowList": [
+    "*MEM.exe"
+  ],
+  "filesystemScopes": {
+    "${NL_PATH}/resources.neu": "write",
+    "${NL_PATH}/resources.neu.new": "write"
+  },
+  "modes": {
+    "window": {
+      "title": "MEM · Cyberpunk 2077",
+      "width": 1440,
+      "height": 900,
+      "minWidth": 900,
+      "minHeight": 600,
+      "center": true,
+      "resizable": true,
+      "useSavedState": true,
+      "useLogicalPixels": true,
+      "exitProcessOnClose": true,
+      "enableInspector": false,
+      "newWindowPolicy": "browser",
+      "extendUserAgentWith": "MEM-launcher/neutralino"
+    }
+  },
+  "applicationName": "MEM",
+  "description": "MEM, Mod Experience Manager pour Cyberpunk 2077 (prototype, données de démonstration)",
+  "cli": {
+    "binaryName": "MEM",
+    "resourcesPath": "/site/",
+    "extensionsPath": "/extensions/",
+    "clientLibrary": "/site/js/neutralino.js",
+    "binaryVersion": "6.11.0",
+    "clientVersion": "6.11.0"
+  }
+}

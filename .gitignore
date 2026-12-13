@@ -1,3 +1,12 @@
 node_modules/
 .DS_Store
 *.log
+# launcher Neutralino (scripts/build-launcher.sh) : binaires téléchargés et sorties construites
+/bin/
+/dist/
+/build/
+/.tmp/
+/.storage/
+neutralinojs.log
+site/js/neutralino.d.ts
+site/version.json
