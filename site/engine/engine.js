@@ -4,29 +4,32 @@
 
 export const ENGINE_VERSION = '0.1.0';
 
-export const LEVEL_LABELS = ['absent', 'limité', 'développé', 'majeur'];
+// Mots simples affichés ; LEVEL_TERMS garde les termes de la spec (§4.B) pour les infobulles.
+export const LEVEL_LABELS = ['Rien', 'Basique', 'Boosté', 'Max'];
+export const LEVEL_TERMS = ['absent', 'limité', 'développé', 'majeur'];
 
 // Grille d'exposition (§8.3) : à quelle fréquence le joueur rencontre la mécanique.
 export const EXPOSURE = { frequent: 1, occasional: 0.6, rare: 0.3 };
-export const EXPOSURE_LABELS = { frequent: 'fréquente', occasional: 'occasionnelle', rare: 'rare' };
+export const EXPOSURE_LABELS = { frequent: 'souvent', occasional: 'de temps en temps', rare: 'rarement' };
 
 // États techniques (§8.2). weight = contribution à la solidité des preuves E.
 // severity sert à retenir le pire statut d'une paire.
+// label : phrase simple affichée ; term : terme technique (infobulles, export).
 export const TECH = {
-  tested_compatible:          { label: 'testé compatible',          weight: 1,   severity: 0, tone: 'ok' },
-  author_declared_compatible: { label: "compatible selon l'auteur", weight: 0.7, severity: 1, tone: 'ok' },
-  conditional:                { label: 'conditionnel',              weight: 0.5, severity: 2, tone: 'warn' },
-  unknown:                    { label: 'non documenté',      weight: 0,   severity: 3, tone: 'warn' },
-  suspected_conflict:         { label: 'conflit suspecté',          weight: 0,   severity: 4, tone: 'warn' },
-  confirmed_conflict:         { label: 'conflit confirmé',          weight: 0,   severity: 5, tone: 'bad' },
+  tested_compatible:          { label: "marchent ensemble, c'est testé",     term: 'testé compatible',          weight: 1,   severity: 0, tone: 'ok' },
+  author_declared_compatible: { label: "marchent ensemble, d'après l'auteur", term: "compatible selon l'auteur", weight: 0.7, severity: 1, tone: 'ok' },
+  conditional:                { label: 'marchent ensemble sous condition',    term: 'conditionnel',              weight: 0.5, severity: 2, tone: 'warn' },
+  unknown:                    { label: 'jamais testés ensemble',              term: 'non documenté',             weight: 0,   severity: 3, tone: 'warn' },
+  suspected_conflict:         { label: 'risquent de se disputer',             term: 'conflit suspecté',          weight: 0,   severity: 4, tone: 'warn' },
+  confirmed_conflict:         { label: "se disputent, c'est sûr",             term: 'conflit confirmé',          weight: 0,   severity: 5, tone: 'bad' },
 };
 
 export const RELATION_KINDS = {
-  complements: { label: 'se complètent',            symbol: '+' },
-  synergy:     { label: 'synergie documentée',      symbol: '+' },
-  overlap:     { label: 'recoupement',              symbol: '↔' },
-  replaces:    { label: 'remplacement fonctionnel', symbol: '→' },
-  technical:   { label: 'association technique',    symbol: '×' },
+  complements: { label: 'se complètent',                 term: 'complémentarité',          symbol: '+' },
+  synergy:     { label: 'font mieux à deux',             term: 'synergie documentée',      symbol: '+' },
+  overlap:     { label: 'font en partie la même chose',  term: 'recoupement',              symbol: '↔' },
+  replaces:    { label: "l'un remplace l'autre",         term: 'remplacement fonctionnel', symbol: '→' },
+  technical:   { label: 'lien technique',                term: 'association technique',    symbol: '×' },
 };
 
 // Coefficients de la note facultative (§9) — proposés, NON calibrés.
@@ -34,7 +37,13 @@ export const SCORE_WEIGHTS = { C: 0.65, D: 0.20, E: 0.15, R: 0.15, M: 0.10, P: 0
 
 const VERSION_EVIDENCE = { supported: 0.7, unknown: 0, unsupported: 0 };
 
-export const fmtScore = (s) => (!s ? 'non évalué' : s.low === s.high ? `${s.low}` : `${s.low}–${s.high}`);
+export const fmtScore = (s) => (!s ? 'pas de note' : s.low === s.high ? `${s.low}` : `${s.low}–${s.high}`);
+// Un mot pour lire la note /100 (milieu de la fourchette). Simple lecture, sans effet sur le calcul.
+export function scoreWord(s) {
+  if (!s) return 'pas de note';
+  const m = (s.low + s.high) / 2;
+  return m >= 85 ? 'excellent' : m >= 70 ? 'très bien' : m >= 50 ? 'bien' : m >= 30 ? 'moyen' : 'faible';
+}
 export const pairKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const round = (x, d = 3) => Math.round(x * 10 ** d) / 10 ** d;
@@ -119,7 +128,8 @@ export function indexCatalog(cat) {
 
 export const modName = (idx, id) => idx.mods.get(id)?.name ?? id;
 export const capLabel = (idx, id) => idx.caps.get(id)?.label ?? id;
-export const levelLabel = (l) => (l === null || l === undefined ? 'non évalué' : LEVEL_LABELS[l]);
+export const levelLabel = (l) => (l === null || l === undefined ? 'pas encore noté' : LEVEL_LABELS[l]);
+export const levelTerm = (l) => (l === null || l === undefined ? 'non évalué' : LEVEL_TERMS[l]);
 export const modulesMods = (idx, domainId) => idx.cat.mods.filter((m) => m.domains.includes(domainId)).map((m) => m.id);
 
 export function versionStatus(idx, modId, build) {
@@ -297,8 +307,8 @@ export function evaluate(idx, ctx, modIds, intentCaps) {
   const P = { low: round(clamp01(knownCost / 2)), high: round(clamp01((knownCost + 0.5 * unknownCost.length) / 2)), unknown: unknownCost.map((m) => m.id) };
 
   const blockers = [];
-  for (const v of versions) if (v.status === 'unsupported') blockers.push({ type: 'version', mods: [v.mod], text: `${modName(idx, v.mod)} : version du jeu ${build} non prise en charge` });
-  for (const p of pairs) if (p.tech === 'confirmed_conflict') blockers.push({ type: 'conflict', mods: [p.a, p.b], text: `${modName(idx, p.a)} × ${modName(idx, p.b)} : conflit confirmé` });
+  for (const v of versions) if (v.status === 'unsupported') blockers.push({ type: 'version', mods: [v.mod], text: `${modName(idx, v.mod)} ne marche pas avec la version ${build} du jeu` });
+  for (const p of pairs) if (p.tech === 'confirmed_conflict') blockers.push({ type: 'conflict', mods: [p.a, p.b], text: `${modName(idx, p.a)} et ${modName(idx, p.b)} se disputent : ils ne marchent pas ensemble` });
 
   const w = SCORE_WEIGHTS;
   const raw = (c, d, p) => 100 * clamp01(w.C * c + w.D * d + w.E * E - w.R * R - w.M * M - w.P * p);
@@ -396,13 +406,13 @@ export function recommend(idx, profile, domainId, opts = {}) {
   for (const id of moduleIds) {
     if (forced.includes(id)) continue;
     // Preset : il impose la liste des mods disponibles ; le reste n'est pas candidat.
-    if (Array.isArray(profile.pool) && !profile.pool.includes(id)) { excluded.set(id, { type: 'preset', text: 'hors du preset' }); continue; }
-    if (profile.excluded.includes(id)) { excluded.set(id, { type: 'excluded', text: 'exclu par vous' }); continue; }
+    if (Array.isArray(profile.pool) && !profile.pool.includes(id)) { excluded.set(id, { type: 'preset', text: 'pas dans la liste de mods choisie' }); continue; }
+    if (profile.excluded.includes(id)) { excluded.set(id, { type: 'excluded', text: 'mis de côté par toi' }); continue; }
     if (versionStatus(idx, id, build) === 'unsupported') {
-      excluded.set(id, { type: 'version', text: `version du jeu ${build} non prise en charge` }); continue;
+      excluded.set(id, { type: 'version', text: `ne marche pas avec la version ${build} du jeu` }); continue;
     }
     const clash = [...forced, ...fixed].find((o) => pairStatus(idx, id, o).tech === 'confirmed_conflict');
-    if (clash) excluded.set(id, { type: 'conflict', with: clash, text: `conflit confirmé avec ${modName(idx, clash)}` });
+    if (clash) excluded.set(id, { type: 'conflict', with: clash, text: `se dispute avec ${modName(idx, clash)}` });
   }
   let candidates = moduleIds.filter((id) => !forced.includes(id) && !excluded.has(id));
   let optimal = true;
@@ -437,21 +447,21 @@ function explainMod(idx, id, { main, alternatives, excluded, forced, intentCaps,
     const soft = x.type === 'excluded' || x.type === 'preset';
     return soft ? { decision: 'exclu', fit: 'excluded', tone: 'muted', text: x.text } : { decision: 'incompatible', fit: 'avoid', tone: 'bad', text: x.text };
   }
-  if (!main) return { decision: 'non évalué', fit: 'excluded', tone: 'warn', text: 'aucun combo évaluable' };
+  if (!main) return { decision: 'non évalué', fit: 'excluded', tone: 'warn', text: 'aucun groupe de mods ne peut être noté' };
   if (main.mods.includes(id)) {
     const gains = main.unique.get(id) ?? [];
     const intentSet = new Set(intentCaps.map((c) => c.cap));
     const useful = gains.filter((g) => intentSet.has(g.cap));
     const shown = (useful.length ? useful : gains).map((g) => capLabel(idx, g.cap).toLowerCase());
-    if (forced.includes(id)) return { decision: 'retenu', fit: 'retained', tone: 'active', pinned: true, text: 'épinglé' };
-    return { decision: 'retenu', fit: 'retained', tone: 'ok', text: shown.length ? `apporte : ${shown.join(', ')}` : 'retenu' };
+    if (forced.includes(id)) return { decision: 'retenu', fit: 'retained', tone: 'active', pinned: true, text: 'épinglé : toujours gardé' };
+    return { decision: 'retenu', fit: 'retained', tone: 'ok', text: shown.length ? `apporte : ${shown.join(', ')}` : 'choisi' };
   }
   // Remplacé : un mod du combo retenu le remplace fonctionnellement.
   for (const r of idx.relsByMod.get(id) ?? []) {
     if (r.kind === 'replaces' && r.direction !== id && main.mods.includes(r.direction)) {
       const loss = lossIfReplaced(idx, main, id);
       return { decision: 'remplacé', fit: 'avoid', tone: 'muted', by: r.direction, relation: r.id,
-        text: `remplacé par ${modName(idx, r.direction)} : ${r.reason}` + (loss.length ? ` ; perte : ${loss.join(', ')}` : '') };
+        text: `remplacé par ${modName(idx, r.direction)} : ${r.reason}` + (loss.length ? ` ; on perdrait : ${loss.join(', ')}` : '') };
     }
   }
   // Par rapport au combo retenu (et au reste du profil) : AJOUTABLE ou À ÉVITER.
@@ -463,7 +473,7 @@ function explainMod(idx, id, { main, alternatives, excluded, forced, intentCaps,
   const suspect = with_.pairs.find((p) => (p.a === id || p.b === id) && p.tech === 'suspected_conflict');
   if (suspect) {
     const other = suspect.a === id ? suspect.b : suspect.a;
-    return { decision: 'conflit suspecté', fit: 'avoid', tone: 'warn', with: other, text: `conflit suspecté avec ${modName(idx, other)} : à vérifier avant tout ajout` };
+    return { decision: 'conflit suspecté', fit: 'avoid', tone: 'warn', with: other, text: `risque de se disputer avec ${modName(idx, other)} : à vérifier avant de l'ajouter` };
   }
   // 3. Redondant : son apport principal (première capacité déclarée) est déjà couvert.
   const gains = with_.unique.get(id) ?? [];
@@ -472,14 +482,17 @@ function explainMod(idx, id, { main, alternatives, excluded, forced, intentCaps,
   if (!gains.length || (primary && primary.level !== null && L.low >= primary.level)) {
     const by = coveringMods(idx, main, id);
     const extra = gains.map((g) => capLabel(idx, g.cap).toLowerCase());
-    const head = primary ? `apport principal (${capLabel(idx, primary.cap).toLowerCase()}) déjà couvert` : 'aucun apport net';
+    const main_ = primary ? capLabel(idx, primary.cap).toLowerCase() : null;
+    const head = !main_ ? "n'apporte rien de plus"
+      : by.length ? `${by.join(' et ')} ${by.length > 1 ? 'font' : 'fait'} déjà son travail principal (${main_})`
+      : `son travail principal (${main_}) est déjà fait`;
     return { decision: 'redondant', fit: 'avoid', tone: 'muted', by,
-      text: `${head}${by.length ? ` par ${by.join(', ')}` : ''}${extra.length ? ` ; n'ajouterait que : ${extra.join(', ')}` : ''}${inAlt ? ' ; interchangeable dans une alternative' : ''}` };
+      text: `${head}${extra.length ? ` ; il ajouterait seulement : ${extra.join(', ')}` : ''}${inAlt ? ' ; il peut prendre la place d\'un autre dans un autre choix' : ''}` };
   }
   // 4. Ajoutable : apport propre, aucun conflit connu avec le combo (technique à vérifier si non documentée).
   const own = gains.map((g) => capLabel(idx, g.cap).toLowerCase());
   return { decision: 'ajoutable', fit: 'addable', tone: 'active', alternative: inAlt, adds: gains.map((g) => g.cap),
-    text: `ajoute : ${own.join(', ')}`, why: marginalText(idx, main, with_, id, intentCaps) };
+    text: `ajouterait : ${own.join(', ')}`, why: marginalText(idx, main, with_, id, intentCaps) };
 }
 
 function coveringMods(idx, main, id) {
@@ -494,18 +507,18 @@ function lossIfReplaced(idx, main, id) {
   const out = [];
   for (const cl of m.claims) {
     const l = main.levels.get(cl.cap);
-    if (cl.level !== null && cl.level > l.low) out.push(`${capLabel(idx, cl.cap).toLowerCase()} (${levelLabel(cl.level)} → ${levelLabel(l.level)})`);
+    if (cl.level !== null && cl.level > l.low) out.push(`${capLabel(idx, cl.cap).toLowerCase()} (${levelLabel(cl.level)} → ${levelLabel(l.level)}, jeu de base : ${levelLabel(idx.caps.get(cl.cap).vanilla)})`);
   }
   return out;
 }
 
 function marginalText(idx, main, with_, id, intentCaps = []) {
   if (with_.score && with_.score.high - with_.score.low > 4 * DECISION_MARGIN && withinMargin(with_, main)) {
-    return `note très incertaine (${fmtScore(with_.score)} contre ${fmtScore(main.score)}) : niveaux non évalués, combo mieux établi préféré`;
+    return `note très floue (${fmtScore(with_.score)} contre ${fmtScore(main.score)}) : des niveaux manquent, on garde le groupe le plus sûr`;
   }
   if (with_.score && main.score && mid(with_.score) > mid(main.score) && withinMargin(with_, main)) {
     const dC = Math.round((with_.C.low - main.C.low) * 100);
-    return `${dC > 0 ? `+${dC} pts de couverture, ` : ''}note ${fmtScore(with_.score)} contre ${fmtScore(main.score)} : écart dans la marge d'indécision (±${DECISION_MARGIN}), combo plus court préféré`;
+    return `${dC > 0 ? `+${dC} points d'objectif, ` : ''}note ${fmtScore(with_.score)} contre ${fmtScore(main.score)} : écart trop petit (${DECISION_MARGIN} points ou moins), on garde le groupe le plus court`;
   }
   const dC = with_.C.low - main.C.low;
   const intentGain = dC > 0.0005;
@@ -514,14 +527,14 @@ function marginalText(idx, main, with_, id, intentCaps = []) {
   const beyond = own.filter((g) => inIntent.has(g.cap)).map((g) => capLabel(idx, g.cap).toLowerCase());
   const outside = own.filter((g) => !inIntent.has(g.cap)).map((g) => capLabel(idx, g.cap).toLowerCase());
   const parts = [];
-  parts.push(intentGain ? `+${Math.round(dC * 100)} pts de couverture` : 'aucun gain sur l\'objectif');
-  if (beyond.length && !intentGain) parts.push(`dépasse la cible : ${beyond.join(', ')}`);
-  if (outside.length && !intentGain) parts.push(`ajoute hors objectif : ${outside.join(', ')}`);
+  parts.push(intentGain ? `+${Math.round(dC * 100)} points d'objectif` : 'ne rapproche pas de l\'objectif');
+  if (beyond.length && !intentGain) parts.push(`en fait plus que demandé : ${beyond.join(', ')}`);
+  if (outside.length && !intentGain) parts.push(`ajoute autre chose que l'objectif : ${outside.join(', ')}`);
   const costs = [];
-  if (with_.E < main.E) costs.push('preuves plus faibles');
-  if (with_.P.unknown.includes(id)) costs.push('coût technique inconnu');
-  else if (with_.P.high > main.P.high) costs.push('charge technique accrue');
-  if (costs.length) parts.push(`ne compense pas : ${costs.join(', ')}`);
+  if (with_.E < main.E) costs.push('moins de preuves que ça marche');
+  if (with_.P.unknown.includes(id)) costs.push('poids pour l\'ordinateur inconnu');
+  else if (with_.P.high > main.P.high) costs.push('plus lourd pour l\'ordinateur');
+  if (costs.length) parts.push(`ne vaut pas le coup : ${costs.join(', ')}`);
   return parts.join(' ; ');
 }
 
@@ -567,21 +580,21 @@ export function preparePlan(idx, profile) {
   const reserves = [];
   for (const m of profile.selection) {
     const v = versionStatus(idx, m, profile.build);
-    if (v === 'unsupported') blocking.push(`${modName(idx, m)} : version du jeu ${profile.build} non prise en charge`);
-    if (v === 'unknown') reserves.push(`${modName(idx, m)} : prise en charge de la version ${profile.build} inconnue`);
-    if (idx.mods.get(m).requires === null || idx.mods.get(m).requires === undefined) reserves.push(`${modName(idx, m)} : dépendances non renseignées`);
+    if (v === 'unsupported') blocking.push(`${modName(idx, m)} ne marche pas avec la version ${profile.build} du jeu`);
+    if (v === 'unknown') reserves.push(`${modName(idx, m)} : on ne sait pas s'il marche avec la version ${profile.build}`);
+    if (idx.mods.get(m).requires === null || idx.mods.get(m).requires === undefined) reserves.push(`${modName(idx, m)} : on ne sait pas de quels outils il a besoin (dépendances)`);
   }
   for (const p of pairs) {
-    if (p.tech === 'confirmed_conflict') blocking.push(`${modName(idx, p.a)} × ${modName(idx, p.b)} : conflit confirmé`);
+    if (p.tech === 'confirmed_conflict') blocking.push(`${modName(idx, p.a)} et ${modName(idx, p.b)} se disputent : ils ne marchent pas ensemble`);
     else if (p.tech !== 'tested_compatible' && p.tech !== 'author_declared_compatible')
-      reserves.push(`${modName(idx, p.a)} + ${modName(idx, p.b)} : technique ${TECH[p.tech].label}`);
+      reserves.push(`${modName(idx, p.a)} et ${modName(idx, p.b)} : ${TECH[p.tech].label}`);
   }
   const g = groupReserve(idx, profile.selection);
-  if (g && g.status !== 'tested_compatible') reserves.push(`Ensemble de ${profile.selection.length} mods : aucune preuve portant sur l'ensemble`);
+  if (g && g.status !== 'tested_compatible') reserves.push(`Les ${profile.selection.length} mods ensemble : jamais testés tous ensemble`);
   return {
     fixture: idx.fixture,
     deployAllowed: false,
-    deployReason: idx.fixture ? 'Catalogue de démonstration : déploiement interdit.' : 'Phase 0 : aucune installation.',
+    deployReason: idx.fixture ? 'Données inventées pour la démo : rien ne sera installé.' : 'Version d\'essai : rien ne sera installé.',
     build: profile.build,
     actions, frameworks, blocking, reserves,
     catalog_version: idx.cat.catalog_version,

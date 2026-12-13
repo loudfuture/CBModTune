@@ -85,7 +85,9 @@ select, input[type=text] { background: var(--raise); border: 1px solid var(--lin
 .mscore b { font-size: 36px; font-weight: 600; letter-spacing: -.01em; }
 .mscore span { color: var(--faint); font-size: 14px; margin-left: 2px; }
 .mscore.good b { color: var(--ok); }
-.mscore small { display: block; margin-top: 6px; color: var(--faint); font-size: 12px; }
+.mscore small { display: block; margin-top: 4px; color: var(--faint); font-size: 12px; }
+.mscore .sword { display: block; margin-top: 6px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.mscore.good .sword { color: var(--ok); }
 .mscore.blocked b { font-size: 20px; color: var(--bad); }
 .mhead .msel { display: flex; align-items: center; gap: 8px; color: var(--faint); font-size: 13px; }
 
@@ -97,6 +99,13 @@ select, input[type=text] { background: var(--raise); border: 1px solid var(--lin
 .sec h2.h2b { margin-top: 32px; }
 .delta-sec { position: sticky; top: 0; }
 .note { color: var(--faint); font-size: 13px; margin: 0 0 12px; }
+.intro { color: var(--muted); font-size: 13px; margin: -6px 0 12px; }
+/* aide « Comment ça marche » : discrète, sans cadre ni icône */
+.help { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: -8px 0 22px; padding: 0 0 0 12px; border-left: 2px solid var(--line-2); font-size: 13px; color: var(--muted); }
+.help b { color: var(--text); font-weight: 600; }
+.help ol { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0 0 0 18px; }
+.help li { padding-left: 2px; }
+.help .linkbtn { font-size: 12.5px; }
 .empty { color: var(--faint); margin: 8px 0; }
 .reco { margin: 0 0 14px; color: var(--muted); }
 .reco b { color: var(--text); font-weight: 600; }
@@ -137,23 +146,35 @@ tr.why-row b { color: var(--text); font-weight: 500; }
 .contrib b { min-width: 28px; font-size: 13px; font-weight: 500; color: var(--faint); text-align: right; }
 .contrib b.gain { color: var(--ok); } .contrib b.loss { color: var(--warn); } .contrib b.bad { color: var(--bad); }
 
-/* Delta Stats */
+/* Delta Stats : nom · barre à 4 crans · niveau atteint (gros) · écart.
+   Le trait blanc (.vmark) marque toujours le jeu de base, au-dessus du remplissage. */
 .delta { display: grid; }
-.drow { display: grid; grid-template-columns: minmax(0, 1fr) 120px 140px 24px; gap: 4px 14px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.drow { display: grid; grid-template-columns: minmax(0, 1fr) 128px 84px 50px; gap: 4px 14px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .drow .cap { line-height: 1.3; }
 .drow .cap small { color: var(--faint); margin-left: 6px; font-size: 12px; }
 .drow.same .cap { color: var(--muted); }
-.dnote { grid-column: 1 / -1; font-size: 12.5px; color: var(--faint); line-height: 1.4; }
-.bar { position: relative; height: 8px; background: var(--bar-bg); border-radius: 4px; overflow: hidden; }
-.bar > span { position: absolute; top: 0; bottom: 0; }
-.bar .b-base, .bar .b-same { left: 0; background: var(--bar-base); }
-.bar .b-gain { background: var(--ok); }
-.bar .b-loss { background: repeating-linear-gradient(135deg, var(--warn) 0 3px, transparent 3px 6px); }
-.bar .b-unk { background: repeating-linear-gradient(135deg, rgba(227, 171, 69, .7) 0 3px, transparent 3px 6px); }
-.bar i { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--bg); }
-.dval { font-size: 13px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dval b { color: var(--text); font-weight: 500; }
-.dd { text-align: right; font-weight: 600; font-size: 13px; }
+.dnote { grid-column: 1 / -1; font-size: 12.5px; color: var(--faint); line-height: 1.45; }
+.dvs b { color: var(--muted); font-weight: 600; }
+.drow.up .dvs b:last-child { color: var(--ok); } .drow.down .dvs b:last-child { color: var(--warn); }
+.bar { position: relative; height: 10px; }
+.track { position: absolute; inset: 0; background: var(--bar-bg); border-radius: 3px; overflow: hidden; }
+.track > span { position: absolute; top: 0; bottom: 0; }
+.track .b-base { left: 0; background: var(--bar-base); }
+.track .b-gain { background: var(--ok); }
+.track .b-loss { background: repeating-linear-gradient(135deg, var(--warn) 0 3px, transparent 3px 6px); }
+.track .b-unk { background: repeating-linear-gradient(135deg, rgba(227, 171, 69, .7) 0 3px, transparent 3px 6px); }
+.track i { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--bg); }
+.vmark { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; background: #fff; border-radius: 1px; outline: 1px solid var(--bg); z-index: 1; }
+.lvl { font-size: 15px; font-weight: 700; letter-spacing: .01em; white-space: nowrap; }
+.lvl.up { color: var(--ok); } .lvl.down { color: var(--warn); } .lvl.same { color: var(--muted); } .lvl.unknown { color: var(--warn); }
+.dd { text-align: right; font-weight: 600; font-size: 13px; white-space: nowrap; }
+.dd.up { color: var(--ok); } .dd.down { color: var(--warn); } .dd.same { color: var(--faint); font-weight: 400; font-size: 12.5px; } .dd.unknown { color: var(--warn); }
+.dlegend { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 12px; color: var(--faint); padding: 0 0 8px; border-bottom: 1px solid var(--line); }
+.dlegend span { display: inline-flex; align-items: center; gap: 6px; }
+.dlegend i { display: inline-block; }
+.lg-v { width: 3px; height: 14px; background: #fff; border-radius: 1px; }
+.lg-g { width: 16px; height: 6px; background: var(--ok); border-radius: 1px; }
+.lg-l { width: 16px; height: 6px; background: repeating-linear-gradient(135deg, var(--warn) 0 3px, transparent 3px 6px); border-radius: 1px; }
 .dsep { font-size: 12.5px; color: var(--faint); padding: 18px 0 2px; border-bottom: 1px solid var(--line); }
 .dsame { padding: 6px 0; color: var(--faint); font-size: 12.5px; }
 .dref { padding: 12px 0 0; color: var(--faint); font-size: 13px; }
@@ -172,9 +193,10 @@ tr.why-row b { color: var(--text); font-weight: 500; }
 .mode-sum { font-size: 13px; }
 .mode-f { font-size: 12.5px; color: var(--faint); margin-top: 4px; }
 .glist { list-style: none; margin: 0; padding: 0; }
-.gmod { display: grid; grid-template-columns: 20px 34px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.gmod { display: grid; grid-template-columns: 20px 36px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .gmod input { width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--active); }
 .gimp { font-size: 22px; font-weight: 600; line-height: 1; text-align: right; color: var(--text); }
+.gimp small { display: block; font-size: 11px; font-weight: 400; color: var(--faint); margin-top: 2px; }
 .gmod:not(.on) .gimp, .gmod:not(.on) .linkbtn.strong { color: var(--muted); }
 .gname { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .linkbtn.strong { color: var(--text); font-weight: 500; }
@@ -251,6 +273,30 @@ table.combos .c-combo { min-width: 220px; }
 table.combos .axis { color: var(--muted); }
 table.combos td.strong { font-weight: 600; font-size: 14px; }
 table.combos .c-status { white-space: nowrap; color: var(--faint); }
+table.combos th small { display: block; color: var(--faint); font-size: 11px; }
+table.combos th { vertical-align: bottom; }
+table.combos thead th.num { white-space: normal; width: 92px; line-height: 1.3; color: var(--muted); }
+table.t td small.hint { display: block; color: var(--faint); font-size: 12px; }
+
+/* Presets : grille comparative façon grille tarifaire. Colonne active en bleu (§3). */
+table.ptable { table-layout: fixed; min-width: 560px; }
+table.ptable th, table.ptable td { text-align: center; vertical-align: middle; }
+table.ptable th[scope=row], table.ptable .pcorner { text-align: left; width: 34%; color: var(--muted); font-weight: 400; font-size: 13px; }
+table.ptable thead tr:first-child th { vertical-align: top; padding: 14px 10px 4px; border-top: 2px solid transparent; border-bottom: 0; }
+table.ptable thead th.pact { padding: 4px 10px 14px; }
+table.ptable .on { background: var(--active-bg); }
+table.ptable thead th.on { border-top-color: var(--active); }
+.pname { font-size: 16px; font-weight: 650; color: var(--text); }
+.ppitch { font-size: 12.5px; color: var(--muted); margin: 4px 0 0; min-height: 3em; }
+.pdesc { font-size: 12px; color: var(--faint); margin: 2px 0 0; }
+.pbig { font-size: 30px; font-weight: 650; color: var(--text); line-height: 1.1; margin: 10px 0 8px; }
+.pbig small { display: block; font-size: 12px; font-weight: 400; color: var(--faint); }
+.pnow { color: var(--active); font-size: 13px; font-weight: 600; padding: 2px 0; }
+table.ptable td b { font-weight: 600; }
+table.ptable tr.pgroup th { text-align: left; font-size: 12.5px; color: var(--faint); padding-top: 18px; }
+table.ptable .yes { color: var(--ok); font-weight: 700; font-size: 15px; }
+table.ptable .linkbtn { text-align: left; color: var(--text); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 table.combos .c-act { text-align: right; white-space: nowrap; }
 table.combos tr.cur td { background: var(--active-bg); }
 table.combos tr.cur td:first-child { box-shadow: inset 2px 0 var(--active); }
@@ -344,9 +390,15 @@ dialog[open] { display: grid; grid-template-rows: auto 1fr auto; }
   .mhead h1 { font-size: 20px; }
   .mscore b { font-size: 28px; }
   .mscore.blocked { width: 100%; text-align: left; }
-  .drow { grid-template-columns: minmax(0, 1fr) 26px; }
-  .drow .bar { grid-column: 1 / -1; grid-row: 2; }
-  .drow .dval { grid-column: 1 / -1; grid-row: 3; }
+  .drow { grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 10px; }
+  .drow .bar { grid-column: 1 / -1; grid-row: 2; margin: 2px 0; }
+  .help { margin-top: 0; }
+  table.ptable { min-width: 0; font-size: 12px; }
+  table.ptable th[scope=row], table.ptable .pcorner { width: 30%; font-size: 12px; }
+  table.ptable thead tr:first-child th { padding: 10px 4px 4px; } table.ptable thead th.pact { padding: 4px 4px 10px; }
+  .pname { font-size: 12px; overflow-wrap: anywhere; } .pbig { font-size: 22px; } .ppitch { font-size: 11.5px; min-height: 0; } .pdesc { display: none; }
+  table.ptable .btn.small { padding: 1px 6px; font-size: 11.5px; white-space: normal; }
+  table.combos th small { display: none; }
   table.mods td, table.mods th { padding-left: 6px; padding-right: 6px; }
   .cbar { display: none; }
   .st { font-size: 12px; }

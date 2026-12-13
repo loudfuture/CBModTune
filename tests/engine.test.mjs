@@ -59,7 +59,7 @@ test('A remplace B mais B a Z exclusif : remplacement conditionnel, perte Z visi
   assert.ok(r.main.mods.includes('A'));
   const d = r.decisions.get('B');
   assert.equal(d.decision, 'remplacé');
-  assert.match(d.text, /perte : z/i);
+  assert.match(d.text, /perdrait : z/i);
   const cmp = E.compare(idx, ['B'], ['A']);
   assert.ok(cmp.losses.some((l) => l.cap === 'z'), 'retirer B fait perdre Z');
 });
@@ -70,7 +70,7 @@ test('Paires compatibles mais triple inconnu : pas de certification de l\'ensemb
   const g = E.groupReserve(idx, ['A', 'B', 'C']);
   assert.equal(g.status, 'unknown');
   const plan = E.preparePlan(idx, P({ selection: ['A', 'B', 'C'] }));
-  assert.ok(plan.reserves.some((r) => /ensemble de 3 mods/i.test(r)));
+  assert.ok(plan.reserves.some((r) => /les 3 mods ensemble/i.test(r)));
 });
 
 test('Conflit confirmé : combo exclu', () => {
@@ -171,7 +171,7 @@ test('Démo Population : combo court retenu, Street Life écarté, raison lisibl
   const idx = demo();
   const r = E.recommend(idx, P({ pinned: ['nexus:cyberpunk2077:35436'], selection: ['nexus:cyberpunk2077:35436'] }), 'population');
   assert.deepEqual(r.main.mods.map((m) => E.modName(idx, m)).sort(), ['Crowd Gangers', 'Night City Alive']);
-  assert.match(r.decisions.get('nexus:cyberpunk2077:40195').why, /ne compense pas/);
+  assert.match(r.decisions.get('nexus:cyberpunk2077:40195').why, /ne vaut pas le coup/);
   assert.equal(r.decisions.get('nexus:cyberpunk2077:24243').decision, 'incompatible');
 });
 
@@ -180,7 +180,7 @@ test('Démo Factions : Faction Extinction remplacé avec perte visible', () => {
   const r = E.recommend(idx, P(), 'factions');
   const d = r.decisions.get('nexus:cyberpunk2077:27507');
   assert.equal(d.decision, 'remplacé');
-  assert.match(d.text, /perte/);
+  assert.match(d.text, /perdrait/);
 });
 
 test('Recalcul d\'un module en moins de 300 ms', () => {
