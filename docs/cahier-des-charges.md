@@ -417,3 +417,75 @@ Décisions encore ouvertes : nom final ; stack et licence de distribution ; auto
 6. Après validation du prototype, passer à la phase suivante sans modifier les fondamentaux visuels et fonctionnels sans raison explicite.
 
 **Principe directeur :** ne pas aider le joueur à collectionner des mods. L'aider à construire, comprendre et maintenir l'expérience de jeu qu'il veut, avec le minimum de composants nécessaires et le maximum de valeur démontrable.
+
+## 20. Écarts validés par l'utilisateur (13/12/2026)
+
+Décisions prises en cours de route sur le prototype web (phase 0), et état du code à cette date. Elles priment sur les
+paragraphes cités ; le reste du document, et en particulier les invariants du §3, est inchangé.
+
+### Décisions appliquées
+
+1. **Navigation** (§4 schéma, §4.A) : barre latérale à gauche au lieu de la barre d'onglets du haut. On y trouve
+   Vue d'ensemble, puis la liste des modules (seulement ceux qui ont des mods), avec le nombre de mods choisis et un
+   point ambre si la sélection diffère de la recommandation. Profil (le lien porte le nom du profil) et Combinaisons
+   sont des liens discrets en bas. La barre du haut ne garde que le drapeau « données fictives », le preset et la version du jeu.
+2. **Référence unique : le jeu vanilla** (§4.B, §17 « Changer baseline ») : le Delta Stats compare toujours la sélection
+   au jeu sans mod. Le choix « profil actuel / vanilla » est supprimé. Seule la fenêtre Alternatives garde un bouton
+   « Comparer » (combo retenu contre une alternative).
+3. **Un seul bouton « Installer la sélection »** (§4 schéma, §4.F, §5 étape 6) au lieu de « Comparer » et « Préparer le plan ».
+   La fenêtre liste les mods (avec variante), les retraits, les dépendances et les points bloquants ; export JSON ;
+   « Marquer comme installé » est une simulation qui crée un snapshot. Rien n'est téléchargé ni écrit dans le jeu.
+   Sur l'écran Graphismes, le même bouton s'intitule « Appliquer ».
+4. **Plus de lignes dépliables** (§4.B) : sous chaque barre du Delta Stats, une phrase grise dit ce que le niveau
+   signifie en jeu (ancre de la capacité) et quel mod l'apporte ; les mods qui font pareil sont signalés « non additionné ».
+5. **Écran Évolution retiré** (§4.A, §5 étape 8, §15) : il n'est plus accessible. Les snapshots sont toujours
+   enregistrés dans le profil et exportés, mais aucun écran ne les présente. Du code mort de l'ancien écran subsiste
+   dans `site/js/main.js` ; son retrait est en cours.
+6. **Ni tuiles récapitulatives ni carte « Pourquoi cette combinaison ? »** (§4.C) : la recommandation tient en une
+   phrase au-dessus de la liste (« Recommandé : A + B, N % de l'objectif »), avec les liens Détail (composantes de la
+   note) et Alternatives, et « Revenir au recommandé » si la sélection diffère. La Vue d'ensemble montre l'impact global
+   et la charge technique, sans résumé par module.
+7. **Composition** (§4 schéma) : pas de cartes, d'icônes décoratives ni de pastilles. Deux colonnes : l'action (liste
+   des mods, relations utiles en phrases dessous) à gauche, le résultat (Delta Stats) à droite. Le statut d'un mod est
+   un mot coloré précédé d'un point.
+8. **Note affichée** (§3, §4.C) : en haut à droite d'un module, la note de **la sélection de l'utilisateur** ; celle du
+   combo recommandé vient en second, seulement si elle diffère. L'écran Graphismes n'affiche pas de note de module.
+9. **Apport de chaque mod en points** (§9, apport marginal) : colonne « Apport », barre divergente (gain vert, perte ambre)
+   et valeur en points de note du module. Coché : ce qu'on perdrait en le retirant ; non coché : ce qu'on gagnerait en
+   l'ajoutant ; « bloque » si le mod empêche toute note (version, conflit confirmé). Présente dans les modules et dans Graphismes.
+10. **Statut par rapport au combo retenu** (§4.D) : chaque mod non retenu est « ajoutable » (apport propre, aucun conflit
+    connu) ou « à éviter » (incompatible, conflit suspecté, redondant, remplacé) ; un mod exclu ou hors preset est
+    « exclu ». Un mod coché qui bloque l'installation est marqué « Conflit » ou « Incompatible ». Cela vaut pour les
+    modules à recommandation ; Graphismes, décidé par modes, indique à la place l'apport de chaque mod retenu dans le
+    combo (seul à apporter, partagé, redondant) et ce qu'ajouterait chaque mod non retenu.
+11. **Graphismes par modes** (§2 Variante, §10 étape 2) : trois modes prédéfinis, Essential (GPU normal, sans path
+    tracing obligatoire), Premium Normal et Premium Full (GPU premium). Le mode recommandé dépend du GPU, lu via WebGL
+    si le navigateur le permet, sinon choisi à la main : Premium Normal pour un GPU premium, Essential sinon.
+    Les variantes (HD Reworked Balanced / Ultra, Nova City 2 No Custom Rain, Ultra Plus X PTNext, ETO 4K) changent les
+    niveaux, sans addition. Priorités affichées en phrases : Nova Rain avant Nova City 2 (avec correction de variante
+    en un clic), ETO avant HD Reworked, Ultra Plus X avant Render Tweaks et avant Improved LODs. Impact /10 = estimation
+    de l'utilisateur ; FPS, VRAM et niveaux = estimations de démonstration. Cocher ou décocher donne un combo personnalisé.
+12. **Presets ESSENTIALS / COMPLETE** : un preset est la liste des mods disponibles, pas une sélection. La sélection
+    reste automatique (combos retenus par le moteur parmi ces mods). ESSENTIALS = 12 mods, COMPLETE = les 18 mods du §11.
+    Les mods hors preset sont masqués ; les graphismes ne sont jamais restreints par un preset.
+13. **« Non évalué » éliminé dans les données** (§9) : tous les niveaux et coûts techniques du catalogue de démonstration
+    sont renseignés (valeurs de démonstration). Le moteur sait toujours traiter une valeur inconnue en fourchette.
+    Restent inconnues : les versions du jeu prises en charge et, pour beaucoup de mods, les dépendances ; elles
+    apparaissent en réserves dans la fenêtre d'installation.
+14. **Modules ajoutés avec objectif** (§6) : Caméra (nouveau, vue à la troisième personne), Survie, Mobilité, Économie.
+    Leurs mods, comme ceux ajoutés en Combat et Carrière, sont des mods réels sans identifiant Nexus connu
+    (`nexus_id: null`, id `demo:…`), avec des niveaux de démonstration, hors presets. L'identifiant n'est pas cherché sur Nexus (§12).
+
+### Non fait / en attente
+
+- NightCoop et SPARKY Protocol : non ajoutés, rôle à confirmer par l'utilisateur.
+- Street Life : conflit à préciser. Le catalogue porte un conflit confirmé **fictif** avec The Gangs of Night City
+  (« accès concurrent à l'apparition des foules »).
+- Graphismes :
+  - lors d'une mise à jour, ne présenter que les changements utiles (fonction de l'ancien écran Évolution, retiré) ;
+  - restauration de l'état précédent (§14) ;
+  - vérification réelle des dépendances et de la prise en charge de la version 2.5 (non renseignées pour les mods graphiques) ;
+  - règle derrière « conditionnel » (Cyberpunk Render Tweaks en Premium Full) : aujourd'hui une phrase affichée, sans effet sur le calcul ;
+  - interface Qt (§13) : le prototype reste web.
+- Libellé à corriger : l'interface présente les mods sans identifiant Nexus comme « mod d'exemple, sans page » (fiche)
+  et « exemple fictif » (fenêtre d'installation), alors qu'il s'agit de mods réels dont l'identifiant reste à fournir.
