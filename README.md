@@ -24,7 +24,7 @@ Aucune étape de build : HTML, CSS et modules ES servis tels quels.
 ## Ce qui est utilisable
 
 - **Modules** (Population, Relations, Factions, Graphismes, Criminalité, Carrière, Combat) : cocher/décocher recalcule tout instantanément.
-  Le Delta Stats compare la sélection au **profil actuel** ou au **vanilla** ; un clic sur une ligne montre la provenance.
+  Le Delta Stats compare toujours la sélection au **jeu vanilla** (référence unique) ; sous chaque barre, une phrase grise dit ce que le niveau veut dire en jeu et quel mod l'apporte.
   Chaque mod affiche sa décision (retenu, alternative, option, redondant, remplacé, bloqué) et la raison.
 - **Combinaison recommandée** : mods en pastilles, note démo, trois constats (couverture, complémentarité, technique) ;
   détail de la note et alternatives au clic. Bandeau **« Pourquoi cette combinaison ? »** en trois cartes.
@@ -37,9 +37,9 @@ Aucune étape de build : HTML, CSS et modules ES servis tels quels.
   18 mods étudiés (§11). Les mods graphiques d'exemple sont exclus des deux ; les mods hors preset sont masqués des modules.
 - **Votre étude** (innovation, valeur ajoutée) est affichée sur chaque mod réel. Elle n'entre pas dans la note du moteur.
 - **Épingler / exclure** un mod ; **version du jeu cible** (2.5 / 2.1) qui bloque les mods non pris en charge.
-- **Préparer le plan** : actions, frameworks requis, blocages, réserves ; export JSON. Le déploiement est interdit
-  (fixture). « Enregistrer comme profil actuel » crée un snapshot et une entrée de journal, sans toucher aucun fichier.
-- **Combinaisons** (frontière de Pareto), **Impact global**, **Évolution** (écart entre snapshot et recommandations),
+- **Installer la sélection** : un seul bouton. Liste ce qui serait installé (mods choisis + dépendances) et ce qui
+  bloque ; export JSON ; « Marquer comme installé » est une simulation. Rien n'est téléchargé ni écrit dans le jeu.
+- **Combinaisons** (frontière de Pareto), **Vue d'ensemble** (impact global),
   **Profil** (journal, import/export JSON). Le profil est stocké dans le navigateur (localStorage).
 
 ## Structure
@@ -84,7 +84,6 @@ Chaque mod non retenu d'un module est classé par rapport au combo actuel :
 
 ## Navigation
 
-Barre latérale : **Vue d'ensemble** (résumé de chaque module et impact global, fusionnés), la liste des **modules**,
-**Évolution**. Le **profil** et les **combinaisons** (tableau détaillé de la frontière de Pareto) sont des liens discrets
+Barre latérale : **Vue d'ensemble** (impact global), la liste des **modules**. Le **profil** et les **combinaisons** (tableau détaillé de la frontière de Pareto) sont des liens discrets
 en bas de la barre. Le magenta n'habille que la navigation et les boutons d'action ; la sémantique des couleurs du §3
 (vert, ambre, rouge, gris, bleu = sélection active) est inchangée.

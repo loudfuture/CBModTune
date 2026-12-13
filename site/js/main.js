@@ -11,7 +11,7 @@ let idx = null;
 let profile = null;
 let recs = {};
 let lastMs = 0;
-let ui = { tab: 'modules', domain: 'population', baseline: 'current', selectedMod: null, scope: 'combo', expanded: null, sheet: null };
+let ui = { tab: 'modules', domain: 'population', selectedMod: null, scope: 'combo', sheet: null };
 
 // ------------------------------------------------------------ utilitaires
 
@@ -32,7 +32,7 @@ const uniq = (a) => [...new Set(a)];
 
 function store(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch { /* stockage indisponible : on continue sans */ } }
 function load(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
-function save() { store(STORE, profile); store(UISTORE, { tab: ui.tab, domain: ui.domain, baseline: ui.baseline, scope: ui.scope }); }
+function save() { store(STORE, profile); store(UISTORE, { tab: ui.tab, domain: ui.domain, scope: ui.scope }); }
 function journal(type, text) { profile.journal.unshift({ date: now(), type, text, catalog_version: idx.cat.catalog_version, engine_version: E.ENGINE_VERSION }); }
 function download(name, data) {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -145,8 +145,6 @@ function sidebar() {
       <button class="snav-i" data-tab="impact" ${cur(ui.tab === 'impact')}>${icon(TAB_ICON.impact)}<span class="lbl">Vue d'ensemble</span></button>
       <div class="snav-h">Modules</div>
       ${doms}
-      <div class="snav-h">Suivi</div>
-      <button class="snav-i" data-tab="evolution" ${cur(ui.tab === 'evolution')}>${icon(TAB_ICON.evolution)}<span class="lbl">Évolution</span></button>
     </nav>
     <div class="side-foot">
       <button class="slink" data-tab="profil" ${cur(ui.tab === 'profil')}>${icon(TAB_ICON.profil)}<span>${esc(profile.name)}</span></button>
@@ -167,8 +165,6 @@ function levelShort(x) {
 
 function deltaRow(cap, a, b, opts = {}) {
   const c = idx.caps.get(cap);
-  const key = `${opts.prefix ?? ''}${cap}`;
-  const open = ui.expanded === key;
   let dir = 'same';
   if (a.level === null || b.level === null) dir = 'unknown';
   else if (b.level > a.level) dir = 'up';
@@ -186,36 +182,31 @@ function deltaRow(cap, a, b, opts = {}) {
     same: `<span class="dbadge muted" title="Inchangé">=</span>`,
     unknown: `<span class="dbadge warn" title="Non évalué : fourchette">?</span>`,
   }[dir];
-  return `<button class="drow ${dir}" data-expand="${esc(key)}" aria-expanded="${open}" title="${esc(provenanceTitle(b))}">
+  return `<div class="drow ${dir}">
       <span class="dic">${icon(CAP_ICON[cap] ?? 'cube')}</span>
       <span class="cap">${esc(c.label)}${opts.note ? `<small>${esc(opts.note)}</small>` : ''}</span>
       <span class="bar" aria-hidden="true">${fill}<i style="left:33.33%"></i><i style="left:66.66%"></i></span>
       <span class="dval">${values}</span>${badge}
-    </button>${open ? provenance(cap, a, b) : ''}`;
+      <span class="dnote">${esc(capSentence(c, b))}</span>
+    </div>`;
 }
 
-function provenanceTitle(l) {
-  if (!l.contributors.length) return 'Niveau vanilla, aucun mod';
-  return 'Provenance : ' + l.contributors.map((c) => (c.mod ? nm(c.mod) : names(c.pair))).join(', ') + ' (clic : détail)';
-}
-
-function contribLine(l, c) {
-  const who = c.mod ? nm(c.mod) : `${names(c.pair)} (synergie)`;
-  const isWinner = l.winners.includes(c);
-  const role = c.level === null ? tag('non évalué', 'warn') : isWinner ? tag('retenu', 'ok') : tag('recoupement, non additionné', 'muted');
-  return `<li><b>${esc(who)}</b> ${esc(E.levelLabel(c.level))} ${role}</li>`;
-}
-
-function provenance(cap, a, b) {
-  const c = idx.caps.get(cap);
-  const after = b.contributors.length ? `<ul>${b.contributors.map((x) => contribLine(b, x)).join('')}</ul>` : '<div>Niveau vanilla : aucun mod ne la modifie.</div>';
-  const grid = c.anchor_only ? '' : `<div class="legend">${c.anchors.map((t, i) => `<b>${E.LEVEL_LABELS[i]}</b> ${esc(t)}`).join(' · ')}</div>`;
-  const comp = b.unknownComposition ? '<div class="unk">Composition inconnue : un mod ajoute, un autre retire.</div>' : '';
-  return `<div class="prov">${after}${comp}${grid}</div>`;
+// Une phrase grise : ce que le niveau veut dire en jeu, et quel mod l'apporte.
+function capSentence(c, l) {
+  const what = l.level === null ? 'niveau non évalué' : (c.anchor_only ? '' : c.anchors[l.level] ?? '');
+  const by = l.winners.map((w) => (w.mod ? nm(w.mod) : `${names(w.pair)} ensemble`));
+  const unk = l.contributors.filter((x) => x.level === null && !l.winners.includes(x)).map((x) => nm(x.mod));
+  const others = l.contributors.filter((x) => x.level !== null && !l.winners.includes(x)).map((x) => (x.mod ? nm(x.mod) : names(x.pair)));
+  const parts = [];
+  if (what) parts.push(what.charAt(0).toUpperCase() + what.slice(1));
+  parts.push(by.length ? `apporté par ${by.join(', ')}` : 'jeu de base');
+  if (unk.length) parts.push(`${unk.join(', ')} non évalué`);
+  if (others.length) parts.push(`${others.join(', ')} fait pareil (non additionné)`);
+  return parts.join(' · ');
 }
 
 function deltaBlock(groups) {
-  const baseSet = ui.baseline === 'vanilla' ? [] : profile.installed;
+  const baseSet = [];
   const LA = E.effectiveLevels(idx, baseSet);
   const LB = E.effectiveLevels(idx, profile.selection);
   return groups.filter((g) => g.caps.length).map((g) =>
@@ -224,18 +215,13 @@ function deltaBlock(groups) {
   ).join('');
 }
 
-function baselineToggle() {
-  return `<span class="seg" role="group" aria-label="Référence de comparaison">
-    <button data-baseline="current" aria-pressed="${ui.baseline === 'current'}" title="Avant = profil actuel (mods déclarés installés)">Actuel</button>
-    <button data-baseline="vanilla" aria-pressed="${ui.baseline === 'vanilla'}" title="Avant = jeu sans mod">Vanilla</button>
-  </span>`;
-}
+// Référence unique : toujours comparé au jeu vanilla (sans mod).
 
 function moduleDeltaGroups(domainId) {
   const dom = idx.domains.get(domainId);
   const intentCaps = dom.intent ? dom.intent.caps.map((c) => c.cap) : [];
   const domainCaps = idx.cat.capabilities.filter((c) => c.domain === domainId && !intentCaps.includes(c.id)).map((c) => c.id);
-  const baseSet = ui.baseline === 'vanilla' ? [] : profile.installed;
+  const baseSet = [];
   const LA = E.effectiveLevels(idx, baseSet), LB = E.effectiveLevels(idx, profile.selection);
   const touched = uniq(moduleIds(domainId).flatMap((m) => idx.mods.get(m).claims.map((c) => c.cap)));
   // N'afficher que ce que les mods SÉLECTIONNÉS de ce module modifient eux-mêmes.
@@ -280,7 +266,7 @@ function viewModules() {
       <p>${dom.intent ? esc(dom.intent.label) : 'Aucune donnée pour ce domaine dans le catalogue de démonstration.'}</p></div></div>`;
 
   const delta = `<section class="card delta-card">
-      <header class="card-h"><h2>Impact sur le jeu <span>(avant → après)</span></h2>${baselineToggle()}</header>
+      <header class="card-h"><h2>Impact sur le jeu <span>(vanilla → avec la sélection)</span></h2></header>
       <div class="delta">${deltaBlock(moduleDeltaGroups(ui.domain))}</div>
     </section>`;
   const mods = `<section class="card">
@@ -562,7 +548,7 @@ function statusbar() {
       <span class="${f.unknown ? 'warn' : ''}" title="Paires de mods sans preuve : « aucun conflit connu » ne veut pas dire compatible">Sans preuve : <b>${f.unknown}</b></span>
       <span class="ms" title="Recalcul local de tous les modules">${lastMs.toFixed(0)} ms</span>
     </div>
-    <div class="buttons"><button class="btn" data-compare-profile>Comparer</button><button class="btn primary" data-plan>${icon('play')}Préparer le plan</button></div>`;
+    <div class="buttons"><button class="btn primary" data-plan>${icon('play')}Installer la sélection (${profile.selection.length})</button></div>`;
 }
 
 // ------------------------------------------------------------ modales
@@ -612,25 +598,22 @@ function compareView(labelA, A, labelB, B) {
       <div style="color:var(--muted);margin-top:4px">${esc(same.map((r) => E.capLabel(idx, r.cap)).join(', '))}, Campagne principale.</div></details>`;
 }
 
+// Installer = ce que l'utilisateur a choisi, et c'est tout. Le prototype web n'écrit rien dans le jeu :
+// la liste est affichée, exportable, et peut être marquée comme installée (simulation).
 function openPlan() {
   const plan = E.preparePlan(idx, profile);
-  const typeTone = { ajouter: 'active', retirer: 'warn', conserver: 'plain' };
-  const vs = { supported: tag('déclarée (démo)', 'ok'), unknown: tag('inconnue', 'warn'), unsupported: tag('non prise en charge', 'bad') };
-  const body = `<div class="notice ${plan.fixture ? 'warn' : 'info'}"><b>${esc(plan.deployReason)}</b> Ce plan est en lecture seule : aucun téléchargement, aucun fichier du jeu modifié.</div>
-    <h3 style="font-size:12px;color:var(--muted);text-transform:uppercase">Actions (jeu ${esc(plan.build)})</h3>
-    <table class="t"><thead><tr><th>Action</th><th>Mod</th><th>Version</th><th>Prise en charge du jeu</th></tr></thead><tbody>
-      ${plan.actions.map((a) => `<tr><td>${tag(a.type, typeTone[a.type])}</td><td>${esc(a.name)}</td><td>${esc(a.version ?? '?')}</td><td>${vs[a.versionStatus]}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Sélection vide.</td></tr>'}
-    </tbody></table>
-    <h3 style="font-size:12px;color:var(--muted);text-transform:uppercase;margin-top:14px">Dépendances (frameworks)</h3>
-    <ul class="list-plain">${plan.frameworks.map((f) => `<li><b>${esc(f.label)}</b><span style="color:var(--muted)">requis par ${esc(f.neededBy.join(', '))}</span></li>`).join('') || '<li class="empty">Aucune.</li>'}</ul>
-    <div class="legend">Dépendances du catalogue de démonstration. Seules les dépendances réellement requises sont listées.</div>
-    ${plan.blocking.length ? `<div class="notice bad"><b>Bloquant :</b><ul style="margin:4px 0 0;padding-left:18px">${plan.blocking.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></div>` : ''}
-    <details ${plan.reserves.length < 6 ? 'open' : ''} style="margin-top:10px"><summary>Réserves : ${plan.reserves.length}</summary>
-      <ul style="margin:6px 0 0;padding-left:18px;color:var(--muted)">${plan.reserves.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></details>`;
-  const foot = `<span class="grow">Catalogue ${esc(plan.catalog_version)} · moteur ${esc(plan.engine_version)}</span>
-    <button class="btn" data-export-plan>Exporter le plan (JSON)</button>
-    <button class="btn primary" data-commit-profile ${plan.blocking.length ? 'disabled title="Résolvez d\'abord les blocages"' : ''}>Enregistrer comme profil actuel</button>`;
-  openModal('Plan préparé — lecture seule', body, foot);
+  const toInstall = plan.actions.filter((a) => a.type !== 'retirer');
+  const toRemove = plan.actions.filter((a) => a.type === 'retirer');
+  const bad = (a) => (a.versionStatus === 'unsupported' ? ` ${tag(`incompatible ${plan.build}`, 'bad')}` : '');
+  const body = `<p class="lead">Prototype web : rien n'est téléchargé ni écrit dans le jeu. Voici ce qui serait installé.</p>
+    ${plan.blocking.length ? `<div class="notice bad"><b>À corriger avant d'installer :</b><ul style="margin:4px 0 0;padding-left:18px">${plan.blocking.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></div>` : ''}
+    <h3 class="sub">Mods (${toInstall.length})</h3>
+    <ul class="inst">${toInstall.map((a) => `<li>${icon('check', 'ok')}<span>${esc(a.name)}</span>${bad(a)}</li>`).join('') || '<li class="empty">Aucun mod choisi.</li>'}</ul>
+    ${toRemove.length ? `<h3 class="sub">Retirés (${toRemove.length})</h3><ul class="inst">${toRemove.map((a) => `<li>${icon('minus')}<span>${esc(a.name)}</span></li>`).join('')}</ul>` : ''}
+    ${plan.frameworks.length ? `<h3 class="sub">Installés avec (dépendances)</h3><p class="deps">${plan.frameworks.map((f) => esc(f.label)).join(' · ')}</p>` : ''}`;
+  const foot = `<button class="btn" data-export-plan>Exporter la liste</button>
+    <button class="btn primary" data-commit-profile ${plan.blocking.length ? 'disabled title="Corrigez d\'abord les points bloquants"' : ''}>Marquer comme installé</button>`;
+  openModal('Installer la sélection', body, foot);
 }
 
 // ------------------------------------------------------------ autres onglets
@@ -692,24 +675,14 @@ function viewCombos() {
 function viewImpact() {
   const groups = idx.cat.domains.map((d) => ({ title: d.label, caps: idx.cat.capabilities.filter((c) => c.domain === d.id).map((c) => c.id), prefix: 'g:' }));
   groups.push({ title: 'Référence', caps: ['story.main'], prefix: 'g:' });
-  const ca = costOf(ui.baseline === 'vanilla' ? [] : profile.installed), cb = costOf(profile.selection);
-  const tiles = intentDomains().filter((d) => visibleIds(d.id).length).map((d) => {
-    const rec = recs[d.id];
-    const sel = profile.selection.filter((id) => moduleIds(d.id).includes(id));
-    return `<button class="mtile" data-nav-domain="${d.id}">
-      <div class="mt-h">${icon(DOMAIN_ICON[d.id])}<b>${esc(d.module)}</b>${domainState(d)}</div>
-      <div class="mt-mods">${sel.length ? sel.map((id) => `<span>${esc(nm(id))}</span>`).join('') : '<span class="none">aucun mod</span>'}</div>
-      <div class="mt-f">${rec?.main?.score ? `note du combo retenu <b>${esc(E.fmtScore(rec.main.score))}</b>` : 'note non calculable'}</div>
-    </button>`;
-  }).join('');
+  const ca = costOf([]), cb = costOf(profile.selection);
   return `<div class="page" data-scroll="impact">
-    <div class="mhead">${icon(TAB_ICON.impact, 'big')}<div><h1>Vue d'ensemble</h1><p>Ce que le jeu devient avec la sélection complète, module par module puis toutes mécaniques confondues.</p></div></div>
-    <div class="mtiles">${tiles}</div>
-    <section class="card"><header class="card-h"><h2>Impact global <span>(comparé à ${ui.baseline === 'vanilla' ? 'vanilla : transformation totale' : 'votre profil actuel : effet de la décision'})</span></h2>${baselineToggle()}</header>
+    <div class="mhead">${icon(TAB_ICON.impact, 'big')}<div><h1>Vue d'ensemble</h1><p>Ce que le jeu devient avec la sélection complète, toutes mécaniques confondues.</p></div></div>
+    <section class="card"><header class="card-h"><h2>Impact global <span>(vanilla → avec la sélection)</span></h2></header>
     <div class="grid2 pad"><div class="delta">${deltaBlock(groups)}</div>
     <div>
       <h3 style="margin-top:0">Charge technique — métrique distincte</h3>
-      <dl class="kv"><dt>Mods</dt><dd>${(ui.baseline === 'vanilla' ? 0 : profile.installed.length)} → ${profile.selection.length}</dd>
+      <dl class="kv"><dt>Mods</dt><dd>0 → ${profile.selection.length}</dd>
       <dt>Coût estimé</dt><dd>${esc(range(ca.low, ca.high, dec2))} → ${esc(range(cb.low, cb.high, dec2))}${cb.unknown ? ` · ${cb.unknown} inconnu${cb.unknown > 1 ? 's' : ''}` : ''}</dd>
       <dt>Maintenance</dt><dd>${dec2(ca.maint)} → ${dec2(cb.maint)}</dd>
       <dt>Frameworks</dt><dd>${E.preparePlan(idx, profile).frameworks.length}</dd></dl>
@@ -721,7 +694,7 @@ function viewEvolution() {
   const snap = profile.snapshots[0];
   let body;
   if (!snap) {
-    body = `<div class="notice info">Aucun snapshot. Pour en créer un : <b>Préparer le plan</b>, puis <b>Enregistrer comme profil actuel</b>. Au retour, cet écran ne montrera que les changements utiles à ce profil.</div>`;
+    body = `<div class="notice info">Aucun snapshot. Pour en créer un : <b>Installer la sélection</b>, puis <b>Marquer comme installé</b>. Au retour, cet écran ne montrera que les changements utiles à ce profil.</div>`;
   } else {
     const sameCatalog = snap.catalog_version === idx.cat.catalog_version;
     const changes = intentDomains().map((d) => {
@@ -764,11 +737,9 @@ function onClick(e) {
     return update();
   }
   if (ds.tab) { ui.tab = ds.tab; save(); return render(); }
-  if (ds.navDomain) { ui.tab = 'modules'; ui.domain = ds.navDomain; ui.expanded = null; save(); return render(); }
-  if (ds.domain) { ui.domain = ds.domain; ui.expanded = null; save(); return render(); }
-  if (ds.baseline) { ui.baseline = ds.baseline; save(); return render(); }
+  if (ds.navDomain) { ui.tab = 'modules'; ui.domain = ds.navDomain; save(); return render(); }
+  if (ds.domain) { ui.domain = ds.domain; save(); return render(); }
   if (ds.scope) { ui.scope = ds.scope; save(); return render(); }
-  if (ds.expand) { ui.expanded = ui.expanded === ds.expand ? null : ds.expand; return render(); }
   if (ds.sheet) return openSheet(ds.sheet);
   if (ds.toggleSheet) {
     const id = ds.toggleSheet, on = !profile.selection.includes(id);
@@ -808,7 +779,6 @@ function onClick(e) {
     const rec = recs[ui.domain];
     return openModal('Comparer : combo retenu / ma sélection', compareView('Combo retenu', uniq([...rec.fixed, ...rec.main.mods]), 'Ma sélection', profile.selection));
   }
-  if ('compareProfile' in ds) return openModal('Comparer : profil actuel / sélection', compareView('Profil actuel', profile.installed, 'Sélection proposée', profile.selection));
   if (ds.evoCompare) {
     const d = ds.evoCompare, snap = profile.snapshots[0], rec = recs[d];
     const after = uniq([...snap.mods.filter((x) => !moduleIds(d).includes(x)), ...rec.main.mods]);
@@ -824,7 +794,7 @@ function onClick(e) {
     profile.installed = [...profile.selection];
     profile.snapshots.unshift({ date: now(), build: profile.build, mods: [...profile.selection], pinned: [...profile.pinned], catalog_version: idx.cat.catalog_version, engine_version: E.ENGINE_VERSION });
     const cmp = E.compare(idx, before, profile.installed, []);
-    journal('profil actuel', `Plan enregistré comme profil actuel (aucun fichier modifié) : +${cmp.added.length} / −${cmp.removed.length}. Snapshot créé.`);
+    journal('installation', `Marqué comme installé (simulation, aucun fichier modifié) : +${cmp.added.length} / −${cmp.removed.length}. Snapshot créé.`);
     $('#modal').close();
     return update();
   }
@@ -894,6 +864,7 @@ async function boot() {
   $('#build-select').innerHTML = cat.game.builds.map((b) => `<option value="${esc(b)}">${esc(b)}</option>`).join('');
   const savedUi = load(UISTORE);
   if (savedUi) ui = { ...ui, ...savedUi };
+  if (!['modules', 'impact', 'profil', 'combinaisons'].includes(ui.tab)) ui.tab = 'modules';
   if (!idx.domains.get(ui.domain)) ui.domain = 'population';
   profile = sanitizeProfile(load(STORE)) ?? defaultProfile();
   $('#modal').addEventListener('close', () => { ui.sheet = null; });
