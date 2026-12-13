@@ -825,7 +825,7 @@ function viewProfil() {
 function viewPresets() {
   const gfx = gfxIds();
   const all = idx.cat.mods.filter((m) => !gfx.includes(m.id)).map((m) => m.id);
-  const offers = [{ id: '', name: 'Custom', mods: all }, ...presets()];
+  const offers = [...presets(), { id: '', name: 'Custom', mods: all }]; // Custom en dernier, tout à droite
   const PITCH = { '': 'Tous les mods sont permis. L\'outil garde les meilleurs.', essentials: 'Pour bien commencer : l\'essentiel, sans prise de tête.', complete: 'Pour aller plus loin : plus de mods à départager.' };
   const cards = offers.map((o) => {
     const on = (profile.preset ?? '') === o.id;
