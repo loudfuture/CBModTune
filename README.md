@@ -16,6 +16,7 @@ En ligne : http://100.117.232.60:8328/
 ```sh
 npm run serve          # http://localhost:8000  (python3 -m http.server sur site/)
 npm test               # tests d'acceptation du moteur (node ≥ 18, aucune dépendance)
+npm run test:ui        # tests d'interface (Playwright)
 ~/bin/publier-site.sh CYBERLAUNCHER1 site   # copie site/ vers /var/www/cyberlauncher1
 ```
 
@@ -24,22 +25,24 @@ Aucune étape de build : HTML, CSS et modules ES servis tels quels.
 ## Ce qui est utilisable
 
 - **Modules** : une page par module, en deux colonnes. À gauche, l'action : la liste des mods à cocher
-  (apport en points, statut retenu / ajoutable / redondant / incompatible / conflit), la recommandation en une phrase
-  au-dessus, les relations utiles en phrases dessous. À droite, le résultat : le Delta Stats, toujours comparé au
-  **jeu vanilla**, avec une phrase grise sous chaque barre. En haut à droite, la note de **votre** sélection
-  (et celle du combo recommandé si elle diffère). Cliquer une ligne affiche la raison et le lien vers la fiche.
-- **Composition** : pas de cartes, d'icônes décoratives ni de pastilles ; hiérarchie par la typographie et les filets.
-- **Inspecteur d'associations** : deux portées (avec la sélection, toutes les relations), partenaires exacts,
-  statut technique, réserve sur les ensembles de 3 mods ou plus.
+  (apport en points, statut), la recommandation en une phrase au-dessus, les relations utiles en phrases dessous.
+  À droite, le résultat : le Delta Stats, toujours comparé au **jeu vanilla**, avec une phrase grise sous chaque barre.
+  En haut à droite, la note de **votre** sélection (et celle du combo recommandé si elle diffère).
+  Cliquer une ligne affiche la raison et le lien vers la fiche.
+- **Composition** : pas de cartes, d'icônes décoratives ni de pastilles ; hiérarchie par la typographie et les filets,
+  statut en mot coloré.
+- **Fiche d'un mod** : inspecteur d'associations à deux portées (avec la sélection, toutes les relations), partenaires
+  exacts, statut technique, réserve sur les ensembles de 3 mods ou plus ; épingler, exclure, lien Nexus si l'identifiant est connu.
+- **Alternatives** (lien sous la recommandation) : comparées au combo retenu, applicables à la sélection.
 - **Presets** (sélecteur en haut) : un preset **impose la liste des mods disponibles** ; la sélection reste
-  **automatique** (combos retenus par le moteur parmi ces mods). ESSENTIALS = les 12 mods de départ ; COMPLETE = les
-  18 mods étudiés (§11). Les mods graphiques d'exemple sont exclus des deux ; les mods hors preset sont masqués des modules.
-- **Votre étude** (innovation, valeur ajoutée) est affichée sur chaque mod réel. Elle n'entre pas dans la note du moteur.
-- **Épingler / exclure** un mod ; **version du jeu cible** (2.5 / 2.1) qui bloque les mods non pris en charge.
-- **Installer la sélection** : un seul bouton. Liste ce qui serait installé (mods choisis + dépendances) et ce qui
+  **automatique** (combos retenus par le moteur parmi ces mods). ESSENTIALS = 12 mods ; COMPLETE = les 18 mods
+  étudiés (§11). Les mods hors preset sont masqués des modules ; les graphismes ne sont pas restreints.
+- **Votre étude** (innovation, valeur ajoutée) est affichée sur les 18 mods étudiés. Elle n'entre pas dans la note du moteur.
+- **Version du jeu cible** (2.5 / 2.1) : bloque les mods déclarés non pris en charge.
+- **Installer la sélection** : un seul bouton. Liste ce qui serait installé (mods choisis, variantes, dépendances) et ce qui
   bloque ; export JSON ; « Marquer comme installé » est une simulation. Rien n'est téléchargé ni écrit dans le jeu.
-- **Combinaisons** (frontière de Pareto), **Vue d'ensemble** (impact global),
-  **Profil** (journal, import/export JSON). Le profil est stocké dans le navigateur (localStorage).
+- **Vue d'ensemble** (impact global et charge technique), **Combinaisons** (frontière de Pareto du module),
+  **Profil** (presets, journal, import/export JSON). Le profil est stocké dans le navigateur (localStorage).
 
 ## Structure
 
@@ -47,6 +50,7 @@ Aucune étape de build : HTML, CSS et modules ES servis tels quels.
 site/
   index.html, css/app.css
   js/main.js              interface : affiche, ne calcule pas
+  js/icons.js             icônes fonctionnelles (fenêtre d'installation)
   engine/engine.js        moteur pur (couverture, score, Pareto, explications, plan)
   data/catalog.demo.json  catalogue fictif — fixture: true
 tests/engine.test.mjs     tests d'acceptation (§17)
@@ -54,6 +58,8 @@ docs/                     cahier des charges, modèle de données
 ```
 
 ## Écarts assumés par rapport au cahier des charges
+
+Les décisions d'interface prises en cours de route sont consignées au §20 du cahier des charges.
 
 - **Web au lieu de Qt/PySide6** : demande explicite (visuel + utilisable sans installation).
   Le moteur reste séparé de l'interface pour pouvoir être porté.
@@ -68,10 +74,12 @@ docs/                     cahier des charges, modèle de données
 
 - Données fictives ; aucune relation, version ni coût n'est vérifié. Aucune source Nexus n'est interrogée
   (voir §12 : pas de scraping, pas d'analyse automatisée sans autorisation).
-- Pas de variantes de mods, pas de détection de l'installation, pas de déploiement.
-- Graphismes : mods **d'exemple** (« … (exemple) », `demo:graphismes:*`, sans page Nexus) en attendant une liste de vrais mods.
-- Domaines Événements, Survie, Mobilité, Économie : « non évalué ».
-- Edgerunner Expanded : ses 9 modules (variantes) ne sont pas modélisés ; niveaux non évalués.
+- Versions du jeu prises en charge et dépendances souvent non renseignées : elles apparaissent en réserves.
+- 9 mods réels sans identifiant Nexus connu (`nexus_id: null`, id `demo:…`) en Caméra, Survie, Mobilité, Économie,
+  Combat et Carrière : niveaux de démonstration, hors presets, pas de lien. L'identifiant n'est pas cherché sur Nexus.
+- Variantes modélisées pour les mods graphiques seulement. Edgerunner Expanded : ses 9 modules ne sont pas modélisés ;
+  niveaux de démonstration pour la configuration par défaut.
+- Pas d'écran Évolution, pas de détection de l'installation, pas de déploiement ni de restauration.
 
 ## Statut d'un mod par rapport au combo retenu
 
@@ -80,6 +88,8 @@ Chaque mod non retenu d'un module est classé par rapport au combo actuel :
 - **Ajoutable** (optionnel) : apport propre, aucun conflit connu avec le combo ; technique à vérifier.
 - **À éviter** : **Incompatible** (version non prise en charge, conflit confirmé), **Conflit suspecté**,
   **Redondant** (son apport principal est déjà couvert), **Remplacé**.
+
+Un mod coché qui empêche l'installation est marqué **Conflit** ou **Incompatible**.
 
 ## Navigation
 
@@ -90,9 +100,11 @@ en bas de la barre. Le magenta n'habille que la navigation et les boutons d'acti
 ## Graphismes : trois modes
 
 Un seul écran de décision : en haut, **Essential** (GPU normal, sans path tracing obligatoire), **Premium Normal**
-et **Premium Full** (GPU premium) ; à gauche le Delta Stats avant/après ; à droite les mods retenus (impact visuel /10,
-ce qu'ils améliorent, FPS/VRAM, apport dans le combo) et les priorités (Nova Rain > Nova City 2, ETO > HD Reworked,
-Ultra Plus X > Render Tweaks et LODs) ; en bas, nombre de mods, adéquation GPU, conflits, **Appliquer**.
+et **Premium Full** (GPU premium) ; à gauche les mods retenus (impact visuel /10, ce qu'ils améliorent, FPS/VRAM,
+apport en points et dans le combo), les non retenus repliés dessous, puis les priorités (Nova Rain > Nova City 2,
+ETO > HD Reworked, Ultra Plus X > Render Tweaks et LODs) ; à droite le Delta Stats par rapport au jeu de base ;
+en bas, nombre de mods, adéquation GPU, conflits et arbitrages à vérifier, **Appliquer** (ouvre la fenêtre d'installation).
 Les variantes (HD Reworked Balanced/Ultra, Nova City 2 No Custom Rain…) changent les niveaux. Impact /10 = estimation
 de l'utilisateur ; FPS/VRAM et niveaux = estimations de démonstration ; aucune compatibilité n'est présentée comme confirmée.
-Le GPU est lu via WebGL quand le navigateur le permet, sinon choisi à la main. Un preset ne restreint pas les graphismes.
+Le GPU est lu via WebGL quand le navigateur le permet, sinon choisi à la main ; le mode recommandé en dépend.
+Un preset ne restreint pas les graphismes.
