@@ -1,7 +1,7 @@
 {
   "fixture": true,
   "catalog_version": "demo-2026-12-12",
-  "notice": "Catalogue de démonstration. Niveaux, versions, coûts et statuts techniques sont FICTIFS. Ils ne décrivent pas les mods réels et ne doivent alimenter aucun plan de déploiement.",
+  "notice": "Catalogue pour faire un essai. Les niveaux, versions, coûts et états techniques sont INVENTÉS. Ils ne décrivent pas les vrais mods et ne doivent servir à aucune installation.",
   "game": {
     "id": "cyberpunk2077",
     "name": "Cyberpunk 2077",
@@ -40,10 +40,10 @@
   "domains": [
     {
       "id": "population",
-      "label": "Population",
-      "module": "Population vivante",
+      "label": "Gens et gangs",
+      "module": "Une ville pleine de vie",
       "intent": {
-        "label": "Rendre les gangs et la rue plus présents",
+        "label": "Plus de gangs et plus de passants dans les rues",
         "caps": [
           {
             "cap": "population.gangs.motorized",
@@ -70,10 +70,10 @@
     },
     {
       "id": "relations",
-      "label": "Relations",
-      "module": "Relations enrichies",
+      "label": "Personnages",
+      "module": "Parler avec les personnages",
       "intent": {
-        "label": "Enrichir les interactions sociales",
+        "label": "Plus d'échanges avec les personnages : parler, se souvenir, être accompagné",
         "caps": [
           {
             "cap": "relations.dialogue.generative",
@@ -105,10 +105,10 @@
     },
     {
       "id": "factions",
-      "label": "Factions",
-      "module": "Factions persistantes",
+      "label": "Groupes rivaux",
+      "module": "Des groupes rivaux (factions) qui n'oublient pas",
       "intent": {
-        "label": "Donner des conséquences durables aux actions contre les factions",
+        "label": "Ce qu'on fait contre un groupe compte pour longtemps",
         "caps": [
           {
             "cap": "factions.persistence",
@@ -143,7 +143,7 @@
       "label": "Graphismes",
       "module": "Graphismes",
       "intent": {
-        "label": "Maximum de réalisme perceptible, minimum de redondance",
+        "label": "L'image la plus réaliste possible à l'œil, sans deux mods qui font la même chose",
         "caps": [
           {
             "cap": "graphics.ambiance",
@@ -213,8 +213,8 @@
           "id": "essential",
           "name": "Essential",
           "gpu": "normal",
-          "label": "Normal GPU",
-          "summary": "Transformation majeure sans path tracing obligatoire.",
+          "label": "Carte graphique normale",
+          "summary": "Change beaucoup l'image, sans exiger la lumière calculée comme en vrai (path tracing).",
           "mods": [
             {
               "mod": "nexus:cyberpunk2077:12490"
@@ -232,8 +232,8 @@
           "id": "premium",
           "name": "Premium Normal",
           "gpu": "premium",
-          "label": "Premium GPU",
-          "summary": "Transformation approfondie du rendu (path tracing).",
+          "label": "Carte graphique puissante",
+          "summary": "Change l'image en profondeur, avec la lumière calculée comme en vrai (path tracing).",
           "mods": [
             {
               "mod": "nexus:cyberpunk2077:12490"
@@ -265,8 +265,8 @@
           "id": "full",
           "name": "Premium Full",
           "gpu": "premium",
-          "label": "Premium GPU",
-          "summary": "Premium Normal + les finitions pertinentes.",
+          "label": "Carte graphique puissante",
+          "summary": "Premium Normal, plus les petites finitions utiles.",
           "mods": [
             {
               "mod": "nexus:cyberpunk2077:12490",
@@ -295,7 +295,7 @@
             },
             {
               "mod": "nexus:cyberpunk2077:33943",
-              "conditional": "seulement si ses corrections ne doublent pas celles d'Ultra Plus X (à vérifier)"
+              "conditional": "seulement s'il ne corrige pas les mêmes choses qu'Ultra Plus X (à vérifier)"
             },
             {
               "mod": "nexus:cyberpunk2077:13483"
@@ -309,10 +309,10 @@
     },
     {
       "id": "evenements",
-      "label": "Événements",
-      "module": "Événements",
+      "label": "Surprises",
+      "module": "Surprises dans la rue",
       "intent": {
-        "label": "Des imprévus dans la rue, différents à chaque fois",
+        "label": "Des surprises dans la rue, jamais les mêmes",
         "caps": [
           {
             "cap": "events.emergent",
@@ -324,10 +324,10 @@
     },
     {
       "id": "criminalite",
-      "label": "Criminalité",
-      "module": "Criminalité et police",
+      "label": "Crimes et police",
+      "module": "Crimes et police",
       "intent": {
-        "label": "Donner de vraies conséquences aux crimes du joueur",
+        "label": "Quand le joueur commet un crime, il y a de vraies suites",
         "caps": [
           {
             "cap": "crime.police",
@@ -349,10 +349,10 @@
     },
     {
       "id": "carriere",
-      "label": "Carrière",
-      "module": "Carrière",
+      "label": "Métier",
+      "module": "Métier et missions",
       "intent": {
-        "label": "Avoir des activités renouvelables et une progression de métier",
+        "label": "Des missions qui reviennent, et un métier où l'on monte en grade",
         "caps": [
           {
             "cap": "career.contracts",
@@ -387,7 +387,7 @@
       "label": "Combat",
       "module": "Combat",
       "intent": {
-        "label": "Des affrontements plus variés et plus tactiques",
+        "label": "Des combats plus variés, où il faut réfléchir",
         "caps": [
           {
             "cap": "combat.ai",
@@ -425,9 +425,9 @@
     {
       "id": "camera",
       "label": "Caméra",
-      "module": "Vue à la troisième personne",
+      "module": "Voir son personnage de dos (troisième personne)",
       "intent": {
-        "label": "Jouer à la troisième personne, à pied et en combat",
+        "label": "Jouer en voyant son personnage de dos, à pied et en combat",
         "caps": [
           {
             "cap": "camera.thirdperson",
@@ -442,7 +442,7 @@
       "label": "Survie",
       "module": "Survie",
       "intent": {
-        "label": "Des besoins vitaux qui comptent au quotidien",
+        "label": "Manger, boire et dormir comptent chaque jour",
         "caps": [
           {
             "cap": "survival.needs",
@@ -459,10 +459,10 @@
     },
     {
       "id": "mobilite",
-      "label": "Mobilité",
-      "module": "Mobilité",
+      "label": "Véhicules",
+      "module": "Se déplacer",
       "intent": {
-        "label": "Des véhicules plus crédibles, et plus de façons de se déplacer",
+        "label": "Des véhicules plus réalistes, et plus de façons de se déplacer",
         "caps": [
           {
             "cap": "mobility.simulation",
@@ -479,10 +479,10 @@
     },
     {
       "id": "economie",
-      "label": "Économie",
-      "module": "Économie",
+      "label": "Argent",
+      "module": "Argent",
       "intent": {
-        "label": "Une économie où l'argent se gagne autrement",
+        "label": "D'autres façons de gagner de l'argent",
         "caps": [
           {
             "cap": "economy.market",
@@ -498,273 +498,273 @@
       "id": "population.gangs.motorized",
       "domain": "population",
       "parent": "population.gangs",
-      "label": "Gangs motorisés",
+      "label": "Gangs en voiture",
       "vanilla": 1,
       "anchors": [
-        "absents",
-        "passages ponctuels",
-        "patrouilles régulières",
-        "présence motorisée territoriale"
+        "Aucun gang en voiture",
+        "Un gang en voiture passe de temps en temps",
+        "Des gangs en voiture font des rondes",
+        "Les gangs en voiture tiennent leur quartier"
       ]
     },
     {
       "id": "population.gangs.pedestrian",
       "domain": "population",
       "parent": "population.gangs",
-      "label": "Gangs piétons",
+      "label": "Gangs à pied",
       "vanilla": 1,
       "anchors": [
-        "absents",
-        "groupes fixes",
-        "groupes mobiles",
-        "occupation active des quartiers"
+        "Aucun gang à pied",
+        "Des gangsters qui restent toujours au même endroit",
+        "Des gangsters qui se déplacent en groupe",
+        "Les gangsters occupent vraiment leurs quartiers"
       ]
     },
     {
       "id": "population.clashes",
       "domain": "population",
       "parent": null,
-      "label": "Affrontements entre gangs",
+      "label": "Combats entre gangs",
       "vanilla": 1,
       "anchors": [
-        "absents",
-        "scriptés",
-        "spontanés",
-        "spontanés et escaladés"
+        "Jamais de combat entre gangs",
+        "Seulement des combats prévus à l'avance (scriptés)",
+        "Des combats qui éclatent tout seuls",
+        "Des combats qui éclatent tout seuls et deviennent de plus en plus gros"
       ]
     },
     {
       "id": "population.crowd",
       "domain": "population",
       "parent": null,
-      "label": "Comportements de foule",
+      "label": "Ce que font les passants",
       "vanilla": 1,
       "anchors": [
-        "absents",
-        "réactions simples",
-        "routines sociales",
-        "vie sociale riche"
+        "Les passants ne font rien",
+        "Les passants réagissent un peu",
+        "Les passants ont leurs habitudes",
+        "Les passants ont une vraie vie entre eux"
       ]
     },
     {
       "id": "events.emergent",
       "domain": "evenements",
       "parent": null,
-      "label": "Rencontres émergentes",
+      "label": "Surprises dans la rue",
       "vanilla": 1,
       "anchors": [
-        "absentes",
-        "peu variées",
-        "variées",
-        "variées et enchaînées"
+        "Aucune surprise",
+        "Quelques surprises, souvent les mêmes",
+        "Des surprises variées",
+        "Des surprises variées qui s'enchaînent"
       ]
     },
     {
       "id": "combat.reinforcements",
       "domain": "combat",
       "parent": null,
-      "label": "Renforts ennemis",
+      "label": "Renforts pour les ennemis",
       "vanilla": 1,
       "anchors": [
-        "absents",
-        "fixes",
-        "contextuels",
-        "escalade dynamique"
+        "Personne ne vient aider les ennemis",
+        "Toujours les mêmes renforts",
+        "Des renforts qui dépendent de la situation",
+        "Plus le combat dure, plus il arrive de renforts"
       ]
     },
     {
       "id": "relations.dialogue.generative",
       "domain": "relations",
       "parent": null,
-      "label": "Dialogues génératifs",
+      "label": "Dialogues inventés par une IA",
       "vanilla": 0,
       "anchors": [
-        "absents",
-        "réponses courtes",
-        "conversations libres",
-        "conversations libres et contextuelles"
+        "Pas de dialogue inventé",
+        "Des réponses courtes",
+        "On peut parler librement",
+        "On parle librement, et le personnage tient compte de la situation"
       ]
     },
     {
       "id": "relations.memory",
       "domain": "relations",
       "parent": null,
-      "label": "Mémoire des relations",
+      "label": "Souvenirs des personnages",
       "vanilla": 1,
       "anchors": [
-        "absente",
-        "états scriptés",
-        "souvenirs persistants",
-        "mémoire détaillée et évolutive"
+        "Les personnages oublient tout",
+        "Ils retiennent seulement quelques choses prévues à l'avance",
+        "Ils se souviennent de ce qui s'est passé",
+        "Ils se souviennent de tout en détail, et ça change avec le temps"
       ]
     },
     {
       "id": "relations.companions.physical",
       "domain": "relations",
       "parent": null,
-      "label": "Compagnons physiques",
+      "label": "Compagnons qui suivent le joueur",
       "vanilla": 0,
       "anchors": [
-        "absents",
-        "suivi simple",
-        "compagnons actifs",
-        "compagnons autonomes"
+        "Aucun compagnon",
+        "Ils suivent le joueur, sans plus",
+        "Ils aident et agissent",
+        "Ils décident seuls quoi faire"
       ]
     },
     {
       "id": "relations.companions.conversation",
       "domain": "relations",
       "parent": "relations.companions.physical",
-      "label": "Conversations avec un compagnon présent",
+      "label": "Parler avec un compagnon",
       "vanilla": 0,
       "anchors": [
-        "absentes",
-        "répliques fixes",
-        "échanges contextuels",
-        "échanges libres en situation"
+        "On ne peut pas lui parler",
+        "Toujours les mêmes phrases",
+        "Il parle de ce qui se passe autour",
+        "On discute librement de ce qui se passe autour"
       ]
     },
     {
       "id": "relations.communications",
       "domain": "relations",
       "parent": null,
-      "label": "Communications (messages, appels)",
+      "label": "Messages et appels",
       "vanilla": 1,
       "anchors": [
-        "absentes",
-        "scriptées",
-        "spontanées",
-        "spontanées et suivies"
+        "Aucun message ni appel",
+        "Seulement des messages prévus à l'avance",
+        "Des messages qui arrivent sans prévenir",
+        "Des messages qui arrivent sans prévenir, et la discussion continue ensuite"
       ]
     },
     {
       "id": "factions.persistence",
       "domain": "factions",
       "parent": null,
-      "label": "Effectifs persistants",
+      "label": "Pertes des groupes qui comptent",
       "vanilla": 0,
       "anchors": [
-        "absents",
-        "comptage local",
-        "pertes mémorisées",
-        "effectifs persistants à l'échelle de la ville"
+        "Le jeu ne compte pas les pertes",
+        "Les pertes comptent dans un seul endroit",
+        "Le jeu se souvient des pertes",
+        "Le jeu compte les membres de chaque groupe dans toute la ville"
       ]
     },
     {
       "id": "factions.extinction",
       "domain": "factions",
       "parent": "factions.persistence",
-      "label": "Extinction d'une faction",
+      "label": "Faire disparaître un groupe",
       "vanilla": 0,
       "anchors": [
-        "impossible",
-        "symbolique",
-        "retrait progressif",
-        "disparition complète et visible"
+        "Impossible",
+        "Pour la forme seulement",
+        "Le groupe recule petit à petit",
+        "Le groupe disparaît vraiment, et ça se voit"
       ]
     },
     {
       "id": "factions.rivalries",
       "domain": "factions",
       "parent": null,
-      "label": "Rivalités individuelles",
+      "label": "Ennemis personnels",
       "vanilla": 0,
       "anchors": [
-        "absentes",
-        "ponctuelles",
-        "récurrentes",
-        "ennemis qui se souviennent"
+        "Pas d'ennemi personnel",
+        "Un ennemi personnel de temps en temps",
+        "Des ennemis personnels qui reviennent",
+        "Des ennemis qui se souviennent de ce qu'on leur a fait"
       ]
     },
     {
       "id": "factions.reputation",
       "domain": "factions",
       "parent": null,
-      "label": "Réputation collective",
+      "label": "Réputation auprès des groupes",
       "vanilla": 1,
       "anchors": [
-        "absente",
-        "jauge simple",
-        "réactions différenciées",
-        "réputation qui change le monde"
+        "Pas de réputation",
+        "Une simple jauge",
+        "Chaque groupe réagit à sa façon",
+        "La réputation change le monde autour"
       ]
     },
     {
       "id": "factions.affiliation",
       "domain": "factions",
       "parent": null,
-      "label": "Affiliations visibles",
+      "label": "Voir qui est dans quel groupe",
       "vanilla": 1,
       "anchors": [
-        "absentes",
-        "tenues seulement",
-        "territoires lisibles",
-        "affiliations jouables"
+        "On ne peut pas le voir",
+        "On le voit seulement aux vêtements",
+        "On voit aussi le territoire de chaque groupe",
+        "Le joueur peut faire partie d'un groupe"
       ]
     },
     {
       "id": "crime.identification",
       "domain": "criminalite",
       "parent": null,
-      "label": "Identification du joueur",
+      "label": "Être reconnu après un crime",
       "vanilla": 1,
       "anchors": [
-        "absente",
-        "immédiate et oubliée",
-        "témoins et signalements",
-        "identité suivie dans le temps"
+        "Personne ne reconnaît le joueur",
+        "Reconnu sur le moment, puis vite oublié",
+        "Des témoins préviennent la police",
+        "On se souvient longtemps de qui est le joueur"
       ]
     },
     {
       "id": "crime.police",
       "domain": "criminalite",
       "parent": null,
-      "label": "Recherche policière",
+      "label": "Recherches de la police",
       "vanilla": 1,
       "anchors": [
-        "absente",
-        "poursuite courte",
-        "recherche organisée",
-        "traque persistante"
+        "La police ne cherche pas",
+        "Une courte poursuite",
+        "La police s'organise pour chercher",
+        "La police continue de chercher longtemps"
       ]
     },
     {
       "id": "crime.consequences",
       "domain": "criminalite",
       "parent": null,
-      "label": "Conséquences durables",
+      "label": "Punitions qui durent",
       "vanilla": 0,
       "anchors": [
-        "aucune",
-        "amende ponctuelle",
-        "réputation et accès",
-        "conséquences persistantes"
+        "Aucune punition",
+        "Une amende, et c'est fini",
+        "La réputation baisse et certains endroits se ferment",
+        "Les punitions durent longtemps"
       ]
     },
     {
       "id": "career.contracts",
       "domain": "carriere",
       "parent": null,
-      "label": "Contrats renouvelables",
+      "label": "Missions qui se renouvellent",
       "vanilla": 1,
       "anchors": [
-        "absents",
-        "liste finie",
-        "renouvelés",
-        "générés et variés"
+        "Aucune mission",
+        "Un nombre limité de missions",
+        "De nouvelles missions reviennent",
+        "Des missions créées automatiquement, toutes différentes"
       ]
     },
     {
       "id": "career.progression",
       "domain": "carriere",
       "parent": null,
-      "label": "Progression professionnelle",
+      "label": "Monter en grade au travail",
       "vanilla": 0,
       "anchors": [
-        "absente",
-        "paliers simples",
-        "rangs et déblocages",
-        "carrière complète"
+        "Pas de progression",
+        "Quelques étapes simples",
+        "Des grades qui débloquent des choses",
+        "Une vraie carrière, du début à la fin"
       ]
     },
     {
@@ -774,75 +774,75 @@
       "label": "Chasse aux primes",
       "vanilla": 0,
       "anchors": [
-        "absente",
-        "cibles ponctuelles",
-        "activité régulière",
-        "métier spécialisé"
+        "Pas de chasse aux primes",
+        "Une cible à attraper de temps en temps",
+        "Des cibles à attraper régulièrement",
+        "Un vrai métier de chasseur de primes"
       ]
     },
     {
       "id": "career.cartheft",
       "domain": "carriere",
       "parent": null,
-      "label": "Vol automobile",
+      "label": "Voler des voitures",
       "vanilla": 0,
       "anchors": [
-        "absent",
-        "vol basique",
-        "activité dédiée",
-        "métier avec outils et risques"
+        "Pas de vol de voitures",
+        "Un vol de voiture tout simple",
+        "Une activité à part entière",
+        "Un vrai métier, avec des outils et des risques"
       ]
     },
     {
       "id": "combat.ai",
       "domain": "combat",
       "parent": null,
-      "label": "IA et tactiques ennemies",
+      "label": "Intelligence des ennemis",
       "vanilla": 1,
       "anchors": [
-        "inerte",
-        "basique",
-        "tactiques variées",
-        "adaptative"
+        "Les ennemis ne bougent pas",
+        "Les ennemis sont simples",
+        "Les ennemis ont plusieurs tactiques",
+        "Les ennemis s'adaptent au joueur"
       ]
     },
     {
       "id": "combat.traits",
       "domain": "combat",
       "parent": null,
-      "label": "Traits d'origine et de faction",
+      "label": "Bonus d'origine et de groupe",
       "vanilla": 0,
       "anchors": [
-        "absents",
-        "bonus symboliques",
-        "modificateurs notables",
-        "archétypes complets"
+        "Aucun bonus",
+        "Petits bonus pour la forme",
+        "Des bonus qui changent les choses",
+        "Des styles de personnage complets"
       ]
     },
     {
       "id": "graphics.ambiance",
       "domain": "graphismes",
       "parent": null,
-      "label": "Ambiance lumineuse",
+      "label": "Lumière et ambiance",
       "vanilla": 1,
       "anchors": [
-        "absente",
-        "terne",
-        "cohérente",
-        "cinématographique"
+        "Pas d'ambiance",
+        "Lumière grise et fade",
+        "Lumière juste partout",
+        "Lumière belle comme au cinéma"
       ]
     },
     {
       "id": "graphics.grading",
       "domain": "graphismes",
       "parent": null,
-      "label": "Colorimétrie",
+      "label": "Couleurs de l'image",
       "vanilla": 1,
       "anchors": [
-        "délavée",
-        "standard",
-        "étalonnée",
-        "naturelle et nuancée"
+        "Couleurs pâles",
+        "Couleurs normales",
+        "Couleurs bien réglées (étalonnage)",
+        "Couleurs naturelles, avec plein de nuances"
       ]
     },
     {
@@ -852,36 +852,36 @@
       "label": "Météo",
       "vanilla": 1,
       "anchors": [
-        "fixe",
-        "peu variée",
-        "variée",
-        "dense et crédible"
+        "Toujours le même temps",
+        "Le temps change un peu",
+        "Le temps change souvent",
+        "Une météo riche, comme en vrai"
       ]
     },
     {
       "id": "graphics.pbr",
       "domain": "graphismes",
       "parent": null,
-      "label": "Éclairage physique",
+      "label": "Lumière calculée comme en vrai",
       "vanilla": 2,
       "anchors": [
-        "absent",
-        "approximatif",
-        "path tracing de base",
-        "path tracing corrigé"
+        "Pas de lumière réaliste",
+        "Lumière à peu près juste",
+        "Lumière calculée comme en vrai (path tracing)",
+        "Lumière calculée comme en vrai (path tracing), avec ses défauts corrigés"
       ]
     },
     {
       "id": "graphics.lights",
       "domain": "graphismes",
       "parent": null,
-      "label": "Sources lumineuses",
+      "label": "Lampes, néons et phares",
       "vanilla": 1,
       "anchors": [
-        "plates",
-        "génériques",
-        "retravaillées",
-        "réalistes"
+        "Lumières toutes plates",
+        "Lumières toutes pareilles",
+        "Lumières refaites avec soin",
+        "Lumières comme en vrai"
       ]
     },
     {
@@ -891,101 +891,101 @@
       "label": "Reflets et ombres",
       "vanilla": 2,
       "anchors": [
-        "absents",
-        "approximatifs",
-        "corrects",
-        "précis"
+        "Pas de reflets ni d'ombres",
+        "Reflets et ombres à peu près justes",
+        "Reflets et ombres corrects",
+        "Reflets et ombres très précis"
       ]
     },
     {
       "id": "graphics.textures",
       "domain": "graphismes",
       "parent": null,
-      "label": "Textures",
+      "label": "Netteté des surfaces (textures)",
       "vanilla": 1,
       "anchors": [
-        "floues",
-        "standard",
-        "haute définition",
-        "très haute définition"
+        "Surfaces floues",
+        "Surfaces normales",
+        "Surfaces nettes (haute définition)",
+        "Surfaces très nettes (très haute définition)"
       ]
     },
     {
       "id": "graphics.materials",
       "domain": "graphismes",
       "parent": null,
-      "label": "Matériaux",
+      "label": "Aspect des matériaux",
       "vanilla": 1,
       "anchors": [
-        "plats",
-        "standard",
-        "détaillés",
-        "réalistes (4K)"
+        "Matériaux tout plats",
+        "Matériaux normaux",
+        "Matériaux détaillés",
+        "Matériaux comme en vrai (4K)"
       ]
     },
     {
       "id": "graphics.lod",
       "domain": "graphismes",
       "parent": null,
-      "label": "Distance d'affichage",
+      "label": "Netteté au loin",
       "vanilla": 1,
       "anchors": [
-        "courte",
-        "standard",
-        "étendue",
-        "lointaine et nette"
+        "On ne voit pas loin",
+        "On voit à une distance normale",
+        "On voit plus loin",
+        "On voit très loin, et c'est net"
       ]
     },
     {
       "id": "graphics.shaders",
       "domain": "graphismes",
       "parent": null,
-      "label": "Précision des shaders",
+      "label": "Finesse du dessin (shaders)",
       "vanilla": 2,
       "anchors": [
-        "grossière",
-        "standard",
-        "correcte",
-        "corrigée"
+        "Dessin grossier",
+        "Dessin normal",
+        "Dessin correct",
+        "Dessin corrigé, défauts réparés"
       ]
     },
     {
       "id": "graphics.rain",
       "domain": "graphismes",
       "parent": null,
-      "label": "Pluie et ondulations",
+      "label": "Pluie et ronds dans l'eau",
       "vanilla": 1,
       "anchors": [
-        "absente",
-        "basique",
-        "retravaillée",
-        "réaliste"
+        "Pas de pluie",
+        "Pluie simple",
+        "Pluie refaite avec soin",
+        "Pluie comme en vrai"
       ]
     },
     {
       "id": "graphics.glass",
       "domain": "graphismes",
       "parent": null,
-      "label": "Verre et transparence",
+      "label": "Vitres et verre",
       "vanilla": 1,
       "anchors": [
-        "opaque",
-        "flou",
-        "net",
-        "net et lisible"
+        "On ne voit pas à travers",
+        "On voit flou à travers",
+        "On voit net à travers",
+        "Très net, on peut même lire à travers"
       ]
     },
     {
       "id": "survival.needs",
       "domain": "survie",
       "parent": null,
-      "label": "Besoins vitaux",
+      "label": "Besoins vitaux (manger, boire…)",
       "vanilla": 0,
       "anchors": [
-        "absents",
-        "symboliques",
-        "à surveiller",
-        "déterminants"
+        "Aucun besoin",
+        "Des besoins pour la forme",
+        "Des besoins à surveiller",
+        "Des besoins qui changent tout"
       ]
     },
     {
@@ -995,23 +995,23 @@
       "label": "Fatigue et sommeil",
       "vanilla": 0,
       "anchors": [
-        "absents",
-        "symboliques",
-        "à gérer",
-        "déterminants"
+        "Jamais fatigué",
+        "Fatigue pour la forme",
+        "Il faut dormir de temps en temps",
+        "La fatigue change tout"
       ]
     },
     {
       "id": "mobility.simulation",
       "domain": "mobilite",
       "parent": null,
-      "label": "Simulation des véhicules",
+      "label": "Réalisme des véhicules",
       "vanilla": 1,
       "anchors": [
-        "absente",
-        "arcade",
-        "carburant et usure",
-        "complète"
+        "Pas de réalisme",
+        "Conduite simple, comme un jeu d'arcade",
+        "Il faut de l'essence, et le véhicule s'use",
+        "Véhicule réaliste en tout"
       ]
     },
     {
@@ -1021,102 +1021,102 @@
       "label": "Véhicules volants",
       "vanilla": 0,
       "anchors": [
-        "absents",
-        "scriptés",
-        "pilotables",
-        "libres et intégrés"
+        "Pas de véhicule volant",
+        "Ils volent seulement dans des scènes prévues",
+        "On peut les piloter",
+        "On les pilote partout, et ils font partie de la ville"
       ]
     },
     {
       "id": "economy.market",
       "domain": "economie",
       "parent": null,
-      "label": "Marché et placements",
+      "label": "Gagner de l'argent en bourse",
       "vanilla": 0,
       "anchors": [
-        "absent",
-        "symbolique",
-        "bourse jouable",
-        "marché réactif"
+        "Pas de bourse",
+        "Une bourse pour la forme",
+        "On peut jouer en bourse",
+        "Les prix changent selon ce qui arrive"
       ]
     },
     {
       "id": "camera.thirdperson",
       "domain": "camera",
       "parent": null,
-      "label": "Vue à la troisième personne",
+      "label": "Vue de dos (troisième personne)",
       "vanilla": 0,
       "anchors": [
-        "véhicules seulement",
-        "basique",
-        "à pied et en combat",
-        "complète et soignée"
+        "Seulement en voiture",
+        "Vue de dos simple",
+        "Vue de dos à pied et en combat",
+        "Vue de dos partout, très soignée"
       ]
     },
     {
       "id": "combat.variety",
       "domain": "combat",
       "parent": null,
-      "label": "Variété des ennemis",
+      "label": "Ennemis variés",
       "vanilla": 1,
       "anchors": [
-        "répétitive",
-        "limitée",
-        "variée",
-        "très variée"
+        "Toujours les mêmes ennemis",
+        "Peu de sortes d'ennemis",
+        "Plusieurs sortes d'ennemis",
+        "Beaucoup de sortes d'ennemis"
       ]
     },
     {
       "id": "combat.stealth",
       "domain": "combat",
       "parent": null,
-      "label": "Infiltration",
+      "label": "Se faufiler sans être vu",
       "vanilla": 1,
       "anchors": [
-        "absente",
-        "basique",
-        "approfondie",
-        "systémique"
+        "Impossible de se cacher",
+        "On peut se cacher, mais simplement",
+        "Plein de façons de se cacher",
+        "La discrétion compte partout dans le jeu"
       ]
     },
     {
       "id": "combat.humanity",
       "domain": "combat",
       "parent": null,
-      "label": "Humanité et cyberpsychose",
+      "label": "Humanité et implants",
       "vanilla": 0,
       "anchors": [
-        "absente",
-        "symbolique",
-        "à gérer",
-        "déterminante"
+        "Les implants ne changent rien à l'humanité",
+        "L'humanité compte pour la forme",
+        "L'humanité est à surveiller",
+        "L'humanité change tout (risque de cyberpsychose)"
       ]
     },
     {
       "id": "career.faction",
       "domain": "carriere",
       "parent": null,
-      "label": "Carrière dans une faction",
+      "label": "Faire carrière dans un groupe",
       "vanilla": 0,
       "anchors": [
-        "absente",
-        "contrats isolés",
-        "rangs dans une faction",
-        "carrière complète"
+        "Pas de carrière dans un groupe",
+        "Quelques missions isolées",
+        "Monter en grade dans un groupe",
+        "Une vraie carrière dans un groupe"
       ]
     },
     {
       "id": "story.main",
       "domain": null,
       "parent": null,
-      "label": "Campagne principale",
+      "label": "Histoire principale",
       "vanilla": 3,
       "anchor_only": true,
       "anchors": [
         "",
         "",
         "",
-        "intacte"
+        "pas changée"
       ]
     }
   ],
@@ -1125,7 +1125,7 @@
       "id": "nexus:cyberpunk2077:35436",
       "nexus_id": 35436,
       "name": "AI Companions",
-      "role": "Dialogues générés par LLM",
+      "role": "Dialogues inventés par une IA (LLM)",
       "domains": [
         "relations"
       ],
@@ -1140,7 +1140,7 @@
       ],
       "tech_cost": 0.3,
       "maintenance": 0.4,
-      "note": "Nécessite un service LLM choisi et configuré par le joueur.",
+      "note": "Le joueur doit choisir et régler lui-même un service d'IA (LLM).",
       "claims": [
         {
           "cap": "relations.dialogue.generative",
@@ -1163,7 +1163,7 @@
       ],
       "study": {
         "innovation": "Exceptionnelle",
-        "value": "Conversations génératives, mémoire et relations évolutives.",
+        "value": "Conversations inventées par une IA, personnages qui se souviennent, relations qui changent.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1171,7 +1171,7 @@
       "id": "nexus:cyberpunk2077:34409",
       "nexus_id": 34409,
       "name": "NightCityNet",
-      "role": "IA sociale, communications",
+      "role": "Personnages plus sociables, messages et appels",
       "domains": [
         "relations"
       ],
@@ -1207,7 +1207,7 @@
       ],
       "study": {
         "innovation": "Forte",
-        "value": "IA sociale intéressante, mais recoupements avec AI Companions.",
+        "value": "Personnages plus sociables, c'est intéressant, mais il fait en partie la même chose qu'AI Companions.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1215,7 +1215,7 @@
       "id": "nexus:cyberpunk2077:27625",
       "nexus_id": 27625,
       "name": "Night City Allies",
-      "role": "Compagnons physiques",
+      "role": "Compagnons qui suivent le joueur",
       "domains": [
         "relations"
       ],
@@ -1239,7 +1239,7 @@
       ],
       "study": {
         "innovation": "Forte",
-        "value": "Compagnons physiques, recrutement, équipement et comportements.",
+        "value": "Compagnons présents dans le jeu : on les recrute, on les équipe, et ils ont leur façon d'agir.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1247,7 +1247,7 @@
       "id": "nexus:cyberpunk2077:10395",
       "nexus_id": 10395,
       "name": "Night City Alive",
-      "role": "Gangs motorisés",
+      "role": "Gangs en voiture",
       "domains": [
         "population"
       ],
@@ -1279,7 +1279,7 @@
       ],
       "study": {
         "innovation": "Forte",
-        "value": "Gangs motorisés, poursuites, fusillades mobiles. Impact visuel immédiat.",
+        "value": "Gangs en voiture, courses-poursuites, fusillades en roulant. Ça se voit tout de suite.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1287,7 +1287,7 @@
       "id": "nexus:cyberpunk2077:38686",
       "nexus_id": 38686,
       "name": "Crowd Gangers",
-      "role": "Gangs piétons",
+      "role": "Gangs à pied",
       "domains": [
         "population"
       ],
@@ -1319,7 +1319,7 @@
       ],
       "study": {
         "innovation": "Forte",
-        "value": "Gangs à pied, tempéraments, affrontements spontanés et participation aux combats voisins.",
+        "value": "Gangs à pied, chacun avec son caractère. Combats qui éclatent tout seuls, et ils rejoignent les combats d'à côté.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1327,7 +1327,7 @@
       "id": "nexus:cyberpunk2077:40937",
       "nexus_id": 40937,
       "name": "World Events",
-      "role": "Imprévus de rue",
+      "role": "Surprises dans la rue",
       "domains": [
         "evenements"
       ],
@@ -1358,7 +1358,7 @@
       ],
       "study": {
         "innovation": "Forte",
-        "value": "Événements imprévisibles avec différents déroulements.",
+        "value": "Des événements surprises, qui peuvent se passer de plusieurs façons.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1366,7 +1366,7 @@
       "id": "nexus:cyberpunk2077:7233",
       "nexus_id": 7233,
       "name": "The Gangs of Night City",
-      "role": "Présence et affiliation des factions",
+      "role": "Groupes plus présents, et qui en fait partie",
       "domains": [
         "population",
         "factions"
@@ -1403,7 +1403,7 @@
       ],
       "study": {
         "innovation": "Bonne",
-        "value": "Affiliations et présence accrue des gangs. Nombreux recoupements avec les mods modernes.",
+        "value": "Plus de gangs dans les rues, et on voit qui appartient à quel gang. Fait souvent la même chose que des mods plus récents.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1411,7 +1411,7 @@
       "id": "nexus:cyberpunk2077:40195",
       "nexus_id": 40195,
       "name": "Street Life",
-      "role": "Comportements sociaux de foule",
+      "role": "Passants qui vivent leur vie",
       "domains": [
         "population"
       ],
@@ -1435,7 +1435,7 @@
       ],
       "study": {
         "innovation": "Bonne",
-        "value": "Mise en scène sociale des PNJ, sans véritable simulation permanente de leur vie.",
+        "value": "Les passants (PNJ) jouent des petites scènes de vie, mais leur vie n'est pas vraiment simulée tout le temps.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1443,7 +1443,7 @@
       "id": "nexus:cyberpunk2077:24243",
       "nexus_id": 24243,
       "name": "Reinforcements – Gang Vs Gang",
-      "role": "Escalade des affrontements",
+      "role": "Combats qui deviennent plus gros",
       "domains": [
         "population",
         "combat"
@@ -1475,7 +1475,7 @@
       ],
       "study": {
         "innovation": "Bonne",
-        "value": "Escalade des affrontements, renforts et interventions des autorités selon le territoire.",
+        "value": "Les combats grossissent : des renforts arrivent, et les autorités interviennent selon le quartier.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1483,7 +1483,7 @@
       "id": "nexus:cyberpunk2077:29008",
       "nexus_id": 29008,
       "name": "Night City Remembers",
-      "role": "Persistance des factions",
+      "role": "Les groupes gardent leurs pertes",
       "domains": [
         "factions"
       ],
@@ -1521,7 +1521,7 @@
       ],
       "study": {
         "innovation": "Forte",
-        "value": "Mémoire collective et affaiblissement persistant des factions.",
+        "value": "Les groupes se souviennent de ce qui leur arrive, et s'affaiblissent pour de bon.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1529,7 +1529,7 @@
       "id": "nexus:cyberpunk2077:27507",
       "nexus_id": 27507,
       "name": "Faction Extinction",
-      "role": "Extinction des factions",
+      "role": "Faire disparaître des groupes",
       "domains": [
         "factions"
       ],
@@ -1560,7 +1560,7 @@
       "id": "nexus:cyberpunk2077:35847",
       "nexus_id": 35847,
       "name": "CyberBane",
-      "role": "Rivalités et conséquences individuelles",
+      "role": "Ennemis personnels et vengeances",
       "domains": [
         "factions"
       ],
@@ -1585,7 +1585,7 @@
       ],
       "study": {
         "innovation": "Très forte",
-        "value": "Système Nemesis, rivalités individuelles et représailles.",
+        "value": "Système Nemesis (des ennemis personnels qui se souviennent), rivalités et vengeances.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1593,7 +1593,7 @@
       "id": "nexus:cyberpunk2077:39715",
       "nexus_id": 39715,
       "name": "WANTED",
-      "role": "Police et conséquences criminelles",
+      "role": "Police et punitions après un crime",
       "domains": [
         "criminalite"
       ],
@@ -1626,7 +1626,7 @@
       ],
       "study": {
         "innovation": "Forte",
-        "value": "Conséquences policières dépassant le système vanilla.",
+        "value": "La police va plus loin que dans le jeu de base (vanilla).",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1634,7 +1634,7 @@
       "id": "nexus:cyberpunk2077:39914",
       "nexus_id": 39914,
       "name": "NightShift",
-      "role": "Contrats renouvelables et carrière",
+      "role": "Missions qui reviennent, et métier",
       "domains": [
         "carriere"
       ],
@@ -1673,7 +1673,7 @@
       ],
       "study": {
         "innovation": "Bonne",
-        "value": "Générateur polyvalent de contrats et progression professionnelle.",
+        "value": "Crée toutes sortes de missions, et on monte en grade dans son métier.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1681,7 +1681,7 @@
       "id": "nexus:cyberpunk2077:39609",
       "nexus_id": 39609,
       "name": "BOOSTED",
-      "role": "Vol automobile approfondi",
+      "role": "Vol de voitures plus poussé",
       "domains": [
         "carriere"
       ],
@@ -1702,7 +1702,7 @@
       ],
       "study": {
         "innovation": "Moyenne",
-        "value": "Vol automobile approfondi, outils spécialisés et antivols.",
+        "value": "Vol de voitures plus poussé, avec des outils spéciaux et des antivols.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1710,7 +1710,7 @@
       "id": "nexus:cyberpunk2077:39933",
       "nexus_id": 39933,
       "name": "Black Ledger",
-      "role": "Chasse aux primes spécialisée",
+      "role": "Métier de chasseur de primes",
       "domains": [
         "carriere"
       ],
@@ -1731,7 +1731,7 @@
       ],
       "study": {
         "innovation": "Moyenne",
-        "value": "Chasse aux primes spécialisée. Recoupements avec NightShift.",
+        "value": "Un vrai métier de chasseur de primes. Fait en partie la même chose que NightShift.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1739,7 +1739,7 @@
       "id": "nexus:cyberpunk2077:38830",
       "nexus_id": 38830,
       "name": "Edgerunner Expanded",
-      "role": "Systèmes transversaux (9 modules)",
+      "role": "Changements un peu partout (9 parties)",
       "domains": [
         "combat"
       ],
@@ -1764,10 +1764,10 @@
           "exposure": "occasional"
         }
       ],
-      "note": "Neuf modules désactivables : niveaux de démonstration pour la configuration par défaut.",
+      "note": "Neuf parties qu'on peut éteindre une par une. Les niveaux affichés sont des exemples, pour les réglages de départ.",
       "study": {
         "innovation": "Bonne",
-        "value": "Beaucoup de systèmes, mais nombreux recoupements. Neuf modules désactivables individuellement.",
+        "value": "Change beaucoup de choses, mais fait souvent la même chose que d'autres mods. Neuf parties qu'on peut éteindre une par une.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1775,7 +1775,7 @@
       "id": "nexus:cyberpunk2077:2217",
       "nexus_id": 2217,
       "name": "Lifepath Bonuses and Gang-Corp Traits",
-      "role": "Origines, traits et combat",
+      "role": "Origine, qualités du personnage et combat",
       "domains": [
         "combat"
       ],
@@ -1796,7 +1796,7 @@
       ],
       "study": {
         "innovation": "Faible",
-        "value": "Principalement des modificateurs de combat.",
+        "value": "Surtout des bonus et des malus de combat.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1837,7 +1837,7 @@
       ],
       "visual": {
         "impact": 10,
-        "improves": "ambiance lumineuse, ciel, météo",
+        "improves": "lumière et ambiance, ciel, météo",
         "fps": "faible",
         "vram": "faible",
         "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
@@ -1862,7 +1862,7 @@
               "exposure": "frequent"
             }
           ],
-          "note": "laisse la pluie à Nova Rain"
+          "note": "laisse Nova Rain s'occuper de la pluie"
         }
       ]
     },
@@ -1870,7 +1870,7 @@
       "id": "nexus:cyberpunk2077:11622",
       "nexus_id": 11622,
       "name": "Nova LUT 4",
-      "role": "Colorimétrie",
+      "role": "Couleurs de l'image",
       "domains": [
         "graphismes"
       ],
@@ -1891,7 +1891,7 @@
       ],
       "visual": {
         "impact": 9,
-        "improves": "couleurs et contraste",
+        "improves": "couleurs, et écart entre le clair et le sombre (contraste)",
         "fps": "nul",
         "vram": "nul",
         "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
@@ -1901,7 +1901,7 @@
       "id": "nexus:cyberpunk2077:10490",
       "nexus_id": 10490,
       "name": "Ultra Plus X",
-      "role": "Path tracing corrigé",
+      "role": "Lumière calculée comme en vrai, corrigée (path tracing)",
       "domains": [
         "graphismes"
       ],
@@ -1934,7 +1934,7 @@
       ],
       "visual": {
         "impact": 9,
-        "improves": "éclairage physique, reflets, ombres",
+        "improves": "lumière réaliste, reflets, ombres",
         "fps": "élevé",
         "vram": "moyen",
         "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
@@ -1944,13 +1944,13 @@
           "name": "PTNext"
         }
       ],
-      "note": "Exige le path tracing : réservé aux GPU premium."
+      "note": "Demande la lumière calculée comme en vrai (path tracing) : seulement pour les cartes graphiques puissantes (GPU premium)."
     },
     {
       "id": "nexus:cyberpunk2077:20808",
       "nexus_id": 20808,
       "name": "ReLUX",
-      "role": "Sources lumineuses",
+      "role": "Lampes, néons et phares",
       "domains": [
         "graphismes"
       ],
@@ -1981,7 +1981,7 @@
       "id": "nexus:cyberpunk2077:7652",
       "nexus_id": 7652,
       "name": "HD Reworked Project",
-      "role": "Textures haute définition",
+      "role": "Surfaces plus nettes (textures HD)",
       "domains": [
         "graphismes"
       ],
@@ -2002,7 +2002,7 @@
       ],
       "visual": {
         "impact": 7,
-        "improves": "textures du monde et des personnages",
+        "improves": "netteté des décors et des personnages",
         "fps": "faible",
         "vram": "moyen",
         "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
@@ -2030,7 +2030,7 @@
       "id": "nexus:cyberpunk2077:13372",
       "nexus_id": 13372,
       "name": "Environment Textures Overhaul",
-      "role": "Matériaux de l'environnement",
+      "role": "Matériaux des décors",
       "domains": [
         "graphismes"
       ],
@@ -2057,7 +2057,7 @@
       ],
       "visual": {
         "impact": 6,
-        "improves": "sols, murs, matériaux",
+        "improves": "sols, murs et matériaux",
         "fps": "faible",
         "vram": "élevé",
         "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
@@ -2072,7 +2072,7 @@
       "id": "nexus:cyberpunk2077:4923",
       "nexus_id": 4923,
       "name": "Improved Environment LODs",
-      "role": "Distance d'affichage",
+      "role": "Plus net au loin",
       "domains": [
         "graphismes"
       ],
@@ -2093,7 +2093,7 @@
       ],
       "visual": {
         "impact": 6,
-        "improves": "détails au loin, moins d'apparitions brusques",
+        "improves": "détails au loin, moins d'objets qui apparaissent d'un coup",
         "fps": "moyen",
         "vram": "moyen",
         "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
@@ -2103,7 +2103,7 @@
       "id": "nexus:cyberpunk2077:33943",
       "nexus_id": 33943,
       "name": "Cyberpunk Render Tweaks",
-      "role": "Précision des shaders",
+      "role": "Finesse du dessin (shaders)",
       "domains": [
         "graphismes"
       ],
@@ -2124,7 +2124,7 @@
       ],
       "visual": {
         "impact": 4,
-        "improves": "précision du rendu, artefacts",
+        "improves": "précision de l'image, petits défauts d'affichage (artefacts)",
         "fps": "faible",
         "vram": "faible",
         "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
@@ -2134,7 +2134,7 @@
       "id": "nexus:cyberpunk2077:13483",
       "nexus_id": 13483,
       "name": "Nova Rain",
-      "role": "Pluie et ondulations",
+      "role": "Pluie et ronds dans l'eau",
       "domains": [
         "graphismes"
       ],
@@ -2155,7 +2155,7 @@
       ],
       "visual": {
         "impact": 3,
-        "improves": "gouttes, flaques, ondulations",
+        "improves": "gouttes, flaques, ronds dans l'eau",
         "fps": "faible",
         "vram": "faible",
         "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
@@ -2165,7 +2165,7 @@
       "id": "nexus:cyberpunk2077:8105",
       "nexus_id": 8105,
       "name": "Blur Begone",
-      "role": "Verre net",
+      "role": "Vitres nettes",
       "domains": [
         "graphismes"
       ],
@@ -2186,7 +2186,7 @@
       ],
       "visual": {
         "impact": 2,
-        "improves": "vitres et surfaces transparentes",
+        "improves": "vitres et tout ce qui est transparent",
         "fps": "nul",
         "vram": "nul",
         "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
@@ -2196,7 +2196,7 @@
       "id": "demo:dark-future",
       "nexus_id": null,
       "name": "Dark Future",
-      "role": "Survie : faim, soif, sommeil, addictions",
+      "role": "Survie : faim, soif, sommeil, dépendances (addictions)",
       "domains": [
         "survie"
       ],
@@ -2226,7 +2226,7 @@
       "id": "demo:third-person",
       "nexus_id": null,
       "name": "Complete Third-person Overhaul",
-      "role": "Vue à la troisième personne complète",
+      "role": "Voir son personnage de dos, partout",
       "domains": [
         "camera"
       ],
@@ -2250,7 +2250,7 @@
       "id": "demo:flight",
       "nexus_id": null,
       "name": "Let There Be Flight",
-      "role": "Véhicules volants pilotables",
+      "role": "Piloter des véhicules volants",
       "domains": [
         "mobilite"
       ],
@@ -2274,7 +2274,7 @@
       "id": "demo:vss",
       "nexus_id": null,
       "name": "Vehicle Systems Simulation",
-      "role": "Carburant, usure et pannes des véhicules",
+      "role": "Essence, usure et pannes des véhicules",
       "domains": [
         "mobilite"
       ],
@@ -2298,7 +2298,7 @@
       "id": "demo:theft-market",
       "nexus_id": null,
       "name": "Vehicle Theft and Stock Market",
-      "role": "Vol de véhicules et bourse",
+      "role": "Voler des véhicules, et jouer en bourse",
       "domains": [
         "economie"
       ],
@@ -2328,7 +2328,7 @@
       "id": "demo:enemies",
       "nexus_id": null,
       "name": "Enemies of Night City",
-      "role": "Nouveaux types d'ennemis et rencontres",
+      "role": "Nouvelles sortes d'ennemis et de rencontres",
       "domains": [
         "combat"
       ],
@@ -2358,7 +2358,7 @@
       "id": "demo:stealthrunner",
       "nexus_id": null,
       "name": "Stealthrunner",
-      "role": "Infiltration approfondie",
+      "role": "Plus de façons de se faufiler sans être vu",
       "domains": [
         "combat"
       ],
@@ -2382,7 +2382,7 @@
       "id": "demo:wannabe",
       "nexus_id": null,
       "name": "Wannabe Edgerunner",
-      "role": "Humanité et cyberpsychose liées aux implants",
+      "role": "Les implants touchent l'humanité (risque de cyberpsychose)",
       "domains": [
         "combat"
       ],
@@ -2406,7 +2406,7 @@
       "id": "demo:trauma-team",
       "nexus_id": null,
       "name": "Join Trauma Team",
-      "role": "Carrière au sein de Trauma Team",
+      "role": "Faire carrière chez Trauma Team",
       "domains": [
         "carriere"
       ],
@@ -2445,7 +2445,7 @@
         "population.gangs.motorized",
         "population.gangs.pedestrian"
       ],
-      "reason": "piétons et véhicules, rôles distincts",
+      "reason": "l'un s'occupe des gangs en voiture, l'autre des gangs à pied",
       "technical_status": "author_declared_compatible",
       "evidence": "demo-only"
     },
@@ -2459,7 +2459,7 @@
       "scope": [
         "population.clashes"
       ],
-      "reason": "tous deux déclenchent des affrontements",
+      "reason": "les deux font éclater des combats entre gangs",
       "technical_status": "unknown",
       "evidence": "demo-only"
     },
@@ -2473,7 +2473,7 @@
       "scope": [
         "population.clashes"
       ],
-      "reason": "tous deux déclenchent des affrontements",
+      "reason": "les deux font éclater des combats entre gangs",
       "technical_status": "unknown",
       "evidence": "demo-only"
     },
@@ -2487,7 +2487,7 @@
       "scope": [
         "population.gangs.motorized"
       ],
-      "reason": "présence motorisée déjà couverte",
+      "reason": "les gangs en voiture sont déjà couverts",
       "technical_status": "unknown",
       "evidence": "demo-only"
     },
@@ -2501,7 +2501,7 @@
       "scope": [
         "population.gangs.pedestrian"
       ],
-      "reason": "présence piétonne déjà couverte",
+      "reason": "les gangs à pied sont déjà couverts",
       "technical_status": "unknown",
       "evidence": "demo-only"
     },
@@ -2515,7 +2515,7 @@
       "scope": [
         "population.crowd"
       ],
-      "reason": "accès concurrent à l'apparition des foules",
+      "reason": "les deux veulent régler en même temps l'apparition des passants",
       "technical_status": "confirmed_conflict",
       "evidence": "demo-only"
     },
@@ -2530,7 +2530,7 @@
       "scope": [
         "factions.extinction"
       ],
-      "reason": "extinction déjà gérée par la persistance",
+      "reason": "la disparition des groupes est déjà gérée par le suivi de leurs pertes",
       "technical_status": "unknown",
       "evidence": "demo-only"
     },
@@ -2545,7 +2545,7 @@
         "factions.rivalries",
         "factions.persistence"
       ],
-      "reason": "mémoire individuelle et mémoire collective",
+      "reason": "l'un se souvient de chaque ennemi, l'autre de chaque groupe",
       "technical_status": "conditional",
       "evidence": "demo-only"
     },
@@ -2560,7 +2560,7 @@
         "relations.dialogue.generative",
         "relations.communications"
       ],
-      "reason": "deux sources de dialogues générés",
+      "reason": "les deux inventent des dialogues avec une IA",
       "technical_status": "unknown",
       "evidence": "demo-only"
     },
@@ -2574,7 +2574,7 @@
       "scope": [
         "relations.companions.conversation"
       ],
-      "reason": "compagnons présents qui conversent librement",
+      "reason": "des compagnons présents, avec qui on parle librement",
       "effect": {
         "cap": "relations.companions.conversation",
         "level": 2,
@@ -2593,7 +2593,7 @@
       "scope": [
         "career.bounty"
       ],
-      "reason": "chasse aux primes couverte par les deux",
+      "reason": "les deux proposent la chasse aux primes",
       "technical_status": "unknown",
       "evidence": "demo-only"
     },
@@ -2607,7 +2607,7 @@
       "scope": [
         "career.cartheft"
       ],
-      "reason": "vol automobile aussi présent dans NightShift",
+      "reason": "NightShift propose aussi le vol de voitures",
       "technical_status": "unknown",
       "evidence": "demo-only"
     },
@@ -2621,7 +2621,7 @@
       "scope": [
         "combat.traits"
       ],
-      "reason": "modificateurs de combat en double",
+      "reason": "les mêmes bonus de combat, en double",
       "technical_status": "unknown",
       "evidence": "demo-only"
     },
@@ -2635,7 +2635,7 @@
       "scope": [
         "combat.ai"
       ],
-      "reason": "systèmes de combat qui se recoupent",
+      "reason": "ils changent en partie les mêmes choses au combat",
       "technical_status": "unknown",
       "evidence": "demo-only"
     },
@@ -2650,7 +2650,7 @@
         "graphics.ambiance",
         "graphics.grading"
       ],
-      "reason": "ambiance et couleurs, même auteur",
+      "reason": "l'un fait l'ambiance, l'autre les couleurs, même auteur",
       "technical_status": "unknown",
       "evidence": "demo-only"
     },
@@ -2665,7 +2665,7 @@
         "graphics.pbr",
         "graphics.lights"
       ],
-      "reason": "lumière physique + sources retravaillées",
+      "reason": "lumière calculée comme en vrai d'un côté, lampes refaites de l'autre",
       "technical_status": "unknown",
       "evidence": "demo-only"
     },
@@ -2679,7 +2679,7 @@
       "scope": [
         "graphics.rain"
       ],
-      "reason": "pluie (variante No Custom Rain de Nova City 2)",
+      "reason": "pour la pluie, avec Nova City 2 en variante No Custom Rain",
       "technical_status": "unknown",
       "evidence": "demo-only",
       "priority": "nexus:cyberpunk2077:13483",
@@ -2698,7 +2698,7 @@
       "scope": [
         "graphics.textures"
       ],
-      "reason": "textures communes uniquement",
+      "reason": "seulement pour les textures qu'ils ont en commun",
       "technical_status": "unknown",
       "evidence": "demo-only",
       "priority": "nexus:cyberpunk2077:13372"
@@ -2713,7 +2713,7 @@
       "scope": [
         "graphics.shaders"
       ],
-      "reason": "corrections path tracing concurrentes",
+      "reason": "les deux corrigent la même chose dans la lumière calculée (path tracing)",
       "technical_status": "unknown",
       "evidence": "demo-only",
       "priority": "nexus:cyberpunk2077:10490"
@@ -2728,7 +2728,7 @@
       "scope": [
         "graphics.lod"
       ],
-      "reason": "paramètres de distance redondants éventuels",
+      "reason": "ils règlent peut-être tous les deux la distance d'affichage",
       "technical_status": "unknown",
       "evidence": "demo-only",
       "priority": "nexus:cyberpunk2077:10490"
@@ -2743,7 +2743,7 @@
       "scope": [
         "career.cartheft"
       ],
-      "reason": "vol de véhicules couvert par les deux",
+      "reason": "les deux proposent le vol de véhicules",
       "technical_status": "unknown",
       "evidence": "demo-only"
     }
@@ -2752,7 +2752,7 @@
     {
       "id": "essentials",
       "name": "ESSENTIALS",
-      "description": "Les 12 mods réels du catalogue. Graphismes : choisis par mode.",
+      "description": "Les 12 mods réels du catalogue. Les graphismes se choisissent par mode.",
       "mods": [
         "nexus:cyberpunk2077:35436",
         "nexus:cyberpunk2077:34409",
@@ -2771,7 +2771,7 @@
     {
       "id": "complete",
       "name": "COMPLETE",
-      "description": "Les 18 mods étudiés (cahier des charges §11). Graphismes : choisis par mode.",
+      "description": "Les 18 mods étudiés (cahier des charges, §11). Les graphismes se choisissent par mode.",
       "mods": [
         "nexus:cyberpunk2077:35436",
         "nexus:cyberpunk2077:35847",
