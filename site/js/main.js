@@ -351,6 +351,8 @@ function selectionBlockers() {
 }
 
 function domainState(d) {
+  // Graphismes : le nom du mode choisi (comme Presets affiche le nom du preset), pas un nombre.
+  if (isModes(d.id)) return `<span class="dn" title="Mode graphique choisi">${esc(currentMode()?.name ?? 'Perso')}</span>`;
   if (!d.intent || !visibleIds(d.id).length) return '<span class="dn"></span>';
   const sel = profile.selection.filter((id) => moduleIds(d.id).includes(id));
   const rec = recs[d.id];
