@@ -143,10 +143,15 @@
       "label": "Graphismes",
       "module": "Graphismes",
       "intent": {
-        "label": "Rendre Night City plus belle sans alourdir inutilement la machine",
+        "label": "Maximum de réalisme perceptible, minimum de redondance",
         "caps": [
           {
-            "cap": "graphics.lighting",
+            "cap": "graphics.ambiance",
+            "weight": 3,
+            "target": 3
+          },
+          {
+            "cap": "graphics.grading",
             "weight": 3,
             "target": 3
           },
@@ -156,28 +161,166 @@
             "target": 3
           },
           {
+            "cap": "graphics.pbr",
+            "weight": 3,
+            "target": 3
+          },
+          {
+            "cap": "graphics.lights",
+            "weight": 2,
+            "target": 3
+          },
+          {
+            "cap": "graphics.reflections",
+            "weight": 2,
+            "target": 3
+          },
+          {
             "cap": "graphics.textures",
             "weight": 2,
             "target": 3
           },
           {
-            "cap": "graphics.density",
-            "weight": 1,
-            "target": 2
+            "cap": "graphics.materials",
+            "weight": 2,
+            "target": 3
           },
           {
-            "cap": "graphics.post",
+            "cap": "graphics.lod",
+            "weight": 2,
+            "target": 3
+          },
+          {
+            "cap": "graphics.shaders",
+            "weight": 1,
+            "target": 3
+          },
+          {
+            "cap": "graphics.rain",
+            "weight": 1,
+            "target": 3
+          },
+          {
+            "cap": "graphics.glass",
             "weight": 1,
             "target": 2
           }
         ]
-      }
+      },
+      "decision": "modes",
+      "modes": [
+        {
+          "id": "essential",
+          "name": "Essential",
+          "gpu": "normal",
+          "label": "Normal GPU",
+          "summary": "Transformation majeure sans path tracing obligatoire.",
+          "mods": [
+            {
+              "mod": "nexus:cyberpunk2077:12490"
+            },
+            {
+              "mod": "nexus:cyberpunk2077:11622"
+            },
+            {
+              "mod": "nexus:cyberpunk2077:7652",
+              "variant": "Balanced"
+            }
+          ]
+        },
+        {
+          "id": "premium",
+          "name": "Premium Normal",
+          "gpu": "premium",
+          "label": "Premium GPU",
+          "summary": "Transformation approfondie du rendu (path tracing).",
+          "mods": [
+            {
+              "mod": "nexus:cyberpunk2077:12490"
+            },
+            {
+              "mod": "nexus:cyberpunk2077:11622"
+            },
+            {
+              "mod": "nexus:cyberpunk2077:10490",
+              "variant": "PTNext"
+            },
+            {
+              "mod": "nexus:cyberpunk2077:20808"
+            },
+            {
+              "mod": "nexus:cyberpunk2077:7652",
+              "variant": "Ultra"
+            },
+            {
+              "mod": "nexus:cyberpunk2077:13372",
+              "variant": "4K"
+            },
+            {
+              "mod": "nexus:cyberpunk2077:4923"
+            }
+          ]
+        },
+        {
+          "id": "full",
+          "name": "Premium Full",
+          "gpu": "premium",
+          "label": "Premium GPU",
+          "summary": "Premium Normal + les finitions pertinentes.",
+          "mods": [
+            {
+              "mod": "nexus:cyberpunk2077:12490",
+              "variant": "No Custom Rain"
+            },
+            {
+              "mod": "nexus:cyberpunk2077:11622"
+            },
+            {
+              "mod": "nexus:cyberpunk2077:10490",
+              "variant": "PTNext"
+            },
+            {
+              "mod": "nexus:cyberpunk2077:20808"
+            },
+            {
+              "mod": "nexus:cyberpunk2077:7652",
+              "variant": "Ultra"
+            },
+            {
+              "mod": "nexus:cyberpunk2077:13372",
+              "variant": "4K"
+            },
+            {
+              "mod": "nexus:cyberpunk2077:4923"
+            },
+            {
+              "mod": "nexus:cyberpunk2077:33943",
+              "conditional": "seulement si ses corrections ne doublent pas celles d'Ultra Plus X (à vérifier)"
+            },
+            {
+              "mod": "nexus:cyberpunk2077:13483"
+            },
+            {
+              "mod": "nexus:cyberpunk2077:8105"
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "evenements",
       "label": "Événements",
-      "module": null,
-      "intent": null
+      "module": "Événements",
+      "intent": {
+        "label": "Des imprévus dans la rue, différents à chaque fois",
+        "caps": [
+          {
+            "cap": "events.emergent",
+            "weight": 3,
+            "target": 3
+          }
+        ]
+      }
     },
     {
       "id": "criminalite",
@@ -488,71 +631,6 @@
       ]
     },
     {
-      "id": "graphics.lighting",
-      "domain": "graphismes",
-      "parent": null,
-      "label": "Éclairage",
-      "vanilla": 2,
-      "anchors": [
-        "plat",
-        "basique",
-        "soigné",
-        "réaliste"
-      ]
-    },
-    {
-      "id": "graphics.weather",
-      "domain": "graphismes",
-      "parent": null,
-      "label": "Météo et atmosphère",
-      "vanilla": 2,
-      "anchors": [
-        "fixe",
-        "peu variée",
-        "variée",
-        "variée et dense"
-      ]
-    },
-    {
-      "id": "graphics.textures",
-      "domain": "graphismes",
-      "parent": null,
-      "label": "Textures et modèles",
-      "vanilla": 2,
-      "anchors": [
-        "basse définition",
-        "standard",
-        "détaillés",
-        "haute définition"
-      ]
-    },
-    {
-      "id": "graphics.density",
-      "domain": "graphismes",
-      "parent": null,
-      "label": "Détails du monde",
-      "vanilla": 1,
-      "anchors": [
-        "vide",
-        "clairsemé",
-        "fourni",
-        "foisonnant"
-      ]
-    },
-    {
-      "id": "graphics.post",
-      "domain": "graphismes",
-      "parent": null,
-      "label": "Post-traitement (couleurs, flou, grain)",
-      "vanilla": 2,
-      "anchors": [
-        "brut",
-        "réglage minimal",
-        "réglage soigné",
-        "étalonnage complet"
-      ]
-    },
-    {
       "id": "crime.identification",
       "domain": "criminalite",
       "parent": null,
@@ -670,6 +748,162 @@
       ]
     },
     {
+      "id": "graphics.ambiance",
+      "domain": "graphismes",
+      "parent": null,
+      "label": "Ambiance lumineuse",
+      "vanilla": 1,
+      "anchors": [
+        "absente",
+        "terne",
+        "cohérente",
+        "cinématographique"
+      ]
+    },
+    {
+      "id": "graphics.grading",
+      "domain": "graphismes",
+      "parent": null,
+      "label": "Colorimétrie",
+      "vanilla": 1,
+      "anchors": [
+        "délavée",
+        "standard",
+        "étalonnée",
+        "naturelle et nuancée"
+      ]
+    },
+    {
+      "id": "graphics.weather",
+      "domain": "graphismes",
+      "parent": null,
+      "label": "Météo",
+      "vanilla": 1,
+      "anchors": [
+        "fixe",
+        "peu variée",
+        "variée",
+        "dense et crédible"
+      ]
+    },
+    {
+      "id": "graphics.pbr",
+      "domain": "graphismes",
+      "parent": null,
+      "label": "Éclairage physique",
+      "vanilla": 2,
+      "anchors": [
+        "absent",
+        "approximatif",
+        "path tracing de base",
+        "path tracing corrigé"
+      ]
+    },
+    {
+      "id": "graphics.lights",
+      "domain": "graphismes",
+      "parent": null,
+      "label": "Sources lumineuses",
+      "vanilla": 1,
+      "anchors": [
+        "plates",
+        "génériques",
+        "retravaillées",
+        "réalistes"
+      ]
+    },
+    {
+      "id": "graphics.reflections",
+      "domain": "graphismes",
+      "parent": null,
+      "label": "Reflets et ombres",
+      "vanilla": 2,
+      "anchors": [
+        "absents",
+        "approximatifs",
+        "corrects",
+        "précis"
+      ]
+    },
+    {
+      "id": "graphics.textures",
+      "domain": "graphismes",
+      "parent": null,
+      "label": "Textures",
+      "vanilla": 1,
+      "anchors": [
+        "floues",
+        "standard",
+        "haute définition",
+        "très haute définition"
+      ]
+    },
+    {
+      "id": "graphics.materials",
+      "domain": "graphismes",
+      "parent": null,
+      "label": "Matériaux",
+      "vanilla": 1,
+      "anchors": [
+        "plats",
+        "standard",
+        "détaillés",
+        "réalistes (4K)"
+      ]
+    },
+    {
+      "id": "graphics.lod",
+      "domain": "graphismes",
+      "parent": null,
+      "label": "Distance d'affichage",
+      "vanilla": 1,
+      "anchors": [
+        "courte",
+        "standard",
+        "étendue",
+        "lointaine et nette"
+      ]
+    },
+    {
+      "id": "graphics.shaders",
+      "domain": "graphismes",
+      "parent": null,
+      "label": "Précision des shaders",
+      "vanilla": 2,
+      "anchors": [
+        "grossière",
+        "standard",
+        "correcte",
+        "corrigée"
+      ]
+    },
+    {
+      "id": "graphics.rain",
+      "domain": "graphismes",
+      "parent": null,
+      "label": "Pluie et ondulations",
+      "vanilla": 1,
+      "anchors": [
+        "absente",
+        "basique",
+        "retravaillée",
+        "réaliste"
+      ]
+    },
+    {
+      "id": "graphics.glass",
+      "domain": "graphismes",
+      "parent": null,
+      "label": "Verre et transparence",
+      "vanilla": 1,
+      "anchors": [
+        "opaque",
+        "flou",
+        "net",
+        "net et lisible"
+      ]
+    },
+    {
       "id": "story.main",
       "domain": null,
       "parent": null,
@@ -702,7 +936,7 @@
         "red4ext",
         "redscript"
       ],
-      "tech_cost": null,
+      "tech_cost": 0.3,
       "maintenance": 0.4,
       "note": "Nécessite un service LLM choisi et configuré par le joueur.",
       "claims": [
@@ -765,7 +999,7 @@
         {
           "cap": "relations.memory",
           "op": "extend",
-          "level": null,
+          "level": 2,
           "exposure": "occasional"
         }
       ],
@@ -893,7 +1127,6 @@
       "name": "World Events",
       "role": "Imprévus de rue",
       "domains": [
-        "population",
         "evenements"
       ],
       "release": {
@@ -905,7 +1138,7 @@
         "redscript",
         "codeware"
       ],
-      "tech_cost": null,
+      "tech_cost": 0.1,
       "maintenance": 0.3,
       "claims": [
         {
@@ -988,7 +1221,7 @@
         "cet",
         "redscript"
       ],
-      "tech_cost": null,
+      "tech_cost": 0.15,
       "maintenance": 0.2,
       "claims": [
         {
@@ -1155,160 +1388,6 @@
       }
     },
     {
-      "id": "demo:graphismes:lighting",
-      "nexus_id": null,
-      "name": "Éclairage réaliste (exemple)",
-      "role": "Éclairage et ciel",
-      "domains": [
-        "graphismes"
-      ],
-      "release": {
-        "version": "DEMO",
-        "game_builds": null
-      },
-      "requires": [
-        "archivexl"
-      ],
-      "tech_cost": 0.5,
-      "maintenance": 0.2,
-      "claims": [
-        {
-          "cap": "graphics.lighting",
-          "op": "extend",
-          "level": 3,
-          "exposure": "frequent"
-        },
-        {
-          "cap": "graphics.post",
-          "op": "extend",
-          "level": 2,
-          "exposure": "frequent"
-        }
-      ],
-      "note": "Mod d'exemple : aucun mod réel derrière ce nom."
-    },
-    {
-      "id": "demo:graphismes:weather",
-      "nexus_id": null,
-      "name": "Météo étendue (exemple)",
-      "role": "Météo et atmosphère",
-      "domains": [
-        "graphismes"
-      ],
-      "release": {
-        "version": "DEMO",
-        "game_builds": null
-      },
-      "requires": [
-        "cet"
-      ],
-      "tech_cost": 0.15,
-      "maintenance": 0.2,
-      "claims": [
-        {
-          "cap": "graphics.weather",
-          "op": "extend",
-          "level": 3,
-          "exposure": "occasional"
-        }
-      ],
-      "note": "Mod d'exemple : aucun mod réel derrière ce nom."
-    },
-    {
-      "id": "demo:graphismes:textures",
-      "nexus_id": null,
-      "name": "Textures HD (exemple)",
-      "role": "Textures et modèles",
-      "domains": [
-        "graphismes"
-      ],
-      "release": {
-        "version": "DEMO",
-        "game_builds": null
-      },
-      "requires": [
-        "archivexl"
-      ],
-      "tech_cost": 0.45,
-      "maintenance": 0.1,
-      "claims": [
-        {
-          "cap": "graphics.textures",
-          "op": "extend",
-          "level": 3,
-          "exposure": "frequent"
-        }
-      ],
-      "note": "Mod d'exemple : aucun mod réel derrière ce nom. Gourmand en mémoire vidéo."
-    },
-    {
-      "id": "demo:graphismes:density",
-      "nexus_id": null,
-      "name": "Monde plus dense (exemple)",
-      "role": "Végétation, déchets, objets",
-      "domains": [
-        "graphismes"
-      ],
-      "release": {
-        "version": "DEMO",
-        "game_builds": null
-      },
-      "requires": [
-        "archivexl"
-      ],
-      "tech_cost": 0.4,
-      "maintenance": 0.2,
-      "claims": [
-        {
-          "cap": "graphics.density",
-          "op": "extend",
-          "level": 3,
-          "exposure": "frequent"
-        }
-      ],
-      "note": "Mod d'exemple : aucun mod réel derrière ce nom."
-    },
-    {
-      "id": "demo:graphismes:preset",
-      "nexus_id": null,
-      "name": "Préréglage visuel tout-en-un (exemple)",
-      "role": "Éclairage, météo et couleurs",
-      "domains": [
-        "graphismes"
-      ],
-      "release": {
-        "version": "DEMO",
-        "game_builds": null
-      },
-      "requires": [
-        "cet",
-        "archivexl"
-      ],
-      "tech_cost": null,
-      "maintenance": 0.4,
-      "claims": [
-        {
-          "cap": "graphics.lighting",
-          "op": "extend",
-          "level": 3,
-          "exposure": "frequent"
-        },
-        {
-          "cap": "graphics.weather",
-          "op": "extend",
-          "level": 2,
-          "exposure": "occasional"
-        },
-        {
-          "cap": "graphics.post",
-          "op": "extend",
-          "level": 3,
-          "exposure": "frequent"
-        }
-      ],
-      "note": "Mod d'exemple : aucun mod réel derrière ce nom. Coût technique inconnu."
-    },
-    {
       "id": "nexus:cyberpunk2077:39715",
       "nexus_id": 39715,
       "name": "WANTED",
@@ -1321,7 +1400,7 @@
         "game_builds": null
       },
       "requires": null,
-      "tech_cost": null,
+      "tech_cost": 0.15,
       "maintenance": 0.3,
       "claims": [
         {
@@ -1362,7 +1441,7 @@
         "game_builds": null
       },
       "requires": null,
-      "tech_cost": null,
+      "tech_cost": 0.15,
       "maintenance": 0.3,
       "claims": [
         {
@@ -1409,7 +1488,7 @@
         "game_builds": null
       },
       "requires": null,
-      "tech_cost": null,
+      "tech_cost": 0.1,
       "maintenance": 0.3,
       "claims": [
         {
@@ -1438,7 +1517,7 @@
         "game_builds": null
       },
       "requires": null,
-      "tech_cost": null,
+      "tech_cost": 0.1,
       "maintenance": 0.3,
       "claims": [
         {
@@ -1467,23 +1546,23 @@
         "game_builds": null
       },
       "requires": null,
-      "tech_cost": null,
+      "tech_cost": 0.25,
       "maintenance": 0.3,
       "claims": [
         {
           "cap": "combat.ai",
           "op": "extend",
-          "level": null,
+          "level": 2,
           "exposure": "occasional"
         },
         {
           "cap": "combat.traits",
           "op": "extend",
-          "level": null,
+          "level": 2,
           "exposure": "occasional"
         }
       ],
-      "note": "Neuf modules désactivables : les variantes ne sont pas encore modélisées, niveaux non évalués.",
+      "note": "Neuf modules désactivables : niveaux de démonstration pour la configuration par défaut.",
       "study": {
         "innovation": "Bonne",
         "value": "Beaucoup de systèmes, mais nombreux recoupements. Neuf modules désactivables individuellement.",
@@ -1503,7 +1582,7 @@
         "game_builds": null
       },
       "requires": null,
-      "tech_cost": null,
+      "tech_cost": 0.05,
       "maintenance": 0.3,
       "claims": [
         {
@@ -1517,6 +1596,398 @@
         "innovation": "Faible",
         "value": "Principalement des modificateurs de combat.",
         "source": "étude utilisateur, 2026-12-12"
+      }
+    },
+    {
+      "id": "nexus:cyberpunk2077:12490",
+      "nexus_id": 12490,
+      "name": "Nova City 2",
+      "role": "Ambiance, ciel et météo",
+      "domains": [
+        "graphismes"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": null,
+      "tech_cost": 0.05,
+      "maintenance": 0.2,
+      "claims": [
+        {
+          "cap": "graphics.ambiance",
+          "op": "extend",
+          "level": 3,
+          "exposure": "frequent"
+        },
+        {
+          "cap": "graphics.weather",
+          "op": "extend",
+          "level": 3,
+          "exposure": "frequent"
+        },
+        {
+          "cap": "graphics.rain",
+          "op": "extend",
+          "level": 2,
+          "exposure": "frequent"
+        }
+      ],
+      "visual": {
+        "impact": 10,
+        "improves": "ambiance lumineuse, ciel, météo",
+        "fps": "faible",
+        "vram": "faible",
+        "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
+      },
+      "variants": [
+        {
+          "name": "Standard"
+        },
+        {
+          "name": "No Custom Rain",
+          "claims": [
+            {
+              "cap": "graphics.ambiance",
+              "op": "extend",
+              "level": 3,
+              "exposure": "frequent"
+            },
+            {
+              "cap": "graphics.weather",
+              "op": "extend",
+              "level": 3,
+              "exposure": "frequent"
+            }
+          ],
+          "note": "laisse la pluie à Nova Rain"
+        }
+      ]
+    },
+    {
+      "id": "nexus:cyberpunk2077:11622",
+      "nexus_id": 11622,
+      "name": "Nova LUT 4",
+      "role": "Colorimétrie",
+      "domains": [
+        "graphismes"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": null,
+      "tech_cost": 0,
+      "maintenance": 0.2,
+      "claims": [
+        {
+          "cap": "graphics.grading",
+          "op": "extend",
+          "level": 3,
+          "exposure": "frequent"
+        }
+      ],
+      "visual": {
+        "impact": 9,
+        "improves": "couleurs et contraste",
+        "fps": "nul",
+        "vram": "nul",
+        "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
+      }
+    },
+    {
+      "id": "nexus:cyberpunk2077:10490",
+      "nexus_id": 10490,
+      "name": "Ultra Plus X",
+      "role": "Path tracing corrigé",
+      "domains": [
+        "graphismes"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": null,
+      "tech_cost": 0.3,
+      "maintenance": 0.2,
+      "claims": [
+        {
+          "cap": "graphics.pbr",
+          "op": "extend",
+          "level": 3,
+          "exposure": "frequent"
+        },
+        {
+          "cap": "graphics.reflections",
+          "op": "extend",
+          "level": 3,
+          "exposure": "frequent"
+        },
+        {
+          "cap": "graphics.lod",
+          "op": "extend",
+          "level": 2,
+          "exposure": "frequent"
+        }
+      ],
+      "visual": {
+        "impact": 9,
+        "improves": "éclairage physique, reflets, ombres",
+        "fps": "élevé",
+        "vram": "moyen",
+        "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
+      },
+      "variants": [
+        {
+          "name": "PTNext"
+        }
+      ],
+      "note": "Exige le path tracing : réservé aux GPU premium."
+    },
+    {
+      "id": "nexus:cyberpunk2077:20808",
+      "nexus_id": 20808,
+      "name": "ReLUX",
+      "role": "Sources lumineuses",
+      "domains": [
+        "graphismes"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": null,
+      "tech_cost": 0.05,
+      "maintenance": 0.2,
+      "claims": [
+        {
+          "cap": "graphics.lights",
+          "op": "extend",
+          "level": 3,
+          "exposure": "frequent"
+        }
+      ],
+      "visual": {
+        "impact": 8,
+        "improves": "lampes, néons, phares",
+        "fps": "faible",
+        "vram": "faible",
+        "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
+      }
+    },
+    {
+      "id": "nexus:cyberpunk2077:7652",
+      "nexus_id": 7652,
+      "name": "HD Reworked Project",
+      "role": "Textures haute définition",
+      "domains": [
+        "graphismes"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": null,
+      "tech_cost": 0.05,
+      "maintenance": 0.2,
+      "claims": [
+        {
+          "cap": "graphics.textures",
+          "op": "extend",
+          "level": 2,
+          "exposure": "frequent"
+        }
+      ],
+      "visual": {
+        "impact": 7,
+        "improves": "textures du monde et des personnages",
+        "fps": "faible",
+        "vram": "moyen",
+        "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
+      },
+      "variants": [
+        {
+          "name": "Balanced",
+          "vram": "moyen"
+        },
+        {
+          "name": "Ultra",
+          "vram": "élevé",
+          "claims": [
+            {
+              "cap": "graphics.textures",
+              "op": "extend",
+              "level": 3,
+              "exposure": "frequent"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nexus:cyberpunk2077:13372",
+      "nexus_id": 13372,
+      "name": "Environment Textures Overhaul",
+      "role": "Matériaux de l'environnement",
+      "domains": [
+        "graphismes"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": null,
+      "tech_cost": 0.05,
+      "maintenance": 0.2,
+      "claims": [
+        {
+          "cap": "graphics.materials",
+          "op": "extend",
+          "level": 3,
+          "exposure": "frequent"
+        },
+        {
+          "cap": "graphics.textures",
+          "op": "extend",
+          "level": 2,
+          "exposure": "frequent"
+        }
+      ],
+      "visual": {
+        "impact": 6,
+        "improves": "sols, murs, matériaux",
+        "fps": "faible",
+        "vram": "élevé",
+        "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
+      },
+      "variants": [
+        {
+          "name": "4K"
+        }
+      ]
+    },
+    {
+      "id": "nexus:cyberpunk2077:4923",
+      "nexus_id": 4923,
+      "name": "Improved Environment LODs",
+      "role": "Distance d'affichage",
+      "domains": [
+        "graphismes"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": null,
+      "tech_cost": 0.15,
+      "maintenance": 0.2,
+      "claims": [
+        {
+          "cap": "graphics.lod",
+          "op": "extend",
+          "level": 3,
+          "exposure": "frequent"
+        }
+      ],
+      "visual": {
+        "impact": 6,
+        "improves": "détails au loin, moins d'apparitions brusques",
+        "fps": "moyen",
+        "vram": "moyen",
+        "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
+      }
+    },
+    {
+      "id": "nexus:cyberpunk2077:33943",
+      "nexus_id": 33943,
+      "name": "Cyberpunk Render Tweaks",
+      "role": "Précision des shaders",
+      "domains": [
+        "graphismes"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": null,
+      "tech_cost": 0.05,
+      "maintenance": 0.2,
+      "claims": [
+        {
+          "cap": "graphics.shaders",
+          "op": "extend",
+          "level": 3,
+          "exposure": "frequent"
+        }
+      ],
+      "visual": {
+        "impact": 4,
+        "improves": "précision du rendu, artefacts",
+        "fps": "faible",
+        "vram": "faible",
+        "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
+      }
+    },
+    {
+      "id": "nexus:cyberpunk2077:13483",
+      "nexus_id": 13483,
+      "name": "Nova Rain",
+      "role": "Pluie et ondulations",
+      "domains": [
+        "graphismes"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": null,
+      "tech_cost": 0.05,
+      "maintenance": 0.2,
+      "claims": [
+        {
+          "cap": "graphics.rain",
+          "op": "extend",
+          "level": 3,
+          "exposure": "frequent"
+        }
+      ],
+      "visual": {
+        "impact": 3,
+        "improves": "gouttes, flaques, ondulations",
+        "fps": "faible",
+        "vram": "faible",
+        "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
+      }
+    },
+    {
+      "id": "nexus:cyberpunk2077:8105",
+      "nexus_id": 8105,
+      "name": "Blur Begone",
+      "role": "Verre net",
+      "domains": [
+        "graphismes"
+      ],
+      "release": {
+        "version": "DEMO",
+        "game_builds": null
+      },
+      "requires": null,
+      "tech_cost": 0,
+      "maintenance": 0.2,
+      "claims": [
+        {
+          "cap": "graphics.glass",
+          "op": "extend",
+          "level": 2,
+          "exposure": "frequent"
+        }
+      ],
+      "visual": {
+        "impact": 2,
+        "improves": "vitres et surfaces transparentes",
+        "fps": "nul",
+        "vram": "nul",
+        "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
       }
     }
   ],
@@ -1671,50 +2142,6 @@
       "evidence": "demo-only"
     },
     {
-      "id": "r-gfx-lt-tx",
-      "participants": [
-        "demo:graphismes:lighting",
-        "demo:graphismes:textures"
-      ],
-      "kind": "complements",
-      "scope": [
-        "graphics.lighting",
-        "graphics.textures"
-      ],
-      "reason": "lumière et matières, rôles distincts",
-      "technical_status": "author_declared_compatible",
-      "evidence": "demo-only"
-    },
-    {
-      "id": "r-gfx-pr-lt",
-      "participants": [
-        "demo:graphismes:preset",
-        "demo:graphismes:lighting"
-      ],
-      "kind": "overlap",
-      "scope": [
-        "graphics.lighting",
-        "graphics.post"
-      ],
-      "reason": "deux réglages d'éclairage concurrents",
-      "technical_status": "suspected_conflict",
-      "evidence": "demo-only"
-    },
-    {
-      "id": "r-gfx-pr-we",
-      "participants": [
-        "demo:graphismes:preset",
-        "demo:graphismes:weather"
-      ],
-      "kind": "overlap",
-      "scope": [
-        "graphics.weather"
-      ],
-      "reason": "météo déjà retouchée par le préréglage",
-      "technical_status": "unknown",
-      "evidence": "demo-only"
-    },
-    {
       "id": "r-ns-bl",
       "participants": [
         "nexus:cyberpunk2077:39914",
@@ -1769,13 +2196,107 @@
       "reason": "systèmes de combat qui se recoupent",
       "technical_status": "unknown",
       "evidence": "demo-only"
+    },
+    {
+      "id": "r-gfx-nc-lut",
+      "participants": [
+        "nexus:cyberpunk2077:12490",
+        "nexus:cyberpunk2077:11622"
+      ],
+      "kind": "complements",
+      "scope": [
+        "graphics.ambiance",
+        "graphics.grading"
+      ],
+      "reason": "ambiance et couleurs, même auteur",
+      "technical_status": "unknown",
+      "evidence": "demo-only"
+    },
+    {
+      "id": "r-gfx-upx-relux",
+      "participants": [
+        "nexus:cyberpunk2077:10490",
+        "nexus:cyberpunk2077:20808"
+      ],
+      "kind": "complements",
+      "scope": [
+        "graphics.pbr",
+        "graphics.lights"
+      ],
+      "reason": "lumière physique + sources retravaillées",
+      "technical_status": "unknown",
+      "evidence": "demo-only"
+    },
+    {
+      "id": "r-gfx-rain",
+      "participants": [
+        "nexus:cyberpunk2077:13483",
+        "nexus:cyberpunk2077:12490"
+      ],
+      "kind": "overlap",
+      "scope": [
+        "graphics.rain"
+      ],
+      "reason": "pluie — variante No Custom Rain de Nova City 2",
+      "technical_status": "unknown",
+      "evidence": "demo-only",
+      "priority": "nexus:cyberpunk2077:13483",
+      "requires_variant": {
+        "mod": "nexus:cyberpunk2077:12490",
+        "variant": "No Custom Rain"
+      }
+    },
+    {
+      "id": "r-gfx-eto-hdr",
+      "participants": [
+        "nexus:cyberpunk2077:13372",
+        "nexus:cyberpunk2077:7652"
+      ],
+      "kind": "overlap",
+      "scope": [
+        "graphics.textures"
+      ],
+      "reason": "textures communes uniquement",
+      "technical_status": "unknown",
+      "evidence": "demo-only",
+      "priority": "nexus:cyberpunk2077:13372"
+    },
+    {
+      "id": "r-gfx-upx-crt",
+      "participants": [
+        "nexus:cyberpunk2077:10490",
+        "nexus:cyberpunk2077:33943"
+      ],
+      "kind": "overlap",
+      "scope": [
+        "graphics.shaders"
+      ],
+      "reason": "corrections path tracing concurrentes",
+      "technical_status": "unknown",
+      "evidence": "demo-only",
+      "priority": "nexus:cyberpunk2077:10490"
+    },
+    {
+      "id": "r-gfx-upx-lod",
+      "participants": [
+        "nexus:cyberpunk2077:10490",
+        "nexus:cyberpunk2077:4923"
+      ],
+      "kind": "overlap",
+      "scope": [
+        "graphics.lod"
+      ],
+      "reason": "paramètres de distance redondants éventuels",
+      "technical_status": "unknown",
+      "evidence": "demo-only",
+      "priority": "nexus:cyberpunk2077:10490"
     }
   ],
   "presets": [
     {
       "id": "essentials",
       "name": "ESSENTIALS",
-      "description": "Les 12 mods réels du catalogue (mods graphiques d'exemple exclus).",
+      "description": "Les 12 mods réels du catalogue. Graphismes : choisis par mode.",
       "mods": [
         "nexus:cyberpunk2077:35436",
         "nexus:cyberpunk2077:34409",
@@ -1794,7 +2315,7 @@
     {
       "id": "complete",
       "name": "COMPLETE",
-      "description": "Les 18 mods étudiés (cahier des charges §11).",
+      "description": "Les 18 mods étudiés (cahier des charges §11). Graphismes : choisis par mode.",
       "mods": [
         "nexus:cyberpunk2077:35436",
         "nexus:cyberpunk2077:35847",

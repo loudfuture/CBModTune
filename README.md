@@ -87,3 +87,13 @@ Chaque mod non retenu d'un module est classé par rapport au combo actuel :
 Barre latérale : **Vue d'ensemble** (impact global), la liste des **modules**. Le **profil** et les **combinaisons** (tableau détaillé de la frontière de Pareto) sont des liens discrets
 en bas de la barre. Le magenta n'habille que la navigation et les boutons d'action ; la sémantique des couleurs du §3
 (vert, ambre, rouge, gris, bleu = sélection active) est inchangée.
+
+## Graphismes : trois modes
+
+Un seul écran de décision : en haut, **Essential** (GPU normal, sans path tracing obligatoire), **Premium Normal**
+et **Premium Full** (GPU premium) ; à gauche le Delta Stats avant/après ; à droite les mods retenus (impact visuel /10,
+ce qu'ils améliorent, FPS/VRAM, apport dans le combo) et les priorités (Nova Rain > Nova City 2, ETO > HD Reworked,
+Ultra Plus X > Render Tweaks et LODs) ; en bas, nombre de mods, adéquation GPU, conflits, **Appliquer**.
+Les variantes (HD Reworked Balanced/Ultra, Nova City 2 No Custom Rain…) changent les niveaux. Impact /10 = estimation
+de l'utilisateur ; FPS/VRAM et niveaux = estimations de démonstration ; aucune compatibilité n'est présentée comme confirmée.
+Le GPU est lu via WebGL quand le navigateur le permet, sinon choisi à la main. Un preset ne restreint pas les graphismes.

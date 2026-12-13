@@ -410,3 +410,54 @@ details summary { cursor: pointer; color: var(--muted); }
 .kv.big { font-size: 14px; gap: 8px 16px; }
 .kv.big b { font-weight: 600; }
 .combo-card .checks:empty { display: none; }
+
+/* Graphismes : écran de décision par modes */
+.mhead .gpu { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.mhead .gpu b { color: var(--text); font-weight: 600; }
+.modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+.mode { display: grid; gap: 4px; align-content: start; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 18px; cursor: pointer; color: var(--text); }
+.mode:hover { border-color: var(--line-2); background: var(--card-h); }
+.mode.on { border-color: var(--active); background: linear-gradient(180deg, rgba(75,147,242,.16), rgba(75,147,242,.05)); box-shadow: 0 0 0 1px var(--active) inset, 0 6px 20px rgba(47,111,196,.2); }
+.mode-gpu { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: var(--faint); }
+.mode b { font-size: 19px; font-weight: 700; }
+.mode-sum { color: var(--muted); font-size: 13px; }
+.mode-f { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; color: var(--muted); font-size: 12.5px; }
+.gcol { display: grid; gap: 18px; align-content: start; min-width: 0; }
+.glist { list-style: none; margin: 0; padding: 0 12px; display: grid; gap: 6px; }
+.gmod { display: grid; grid-template-columns: 20px 56px minmax(0, 1fr); gap: 12px; align-items: start; padding: 10px 8px; border-radius: 8px; border: 1px solid transparent; }
+.gmod.on { background: var(--active-bg); border-color: rgba(75,147,242,.25); }
+.gmod input { width: 17px; height: 17px; margin: 6px 0 0; accent-color: var(--ok-2); }
+.gimp { text-align: center; line-height: 1; padding-top: 2px; }
+.gimp b { font-size: 26px; font-weight: 800; color: var(--text); }
+.gimp small { color: var(--faint); font-size: 12px; }
+.gmod:not(.on) .gimp b { color: var(--muted); }
+.gname { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.linkbtn.strong { color: var(--text); font-weight: 650; font-size: 15px; }
+.vsel { font-size: 12px; padding: 1px 6px; border-radius: 20px; }
+.gimpr { color: var(--muted); font-size: 13px; margin: 2px 0 6px; }
+.gmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.gval { font-size: 12.5px; }
+.gval.ok { color: var(--ok); }
+.gval.warn { color: var(--warn); }
+.gval.bad { color: var(--bad); }
+.gval.muted { color: var(--faint); }
+.gout { margin: 8px 12px 0; }
+.gout summary { padding: 6px 8px; font-size: 13px; }
+.gout .glist { padding: 4px 0 0; }
+.grel { list-style: none; margin: 0; padding: 0 18px; display: grid; gap: 12px; }
+.grel li { display: grid; gap: 3px; }
+.prio { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.prio .ic { width: 16px; height: 16px; color: var(--muted); }
+.prio.ok .ic { color: var(--ok); }
+.prio span { color: var(--muted); }
+.prio b { color: var(--text); }
+.gwarn { display: flex; align-items: center; gap: 8px; margin-top: 4px; padding: 6px 10px; border: 1px solid var(--warn); background: var(--warn-bg); border-radius: 8px; font-size: 13px; }
+.gwarn .ic { color: var(--warn); width: 16px; height: 16px; }
+.gwarn span { flex: 1; }
+.gbar { position: sticky; bottom: 0; display: flex; align-items: center; gap: 22px; flex-wrap: wrap; margin-top: 18px; padding: 12px 18px; background: rgba(16, 20, 31, .96); border: 1px solid var(--line-2); border-radius: var(--radius); font-size: 14px; color: var(--muted); backdrop-filter: blur(4px); }
+.gbar b { color: var(--text); }
+.gbar b.ok { color: var(--ok); } .gbar b.bad { color: var(--bad); } .gbar b.warn { color: var(--warn); } .gbar b.faint { color: var(--faint); }
+.gbar .btn { margin-left: auto; }
+@media (max-width: 860px) { .modes { grid-template-columns: 1fr; } .mhead { flex-wrap: wrap; } .mhead .gpu { margin-left: 0; } }
+@media (max-width: 560px) { .gmod { grid-template-columns: 20px 40px minmax(0, 1fr); gap: 8px; } .gimp b { font-size: 20px; } .gbar { gap: 10px; } .gbar .btn { width: 100%; justify-content: center; } }
+.statusbar .facts b.okc { color: var(--ok); } .statusbar .facts b.badc { color: var(--bad); } .statusbar .facts b.warnc { color: var(--warn); }

@@ -71,7 +71,16 @@ export function validateCatalog(cat) {
     if (!pr.id || !pr.name || !Array.isArray(pr.mods) || !pr.mods.length) errors.push(`preset ${pr.id ?? '?'} : id, nom et mods obligatoires`);
     for (const m of pr.mods ?? []) if (!mods.has(m)) errors.push(`preset ${pr.name} : mod inconnu ${m}`);
   }
+  for (const m of cat.mods) for (const v of m.variants ?? []) for (const cl of v.claims ?? []) {
+    if (!caps.has(cl.cap)) errors.push(`${m.name} (${v.name}) : capacité inconnue ${cl.cap}`);
+  }
+  for (const r of cat.relations) if (r.priority && !r.participants.includes(r.priority)) errors.push(`${r.id}: prioritaire absent des participants`);
   for (const d of cat.domains) {
+    for (const md of d.modes ?? []) for (const x of md.mods) {
+      if (!mods.has(x.mod)) errors.push(`${d.id} mode ${md.name} : mod inconnu ${x.mod}`);
+      const m = cat.mods.find((y) => y.id === x.mod);
+      if (x.variant && !(m?.variants ?? []).some((v) => v.name === x.variant)) errors.push(`${d.id} mode ${md.name} : variante inconnue ${x.variant}`);
+    }
     for (const ic of d.intent?.caps ?? []) {
       if (!caps.has(ic.cap)) errors.push(`${d.id}: capacité d'intention inconnue ${ic.cap}`);
       if (!(ic.weight > 0) || !(ic.target > 0)) errors.push(`${d.id}: poids et cible doivent être > 0`);
@@ -125,14 +134,25 @@ export function versionStatus(idx, modId, build) {
 // Règle par défaut : les contributions concurrentes ne s'additionnent pas,
 // on retient le plus haut niveau connu ; une contribution inconnue ouvre
 // une fourchette [bas, 3] ; ajout + retrait simultanés = composition inconnue.
-export function effectiveLevels(idx, modIds) {
+// Variante d'un mod (ex. HD Reworked « Ultra », Nova City 2 « No Custom Rain ») :
+// elle remplace les capacités déclarées si elle en porte ; sinon celles du mod.
+export function variantOf(idx, id, variants) {
+  const m = idx.mods.get(id);
+  if (!m?.variants?.length) return null;
+  return m.variants.find((v) => v.name === variants?.[id]) ?? m.variants[0];
+}
+export function claimsOf(idx, id, variants) {
+  return variantOf(idx, id, variants)?.claims ?? idx.mods.get(id).claims;
+}
+
+export function effectiveLevels(idx, modIds, variants = null) {
   const set = new Set(modIds);
   const out = new Map();
   for (const c of idx.caps.values()) out.set(c.id, { cap: c.id, vanilla: c.vanilla, contributors: [] });
   for (const id of set) {
     const m = idx.mods.get(id);
     if (!m) continue;
-    for (const cl of m.claims) out.get(cl.cap).contributors.push({ mod: id, level: cl.level, op: cl.op, exposure: cl.exposure ?? null });
+    for (const cl of claimsOf(idx, id, variants)) out.get(cl.cap).contributors.push({ mod: id, level: cl.level, op: cl.op, exposure: cl.exposure ?? null });
   }
   for (const r of idx.cat.relations) {
     if (r.kind !== 'synergy' || !r.effect) continue;

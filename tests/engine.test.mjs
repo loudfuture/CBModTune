@@ -194,7 +194,7 @@ test('Recommandation stable : appliquer les combos retenus ne change pas les rec
   const idx = demo();
   const AIC = 'nexus:cyberpunk2077:35436';
   const prof = P({ pinned: [AIC], selection: [AIC], installed: [AIC] });
-  const domains = ['relations', 'population', 'factions', 'graphismes'];
+  const domains = ['relations', 'population', 'factions', 'evenements', 'criminalite', 'carriere', 'combat'];
   for (const d of domains) {
     const mine = E.modulesMods(idx, d);
     prof.selection = [...new Set([...prof.selection.filter((x) => !mine.includes(x)), ...E.recommend(idx, prof, d).main.mods])];
@@ -206,13 +206,39 @@ test('Recommandation stable : appliquer les combos retenus ne change pas les rec
   }
 });
 
-test('Démo Graphismes : à note voisine, le combo aux preuves solides l\'emporte sur le coût inconnu', () => {
+const N = (n) => `nexus:cyberpunk2077:${n}`;
+
+test('Graphismes : trois modes valides, du plus léger au plus complet', () => {
   const idx = demo();
-  const r = E.recommend(idx, P(), 'graphismes');
-  const names = r.main.mods.map((m) => E.modName(idx, m));
-  assert.ok(names.includes('Éclairage réaliste (exemple)'));
-  assert.ok(!names.includes('Préréglage visuel tout-en-un (exemple)'));
-  assert.ok(idx.cat.mods.filter((m) => m.domains.includes('graphismes')).every((m) => m.nexus_id === null), 'mods d\'exemple : aucun identifiant réel');
+  const modes = idx.domains.get('graphismes').modes;
+  assert.deepEqual(modes.map((m) => m.name), ['Essential', 'Premium Normal', 'Premium Full']);
+  assert.equal(modes[0].gpu, 'normal');
+  assert.ok(!modes[0].mods.some((x) => x.mod === N(10490)), 'Essential : pas de path tracing obligatoire (Ultra Plus X absent)');
+  const ids = (m) => m.mods.map((x) => x.mod);
+  assert.ok(ids(modes[0]).every((id) => ids(modes[1]).includes(id)) && ids(modes[1]).every((id) => ids(modes[2]).includes(id)), 'chaque mode inclut le précédent');
+  for (const m of idx.cat.mods.filter((x) => x.domains.includes('graphismes'))) assert.ok(m.visual?.impact >= 1 && m.visual.impact <= 10, `${m.name} : impact /10`);
+});
+
+test('Graphismes : les variantes changent les niveaux (HD Reworked Ultra, Nova City 2 No Custom Rain)', () => {
+  const idx = demo();
+  const HDR = N(7652), NC2 = N(12490), RAIN = N(13483);
+  assert.equal(E.effectiveLevels(idx, [HDR], { [HDR]: 'Balanced' }).get('graphics.textures').level, 2);
+  assert.equal(E.effectiveLevels(idx, [HDR], { [HDR]: 'Ultra' }).get('graphics.textures').level, 3);
+  // Mode Full : la pluie vient de Nova Rain seul ; Nova City 2 en No Custom Rain ne la touche plus.
+  const L = E.effectiveLevels(idx, [NC2, RAIN], { [NC2]: 'No Custom Rain' }).get('graphics.rain');
+  assert.equal(L.level, 3);
+  assert.deepEqual(L.contributors.map((c) => c.mod), [RAIN]);
+  // Pas d'addition naïve : deux mods sur les textures donnent le max, pas la somme.
+  assert.equal(E.effectiveLevels(idx, [HDR, N(13372)], { [HDR]: 'Ultra' }).get('graphics.textures').level, 3);
+});
+
+test('Plus de « non évalué » dans le catalogue : niveaux et coûts renseignés, chaque module a un objectif', () => {
+  const idx = demo();
+  for (const m of idx.cat.mods) {
+    assert.ok(m.claims.every((c) => c.level !== null), `${m.name} : niveau manquant`);
+    assert.ok(m.tech_cost !== null && m.tech_cost !== undefined, `${m.name} : coût manquant`);
+  }
+  for (const d of idx.cat.domains) if (E.modulesMods(idx, d.id).length) assert.ok(d.intent, `${d.id} : objectif manquant`);
 });
 
 test('Preset ESSENTIALS : impose la liste des mods, la sélection reste automatique', () => {
@@ -224,16 +250,12 @@ test('Preset ESSENTIALS : impose la liste des mods, la sélection reste automati
   // Population : le moteur choisit toujours le combo court, pas « tous les mods ».
   const pop = E.recommend(idx, prof, 'population');
   assert.deepEqual(pop.main.mods.map((m) => E.modName(idx, m)).sort(), ['Crowd Gangers', 'Night City Alive']);
-  // Graphismes : aucun mod du preset, tous hors course avec la raison « hors du preset ».
-  const gfx = E.recommend(idx, prof, 'graphismes');
-  assert.equal(gfx.main.mods.length, 0);
-  for (const [, d] of gfx.decisions) assert.match(d.text, /hors du preset/);
 });
 
 test('Preset COMPLETE : les 18 mods étudiés, chacun avec son évaluation ; chaque module retient au moins un mod', () => {
   const idx = demo();
   const pr = idx.cat.presets.find((p) => p.name === 'COMPLETE');
-  const real = idx.cat.mods.filter((m) => !m.id.startsWith('demo:')).map((m) => m.id).sort();
+  const real = idx.cat.mods.filter((m) => !m.domains.includes('graphismes')).map((m) => m.id).sort();
   assert.equal(pr.mods.length, 18);
   assert.deepEqual([...pr.mods].sort(), real);
   for (const id of pr.mods) assert.ok(idx.mods.get(id).study?.innovation, `évaluation manquante : ${id}`);
@@ -254,10 +276,11 @@ test('Ajoutable / à éviter : chaque mod non retenu est classé par rapport au 
   const AIC = 'nexus:cyberpunk2077:35436';
   const r = E.recommend(idx, P({ pinned: [AIC], selection: [AIC] }), 'population');
   const d = (n) => r.decisions.get(`nexus:cyberpunk2077:${n}`);
-  assert.equal(d(40937).fit, 'addable', 'World Events : ajoutable (événements, apport propre)');
+  assert.equal(d(40195).fit, 'addable', 'Street Life : ajoutable (comportements de foule, apport propre)');
+  assert.ok(E.recommend(idx, P(), 'evenements').main.mods.includes('nexus:cyberpunk2077:40937'), 'World Events retenu dans Événements');
   assert.equal(d(7233).decision, 'redondant', 'The Gangs of Night City : gangs déjà couverts');
   assert.equal(d(24243).decision, 'incompatible', 'Reinforcements : version 2.5');
-  for (const dom of ['population', 'relations', 'factions', 'criminalite', 'carriere', 'combat']) {
+  for (const dom of ['population', 'relations', 'factions', 'evenements', 'criminalite', 'carriere', 'combat']) {
     const rr = E.recommend(idx, P({ pinned: [AIC], selection: [AIC] }), dom);
     for (const [, x] of rr.decisions) assert.ok(['retained', 'addable', 'avoid', 'excluded'].includes(x.fit), `${dom} : fit manquant`);
   }

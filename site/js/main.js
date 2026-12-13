@@ -48,11 +48,12 @@ function defaultProfile() {
   const p = {
     schema: PROFILE_SCHEMA, name: 'Profil démo', build: idx.cat.game.default_build,
     installed: [PINNED_DEFAULT], selection: [PINNED_DEFAULT], pinned: [PINNED_DEFAULT], excluded: [],
-    journal: [], snapshots: [],
+    journal: [], snapshots: [], variants: {}, gpu: 'auto', gfxMode: null,
   };
   profile = p;
   journal('création', 'Profil créé. AI Companions déclaré installé et épinglé.');
   autoSelect();
+  applyMode(recommendedMode(), false);
   journal('proposition', 'Combos retenus appliqués à la sélection (proposition, rien n\'est installé).');
   return p;
 }
@@ -68,6 +69,9 @@ function sanitizeProfile(p) {
     journal: Array.isArray(p.journal) ? p.journal.slice(0, 200) : [],
     snapshots: Array.isArray(p.snapshots) ? p.snapshots.slice(0, 50) : [],
     preset: (idx.cat.presets ?? []).some((x) => x.id === p.preset) ? p.preset : null,
+    variants: Object.fromEntries(Object.entries(p.variants ?? {}).filter(([id, v]) => (idx.mods.get(id)?.variants ?? []).some((x) => x.name === v))),
+    gpu: ['normal', 'premium'].includes(p.gpu) ? p.gpu : 'auto',
+    gfxMode: (idx.domains.get('graphismes')?.modes ?? []).some((x) => x.id === p.gfxMode) ? p.gfxMode : null,
   };
 }
 
@@ -84,7 +88,8 @@ function applyCombo(domainId, mods, log = true) {
 const presets = () => idx.cat.presets ?? [];
 const activePreset = () => presets().find((x) => x.id === profile.preset) ?? null;
 // Mods disponibles : ceux du preset (plus les épinglés), sinon tout le catalogue.
-const pool = () => (activePreset() ? uniq([...activePreset().mods, ...profile.pinned]) : null);
+// Les graphismes ont leurs propres modes : un preset ne les restreint pas.
+const pool = () => (activePreset() ? uniq([...activePreset().mods, ...profile.pinned, ...moduleIds('graphismes')]) : null);
 const engineProfile = () => ({ ...profile, pool: pool() });
 const visibleIds = (d) => moduleIds(d).filter((id) => !pool() || pool().includes(id));
 
@@ -92,7 +97,7 @@ const visibleIds = (d) => moduleIds(d).filter((id) => !pool() || pool().includes
 function autoSelect() {
   for (let pass = 0; pass < 4; pass++) {
     const before = [...profile.selection].sort().join();
-    for (const d of intentDomains()) applyCombo(d.id, E.recommend(idx, engineProfile(), d.id)?.main?.mods ?? [], false);
+    for (const d of intentDomains().filter((x) => !isModes(x.id))) applyCombo(d.id, E.recommend(idx, engineProfile(), d.id)?.main?.mods ?? [], false);
     if ([...profile.selection].sort().join() === before) break;
   }
 }
@@ -107,12 +112,54 @@ function applyPreset(id) {
     : `Preset retiré : catalogue complet ; combos retenus appliqués automatiquement.`);
 }
 
+// ------------------------------------------------------------ graphismes : trois modes prédéfinis
+// Le mode fixe la composition (mods + variantes). Cocher / décocher personnalise ; tout est recalculé.
+const GFX = 'graphismes';
+const isModes = (d) => idx.domains.get(d)?.decision === 'modes';
+const gfxModes = () => idx.domains.get(GFX)?.modes ?? [];
+const gfxIds = () => moduleIds(GFX);
+const modeName = (id) => gfxModes().find((x) => x.id === id)?.name ?? id;
+let detectedGpu;
+function detectGpu() {
+  if (detectedGpu !== undefined) return detectedGpu;
+  detectedGpu = null;
+  try {
+    const gl = document.createElement('canvas').getContext('webgl');
+    const ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
+    const name = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : null;
+    if (name && !/swiftshader|llvmpipe|software|basic render/i.test(name)) {
+      const premium = /RTX\s*(30[89]0|40[789]0|4090|50[789]0|5090)|RX\s*79\d\d|RX\s*90\d\d/i.test(name);
+      detectedGpu = { name, tier: premium ? 'premium' : 'normal' };
+    }
+  } catch { detectedGpu = null; }
+  return detectedGpu;
+}
+const gpuTier = () => (profile.gpu === 'normal' || profile.gpu === 'premium' ? profile.gpu : detectGpu()?.tier ?? null);
+const recommendedMode = () => (gpuTier() === 'premium' ? 'premium' : 'essential');
+const defaultVariant = (id) => idx.mods.get(id)?.variants?.[0]?.name ?? null;
+
+function applyMode(id, log = true) {
+  const md = gfxModes().find((x) => x.id === id);
+  if (!md) return;
+  const ids = md.mods.map((x) => x.mod);
+  profile.selection = uniq([...profile.selection.filter((x) => !gfxIds().includes(x)), ...ids]);
+  for (const g of gfxIds()) delete profile.variants[g];
+  for (const x of md.mods) if (x.variant) profile.variants[x.mod] = x.variant;
+  profile.gfxMode = md.id;
+  if (log) journal('graphismes', `Mode ${md.name} appliqué : ${names(ids)}.`);
+}
+function currentMode() {
+  const sel = profile.selection.filter((x) => gfxIds().includes(x));
+  const v = (id) => profile.variants[id] ?? defaultVariant(id);
+  return gfxModes().find((md) => sameSet(sel, md.mods.map((x) => x.mod)) && md.mods.every((x) => v(x.mod) === (x.variant ?? defaultVariant(x.mod)))) ?? null;
+}
+
 // ------------------------------------------------------------ calcul
 
 function recompute() {
   const t = performance.now();
   recs = {};
-  for (const d of intentDomains()) recs[d.id] = E.recommend(idx, engineProfile(), d.id);
+  for (const d of intentDomains().filter((x) => !isModes(x.id))) recs[d.id] = E.recommend(idx, engineProfile(), d.id);
   lastMs = performance.now() - t;
 }
 
@@ -139,7 +186,7 @@ function render() {
 // Vue d'ensemble (impact global) + modules + Évolution ; Profil et Combinaisons en liens discrets.
 function sidebar() {
   const cur = (on) => `aria-current="${on ? 'page' : 'false'}"`;
-  const doms = idx.cat.domains.map((d) => `<button class="snav-i ${d.intent ? '' : 'none'}" data-nav-domain="${d.id}" ${cur(ui.tab === 'modules' && ui.domain === d.id)}>${icon(DOMAIN_ICON[d.id])}<span class="lbl">${esc(d.label)}</span>${domainState(d)}</button>`).join('');
+  const doms = idx.cat.domains.filter((d) => moduleIds(d.id).length).map((d) => `<button class="snav-i ${d.intent ? '' : 'none'}" data-nav-domain="${d.id}" ${cur(ui.tab === 'modules' && ui.domain === d.id)}>${icon(DOMAIN_ICON[d.id])}<span class="lbl">${esc(d.label)}</span>${domainState(d)}</button>`).join('');
   return `<div class="brand"><span class="logo">MEM</span><span class="tagline">Mod launcher</span><span class="game">Cyberpunk 2077 · démo</span></div>
     <nav class="snav">
       <button class="snav-i" data-tab="impact" ${cur(ui.tab === 'impact')}>${icon(TAB_ICON.impact)}<span class="lbl">Vue d'ensemble</span></button>
@@ -208,7 +255,7 @@ function capSentence(c, l) {
 function deltaBlock(groups) {
   const baseSet = [];
   const LA = E.effectiveLevels(idx, baseSet);
-  const LB = E.effectiveLevels(idx, profile.selection);
+  const LB = E.effectiveLevels(idx, profile.selection, profile.variants);
   const same = (cap) => LA.get(cap).low === LB.get(cap).low && LA.get(cap).high === LB.get(cap).high;
   return groups.filter((g) => g.caps.length).map((g) => {
     // La campagne n'est qu'un repère : une ligne discrète, pas une barre.
@@ -230,7 +277,7 @@ function moduleDeltaGroups(domainId) {
   const intentCaps = dom.intent ? dom.intent.caps.map((c) => c.cap) : [];
   const domainCaps = idx.cat.capabilities.filter((c) => c.domain === domainId && !intentCaps.includes(c.id)).map((c) => c.id);
   const baseSet = [];
-  const LA = E.effectiveLevels(idx, baseSet), LB = E.effectiveLevels(idx, profile.selection);
+  const LA = E.effectiveLevels(idx, baseSet), LB = E.effectiveLevels(idx, profile.selection, profile.variants);
   const touched = uniq(moduleIds(domainId).flatMap((m) => idx.mods.get(m).claims.map((c) => c.cap)));
   // N'afficher que ce que les mods SÉLECTIONNÉS de ce module modifient eux-mêmes.
   const mineSel = moduleIds(domainId).filter((m) => profile.selection.includes(m));
@@ -278,7 +325,129 @@ function domainState(d) {
   return sel.length ? `<span class="dstate on" title="Module actif">${sel.length}</span>` : `<span class="dstate">0</span>`;
 }
 
+// ------------------------------------------------------------ écran Graphismes (un seul écran de décision)
+const COST_TONE = { nul: 'ok', faible: 'ok', moyen: 'warn', 'élevé': 'bad' };
+const vramOf = (id) => E.variantOf(idx, id, profile.variants)?.vram ?? idx.mods.get(id).visual?.vram;
+
+// Ce que le mod apporte DANS ce combo : seul, partagé, ou déjà couvert (pas d'addition naïve).
+function gfxValue(id, L) {
+  const own = [], shared = [], covered = new Set();
+  for (const cl of E.claimsOf(idx, id, profile.variants)) {
+    const e = L.get(cl.cap);
+    if (cl.level === null || cl.level <= (e.vanilla ?? 0)) continue;
+    const win = e.winners.map((w) => w.mod);
+    const label = E.capLabel(idx, cl.cap).toLowerCase();
+    if (!win.includes(id)) win.forEach((w) => covered.add(nm(w)));
+    else if (win.length === 1) own.push(label);
+    else shared.push(`${label} (avec ${win.filter((w) => w !== id).map(nm).join(', ')})`);
+  }
+  if (own.length) return { tone: 'ok', text: `seul à apporter : ${own.join(', ')}${shared.length ? ` · partagé : ${shared.join(', ')}` : ''}` };
+  if (shared.length) return { tone: 'warn', text: `partagé : ${shared.join(', ')}` };
+  return { tone: 'bad', text: covered.size ? `redondant : déjà couvert par ${[...covered].join(', ')}` : 'aucun apport dans ce combo' };
+}
+
+function gfxRow(id, L, inSel) {
+  const m = idx.mods.get(id), v = m.visual ?? {};
+  const variants = m.variants ?? [];
+  const cond = currentMode()?.mods.find((x) => x.mod === id)?.conditional;
+  const variant = !inSel || !variants.length ? '' : variants.length > 1
+    ? `<select class="vsel" data-variant="${id}" aria-label="Variante de ${esc(m.name)}">${variants.map((x) => `<option ${x.name === (profile.variants[id] ?? variants[0].name) ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`
+    : tag(variants[0].name, 'plain');
+  let value = '';
+  if (inSel) { const g = gfxValue(id, L); value = `<span class="gval ${g.tone}">${esc(g.text)}</span>`; }
+  else {
+    const adds = E.claimsOf(idx, id, profile.variants).filter((cl) => cl.level > L.get(cl.cap).low).map((cl) => E.capLabel(idx, cl.cap).toLowerCase());
+    value = `<span class="gval muted">${adds.length ? `ajouterait : ${esc(adds.join(', '))}` : 'n\'ajouterait rien au combo actuel'}</span>`;
+  }
+  return `<li class="gmod ${inSel ? 'on' : ''}">
+    <input type="checkbox" data-toggle="${id}" ${inSel ? 'checked' : ''} aria-label="Choisir ${esc(m.name)}">
+    <div class="gimp" title="Impact visuel perceptible (estimation)"><b>${v.impact ?? '?'}</b><small>/10</small></div>
+    <div class="gbody">
+      <div class="gname"><button class="linkbtn strong" data-sheet="${id}">${esc(m.name)}</button>${variant}${cond && inSel ? tag('conditionnel', 'warn', cond) : ''}</div>
+      <div class="gimpr">${esc(v.improves ?? m.role)}</div>
+      <div class="gmeta">${tag(`FPS ${v.fps ?? '?'}`, COST_TONE[v.fps] ?? 'plain', 'Impact sur les performances (estimation démo)')} ${tag(`VRAM ${vramOf(id) ?? '?'}`, COST_TONE[vramOf(id)] ?? 'plain', 'Mémoire vidéo (estimation démo)')} ${value}</div>
+    </div></li>`;
+}
+
+function gfxRelations(sel) {
+  const rels = idx.cat.relations.filter((r) => r.participants.every((p) => gfxIds().includes(p)) && r.participants.every((p) => sel.includes(p)));
+  const st = (r) => (r.technical_status && r.technical_status !== 'unknown' ? tag(E.TECH[r.technical_status].label, E.TECH[r.technical_status].tone) : tag('à vérifier', 'warn'));
+  const comp = rels.filter((r) => r.kind === 'complements' || r.kind === 'synergy');
+  const prio = rels.filter((r) => r.priority);
+  const other = rels.filter((r) => !r.priority && !comp.includes(r));
+  const fix = (r) => {
+    const rv = r.requires_variant;
+    if (!rv || (profile.variants[rv.mod] ?? defaultVariant(rv.mod)) === rv.variant) return '';
+    return `<div class="gwarn">${icon('alert')}<span>Choisir la variante <b>${esc(rv.variant)}</b> de ${esc(nm(rv.mod))}</span><button class="btn small" data-set-variant="${rv.mod}" data-value="${esc(rv.variant)}">Appliquer</button></div>`;
+  };
+  const kindLabel = { overlap: 'redondance', replaces: 'remplacement', conflict: 'incompatibilité' };
+  return [
+    ...prio.map((r) => {
+      const loser = r.participants.find((p) => p !== r.priority);
+      return `<li><div class="prio"><b>${esc(nm(r.priority))}</b>${icon('arrow')}<span>prioritaire sur <b>${esc(nm(loser))}</b></span></div><div class="gline">${esc(r.reason)} · ${tag(kindLabel[r.kind] ?? r.kind, 'muted')} ${st(r)}</div>${fix(r)}</li>`;
+    }),
+    ...comp.map((r) => `<li><div class="prio ok">${icon('check')}<span><b>${esc(names(r.participants))}</b> se complètent</span></div><div class="gline">${esc(r.reason)} · ${st(r)}</div></li>`),
+    ...other.map((r) => `<li><div class="prio">${icon('swap')}<span><b>${esc(names(r.participants))}</b></span></div><div class="gline">${esc(r.reason)} · ${tag(kindLabel[r.kind] ?? r.kind, 'muted')} ${st(r)}</div></li>`),
+  ];
+}
+
+// Barre du bas de l'écran Graphismes : nombre de mods, adéquation matérielle, conflits, Appliquer.
+function gfxStatus() {
+  const sel = profile.selection.filter((x) => gfxIds().includes(x));
+  const tier = gpuTier();
+  const rels = gfxRelations(sel);
+  const confirmed = E.pairsOf(idx, sel).filter((p) => p.tech === 'confirmed_conflict').length;
+  const toCheck = rels.filter((x) => x.includes('à vérifier')).length;
+  const premiumNeeded = sel.some((id) => gfxModes().every((md) => md.gpu === 'premium' || !md.mods.some((x) => x.mod === id)));
+  const gpuFit = !tier ? '<b class="faint">à préciser</b>' : premiumNeeded && tier !== 'premium' ? '<b class="bad">insuffisant (path tracing)</b>' : '<b class="okc">adapté</b>';
+  return `<div class="facts">
+      <span><b>${sel.length}</b> mods graphiques</span>
+      <span>GPU : ${gpuFit}</span>
+      <span>Conflits : <b class="${confirmed ? 'badc' : ''}">${confirmed}</b>${toCheck ? ` · <b class="warnc">${toCheck}</b> arbitrages à vérifier` : ''}</span>
+      <span class="faint">${profile.selection.length} mods au total</span>
+    </div>
+    <div class="buttons"><button class="btn primary" data-plan>${icon('play')}Appliquer</button></div>`;
+}
+
+function viewGraphics() {
+  const dom = idx.domains.get(GFX);
+  const cur = currentMode(), rec = recommendedMode(), tier = gpuTier(), gpu = detectGpu();
+  const sel = profile.selection.filter((x) => gfxIds().includes(x));
+  const L = E.effectiveLevels(idx, profile.selection, profile.variants);
+  const fits = (md) => !tier || md.gpu === 'normal' || tier === 'premium';
+  const modes = gfxModes().map((md) => `<button class="mode ${cur?.id === md.id ? 'on' : ''}" data-mode="${md.id}" aria-pressed="${cur?.id === md.id}">
+      <span class="mode-gpu">${esc(md.label)}</span><b>${esc(md.name)}</b><span class="mode-sum">${esc(md.summary)}</span>
+      <span class="mode-f">${md.mods.length} mods ${md.id === rec ? tag('recommandé pour votre GPU', 'ok') : ''}${!fits(md) ? tag('GPU insuffisant', 'warn') : ''}</span></button>`).join('');
+  const gpuLine = `<label class="gpu">GPU ${gpu ? `<b>${esc(gpu.name)}</b>` : '<span class="faint">non détecté par le navigateur</span>'}
+      <select id="gpu-select" aria-label="Classe de GPU"><option value="auto" ${profile.gpu === 'auto' ? 'selected' : ''}>${gpu ? `auto : ${gpu.tier === 'premium' ? 'Premium' : 'Normal'}` : 'choisir…'}</option><option value="normal" ${profile.gpu === 'normal' ? 'selected' : ''}>Normal</option><option value="premium" ${profile.gpu === 'premium' ? 'selected' : ''}>Premium (path tracing)</option></select></label>`;
+  const custom = cur ? '' : `<div class="presetbar">${icon('sliders')}<span>Combo <b>personnalisé</b>${profile.gfxMode ? ` (base : ${esc(modeName(profile.gfxMode))})` : ''} : barres et apports recalculés.</span>${profile.gfxMode ? `<button class="btn small" data-mode="${profile.gfxMode}">Revenir au mode</button>` : ''}</div>`;
+  const byImpact = (a, b) => (idx.mods.get(b).visual?.impact ?? 0) - (idx.mods.get(a).visual?.impact ?? 0);
+  const inList = sel.slice().sort(byImpact).map((id) => gfxRow(id, L, true)).join('');
+  const outIds = gfxIds().filter((id) => !sel.includes(id)).sort(byImpact);
+  const rels = gfxRelations(sel);
+  return `<div class="modules"><div class="mmain gfx" data-scroll="mmain">
+    <div class="mhead">${icon(DOMAIN_ICON[GFX], 'big')}<div><h1>${esc(dom.module)}</h1><p>${esc(dom.intent.label)}</p></div>${gpuLine}</div>
+    <div class="modes">${modes}</div>
+    ${custom}
+    <div class="mgrid">
+      <section class="card delta-card"><header class="card-h"><h2>Avant / après <span>(vanilla → avec ce combo)</span></h2></header>
+        <div class="delta">${deltaBlock(moduleDeltaGroups(GFX))}</div></section>
+      <div class="gcol">
+        <section class="card"><header class="card-h">${icon('monitor')}<h2>Mods retenus <span>(${sel.length})</span></h2><span class="hint">impact visuel /10 · estimations</span></header>
+          <ul class="glist">${inList || '<li class="empty">Aucun mod : jeu de base.</li>'}</ul>
+          ${outIds.length ? `<details class="gout"><summary>Non retenus (${outIds.length})</summary><ul class="glist">${outIds.map((id) => gfxRow(id, L, false)).join('')}</ul></details>` : ''}
+        </section>
+        <section class="card"><header class="card-h">${icon('link')}<h2>Priorités et associations</h2></header>
+          <ul class="grel">${rels.join('') || '<li class="empty">Aucune association documentée entre ces mods.</li>'}</ul>
+          <div class="reserve">${icon('alert')}<span>Prise en charge de Cyberpunk ${esc(profile.build)}, dépendances et variantes à vérifier avant application. Aucune compatibilité n'est confirmée.</span></div>
+        </section>
+      </div>
+    </div>
+  </div></div>`;
+}
+
 function viewModules() {
+  if (isModes(ui.domain)) return viewGraphics();
   const dom = idx.domains.get(ui.domain);
   const rec = recs[ui.domain];
   const nav = '';
@@ -543,6 +712,7 @@ function sheetHtml(id) {
   return `<div class="sheet-top">
       <div>${d ? `<span class="choice ${DECISION_TONE[d.decision]}">${DECISION_LABEL[d.decision]}</span>${FIT_LABEL[d.fit] ? ` <b class="fit ${d.fit}">${FIT_LABEL[d.fit]}</b>` : ''} <span class="sheet-why">${esc(d.text)}</span>` : ''}</div>
       <div class="sheet-meta">${esc(m.role)} · version ${esc(m.release.version)} · ${vs} · ${esc(requiresText(m))}${m.note ? ` · ${esc(m.note)}` : ''}</div>
+      ${m.visual ? `<div class="study">${icon('monitor')}<span><b>Impact visuel ${m.visual.impact}/10</b> — ${esc(m.visual.improves)} · FPS ${esc(m.visual.fps)} · VRAM ${esc(vramOf(m.id) ?? m.visual.vram)} <span class="fict">(estimations)</span></span></div>` : ''}
       ${m.study ? `<div class="study">${icon('star')}<span><b>Votre étude</b> · innovation ${studyTag(m)} — ${esc(m.study.value)}</span></div>` : ''}
       <ul class="capl">${caps}</ul>
       <div class="row-actions">
@@ -571,6 +741,7 @@ function profileFacts() {
 }
 
 function statusbar() {
+  if (ui.tab === 'modules' && isModes(ui.domain)) return gfxStatus();
   const f = profileFacts();
   const s = (n, one, many) => `${n} ${n > 1 ? many : one}`;
   return `<div class="facts">
@@ -646,7 +817,7 @@ function openPlan() {
   const body = `<p class="lead">Prototype web : rien n'est téléchargé ni écrit dans le jeu. Voici ce qui serait installé.</p>
     ${plan.blocking.length ? `<div class="notice bad"><b>À corriger avant d'installer :</b><ul style="margin:4px 0 0;padding-left:18px">${plan.blocking.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></div>` : ''}
     <h3 class="sub">Mods (${toInstall.length})</h3>
-    <ul class="inst">${toInstall.map((a) => `<li>${mark(a)}<span>${esc(a.name)}</span>${bad(a)}</li>`).join('') || '<li class="empty">Aucun mod choisi.</li>'}</ul>
+    <ul class="inst">${toInstall.map((a) => `<li>${mark(a)}<span>${esc(a.name)}</span>${E.variantOf(idx, a.mod, profile.variants) ? ` ${tag(E.variantOf(idx, a.mod, profile.variants).name, 'plain')}` : ''}${bad(a)}</li>`).join('') || '<li class="empty">Aucun mod choisi.</li>'}</ul>
     ${toRemove.length ? `<h3 class="sub">Retirés (${toRemove.length})</h3><ul class="inst">${toRemove.map((a) => `<li>${icon('minus')}<span>${esc(a.name)}</span></li>`).join('')}</ul>` : ''}
     ${plan.frameworks.length ? `<h3 class="sub">Installés avec (dépendances)</h3><p class="deps">${plan.frameworks.map((f) => esc(f.label)).join(' · ')}</p>` : ''}`;
   const foot = `<button class="btn" data-export-plan>Exporter la liste</button>
@@ -688,7 +859,7 @@ function viewProfil() {
 }
 
 function domainChips() {
-  return `<div class="row-actions">${intentDomains().map((d) => `<button class="btn small ${d.id === ui.domain ? 'primary' : ''}" data-domain="${d.id}">${esc(d.module)}</button>`).join('')}</div>`;
+  return `<div class="row-actions">${intentDomains().filter((d) => recs[d.id]).map((d) => `<button class="btn small ${d.id === ui.domain ? 'primary' : ''}" data-domain="${d.id}">${esc(d.module)}</button>`).join('')}</div>`;
 }
 
 function viewCombos() {
@@ -776,6 +947,8 @@ function onClick(e) {
     return update();
   }
   if (ds.tab) { ui.tab = ds.tab; save(); return render(); }
+  if (ds.mode) { applyMode(ds.mode); return update(); }
+  if (ds.setVariant) { profile.variants[ds.setVariant] = ds.value; journal('graphismes', `${nm(ds.setVariant)} : variante ${ds.value}.`); return update(); }
   if (ds.navDomain) { ui.tab = 'modules'; ui.domain = ds.navDomain; save(); return render(); }
   if (ds.domain) { ui.domain = ds.domain; save(); return render(); }
   if (ds.scope) { ui.scope = ds.scope; save(); return render(); }
@@ -827,7 +1000,7 @@ function onClick(e) {
   if (ds.evoApply) { applyCombo(ds.evoApply, recs[ds.evoApply].main.mods); $('#modal').close(); return update(); }
   if (ds.preset) { applyPreset(ds.preset); return update(); }
   if ('plan' in ds) return openPlan();
-  if ('exportPlan' in ds) return download(`mem-plan-${profile.build}.json`, E.preparePlan(idx, profile));
+  if ('exportPlan' in ds) return download(`mem-plan-${profile.build}.json`, { ...E.preparePlan(idx, profile), variants: profile.variants });
   if ('commitProfile' in ds) {
     const before = [...profile.installed];
     profile.installed = [...profile.selection];
@@ -867,6 +1040,12 @@ function onChange(e) {
     applyPreset(e.target.value);
     return update();
   }
+  if (e.target.dataset.variant) {
+    profile.variants[e.target.dataset.variant] = e.target.value;
+    journal('graphismes', `${nm(e.target.dataset.variant)} : variante ${e.target.value}.`);
+    return update();
+  }
+  if (e.target.id === 'gpu-select') { profile.gpu = e.target.value; return update(); }
   if (e.target.id === 'build-select') {
     profile.build = e.target.value;
     journal('version', `Version du jeu cible : ${profile.build}.`);
@@ -904,7 +1083,7 @@ async function boot() {
   const savedUi = load(UISTORE);
   if (savedUi) ui = { ...ui, ...savedUi };
   if (!['modules', 'impact', 'profil', 'combinaisons'].includes(ui.tab)) ui.tab = 'modules';
-  if (!idx.domains.get(ui.domain)) ui.domain = 'population';
+  if (!idx.domains.get(ui.domain) || !moduleIds(ui.domain).length) ui.domain = 'population';
   profile = sanitizeProfile(load(STORE)) ?? defaultProfile();
   $('#modal').addEventListener('close', () => { ui.sheet = null; });
   document.addEventListener('click', onClick);
