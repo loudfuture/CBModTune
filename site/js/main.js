@@ -246,7 +246,7 @@ function capSentence(c, l) {
   const others = l.contributors.filter((x) => x.level !== null && !l.winners.includes(x)).map((x) => (x.mod ? nm(x.mod) : names(x.pair)));
   const parts = [];
   if (what) parts.push(what.charAt(0).toUpperCase() + what.slice(1));
-  parts.push(by.length ? `apporté par ${by.join(', ')}` : 'jeu de base');
+  parts.push(by.length ? `par ${by.join(', ')}` : 'jeu de base');
   if (unk.length) parts.push(`${unk.join(', ')} non évalué`);
   if (others.length) parts.push(`${others.join(', ')} fait pareil (non additionné)`);
   return parts.join(' · ');
@@ -297,9 +297,9 @@ function moduleDeltaGroups(domainId) {
 // Par rapport au combo retenu : retenu · ajoutable (optionnel) · à éviter (incompatible, conflit suspecté, redondant, remplacé).
 const DECISION_LABEL = { conflit: 'Conflit', retenu: 'Retenu', ajoutable: 'Ajoutable', incompatible: 'Incompatible', 'conflit suspecté': 'Conflit suspecté', redondant: 'Redondant', 'remplacé': 'Remplacé', exclu: 'Exclu', 'non évalué': 'Non évalué' };
 const DECISION_TONE = { conflit: 'bad', retenu: 'ok', ajoutable: 'active', incompatible: 'bad', 'conflit suspecté': 'warn', redondant: 'muted', 'remplacé': 'muted', exclu: 'muted', 'non évalué': 'warn' };
-const FIT_LABEL = { addable: 'optionnel — ajoutable au combo', avoid: 'à éviter avec ce combo' };
+const FIT_LABEL = { addable: 'ajoutable au combo', avoid: 'à éviter avec ce combo' };
 const STUDY_TONE = { 'Exceptionnelle': 'ok', 'Très forte': 'ok', 'Forte': 'ok', 'Bonne': 'plain', 'Moyenne': 'plain', 'Faible': 'muted', 'Dépassée': 'muted' };
-const studyTag = (m) => (m.study ? tag(m.study.innovation, STUDY_TONE[m.study.innovation] ?? 'plain', `Innovation selon votre étude : ${m.study.value}`) : '');
+const studyTag = (m) => (m.study ? `<span class="study-t ${STUDY_TONE[m.study.innovation] ?? 'plain'}" title="${esc(`Innovation selon votre étude : ${m.study.value}`)}">${esc(m.study.innovation)}</span>` : '');
 const requiresText = (m) => (m.requires === null || m.requires === undefined ? 'dépendances non renseignées' : `requiert ${m.requires.map((f) => idx.cat.frameworks.find((x) => x.id === f)?.label ?? f).join(', ') || 'rien'}`);
 const modIcon = (id) => CAP_ICON[idx.mods.get(id)?.claims[0]?.cap] ?? 'cube';
 const chip = (id, cls = '') => `<button class="chip ${cls}" data-sheet="${id}" title="Fiche : ${esc(nm(id))}">${icon(modIcon(id))}<span>${esc(nm(id))}</span></button>`;
@@ -382,7 +382,7 @@ function gfxRow(id, L, inSel) {
 
 function gfxRelations(sel) {
   const rels = idx.cat.relations.filter((r) => r.participants.every((p) => gfxIds().includes(p)) && r.participants.every((p) => sel.includes(p)));
-  const st = (r) => (r.technical_status && r.technical_status !== 'unknown' ? tag(E.TECH[r.technical_status].label, E.TECH[r.technical_status].tone) : tag('à vérifier', 'warn'));
+  const st = (r) => (r.technical_status && r.technical_status !== 'unknown' ? tag(E.TECH[r.technical_status].label, E.TECH[r.technical_status].tone) : '');
   const comp = rels.filter((r) => r.kind === 'complements' || r.kind === 'synergy');
   const prio = rels.filter((r) => r.priority);
   const other = rels.filter((r) => !r.priority && !comp.includes(r));
@@ -395,9 +395,9 @@ function gfxRelations(sel) {
   return [
     ...prio.map((r) => {
       const loser = r.participants.find((p) => p !== r.priority);
-      return `<li><div class="prio"><b>${esc(nm(r.priority))}</b>${icon('arrow')}<span>prioritaire sur <b>${esc(nm(loser))}</b></span></div><div class="gline">${esc(r.reason)} · ${tag(kindLabel[r.kind] ?? r.kind, 'muted')} ${st(r)}</div>${fix(r)}</li>`;
+      return `<li><div class="prio"><b>${esc(nm(r.priority))}</b>${icon('arrow')}<span>prioritaire sur <b>${esc(nm(loser))}</b></span></div><div class="gline">${esc(r.reason)} ${st(r)}</div>${fix(r)}</li>`;
     }),
-    ...comp.map((r) => `<li><div class="prio ok">${icon('check')}<span><b>${esc(names(r.participants))}</b> se complètent</span></div><div class="gline">${esc(r.reason)} · ${st(r)}</div></li>`),
+    ...comp.map((r) => `<li><div class="prio ok">${icon('check')}<span><b>${esc(names(r.participants))}</b> se complètent</span></div><div class="gline">${esc(r.reason)} ${st(r)}</div></li>`),
     ...other.map((r) => `<li><div class="prio">${icon('swap')}<span><b>${esc(names(r.participants))}</b></span></div><div class="gline">${esc(r.reason)} · ${tag(kindLabel[r.kind] ?? r.kind, 'muted')} ${st(r)}</div></li>`),
   ];
 }
@@ -408,7 +408,7 @@ function gfxStatus() {
   const tier = gpuTier();
   const rels = gfxRelations(sel);
   const confirmed = E.pairsOf(idx, sel).filter((p) => p.tech === 'confirmed_conflict').length;
-  const toCheck = rels.filter((x) => x.includes('à vérifier')).length;
+  const toCheck = idx.cat.relations.filter((r) => r.priority && r.participants.every((p) => sel.includes(p))).length;
   const premiumNeeded = sel.some((id) => gfxModes().every((md) => md.gpu === 'premium' || !md.mods.some((x) => x.mod === id)));
   const gpuFit = !tier ? '<b class="faint">à préciser</b>' : premiumNeeded && tier !== 'premium' ? '<b class="bad">insuffisant (path tracing)</b>' : '<b class="okc">adapté</b>';
   return `<div class="facts">
@@ -441,16 +441,16 @@ function viewGraphics() {
     <div class="modes">${modes}</div>
     ${custom}
     <div class="mgrid">
-      <section class="card delta-card"><header class="card-h"><h2>Avant / après <span>(vanilla → avec ce combo)</span></h2></header>
+      <section class="card delta-card"><header class="card-h"><h2>Avant / après</h2><span class="hint">vanilla → avec ce combo</span></header>
         <div class="delta">${deltaBlock(moduleDeltaGroups(GFX))}</div></section>
       <div class="gcol">
-        <section class="card"><header class="card-h">${icon('monitor')}<h2>Mods retenus <span>(${sel.length})</span></h2><span class="hint">impact visuel /10 · estimations</span></header>
+        <section class="card"><header class="card-h"><h2>Mods retenus <span>${sel.length}</span></h2></header>
           <ul class="glist">${inList || '<li class="empty">Aucun mod : jeu de base.</li>'}</ul>
           ${outIds.length ? `<details class="gout"><summary>Non retenus (${outIds.length})</summary><ul class="glist">${outIds.map((id) => gfxRow(id, L, false)).join('')}</ul></details>` : ''}
         </section>
-        <section class="card"><header class="card-h">${icon('link')}<h2>Priorités et associations</h2></header>
+        <section class="card"><header class="card-h"><h2>Priorités et associations</h2></header>
           <ul class="grel">${rels.join('') || '<li class="empty">Aucune association documentée entre ces mods.</li>'}</ul>
-          <div class="reserve">${icon('alert')}<span>Prise en charge de Cyberpunk ${esc(profile.build)}, dépendances et variantes à vérifier avant application. Aucune compatibilité n'est confirmée.</span></div>
+          <div class="reserve">${icon('alert')}<span>Rien n'est confirmé : versions ${esc(profile.build)}, dépendances et variantes à vérifier.</span></div>
         </section>
       </div>
     </div>
@@ -466,11 +466,11 @@ function viewModules() {
       <p>${dom.intent ? esc(dom.intent.label) : 'Aucune donnée pour ce domaine dans le catalogue de démonstration.'}</p></div></div>`;
 
   const delta = `<section class="card delta-card">
-      <header class="card-h"><h2>Impact sur le jeu <span>(vanilla → avec la sélection)</span></h2></header>
+      <header class="card-h"><h2>Impact sur le jeu</h2><span class="hint">vanilla → avec vos mods</span></header>
       <div class="delta">${deltaBlock(moduleDeltaGroups(ui.domain))}</div>
     </section>`;
   const mods = `<section class="card">
-      <header class="card-h"><h2>Mods du module <span>(rôle et choix)</span></h2><span class="hint">cocher = choisir</span></header>
+      <header class="card-h"><h2>Mods</h2></header>
       ${modTable(rec)}
     </section>`;
   const hidden = moduleIds(ui.domain).length - visibleIds(ui.domain).length;
@@ -485,7 +485,6 @@ function viewModules() {
         <section class="card combo-card">${comboCard(rec)}</section>
         ${mods}
         <section class="card">${assocCard(rec)}</section>
-        <section class="card why-card">${whyCard(rec)}</section>
       </div>`
     : `<div class="mgrid single">${delta}${mods}</div>`;
   return `<div class="modules">${nav}<div class="mmain" data-scroll="mmain">${head}${body}</div></div>`;
@@ -498,7 +497,7 @@ function modTable(rec) {
   const blkSel = selectionBlockers();
   const decision = (id) => {
     // Un mod COCHÉ qui bloque l'installation l'emporte sur son statut par rapport au combo.
-    if (blkSel.has(id)) { const b = blkSel.get(id); return { decision: b.kind, tone: 'bad', text: `${b.text} — à retirer avant d'installer` }; }
+    if (blkSel.has(id)) { const b = blkSel.get(id); return { decision: b.kind, tone: 'bad', text: `${b.text}, à retirer avant d'installer` }; }
     return rec?.decisions.get(id) ?? { decision: 'non évalué', tone: 'warn', text: 'module sans objectif défini' };
   };
   const order = ['conflit', 'retenu', 'ajoutable', 'conflit suspecté', 'incompatible', 'redondant', 'remplacé', 'exclu', 'non évalué'];
@@ -511,12 +510,11 @@ function modTable(rec) {
     return `<tr class="mrow${sel ? ' sel' : ''}" data-select="${id}" tabindex="0" aria-selected="${sel}">
         <td class="c-mod"><div class="mcell"><input type="checkbox" data-toggle="${id}" ${inSel ? 'checked' : ''} ${pinned ? 'disabled title="Épinglé"' : ''} aria-label="Proposer ${esc(m.name)}">
           ${icon(modIcon(id))}<span class="name">${esc(m.name)} ${studyTag(m)}</span>${pinned ? `<span class="pinmark" title="Épinglé">${icon('pin')}</span>` : ''}</div></td>
-        <td class="c-role">${esc(m.role)}</td>
         <td class="c-contrib">${contribBar(ui.domain, id)}</td>
         <td class="c-choice"><span class="choice ${DECISION_TONE[d.decision]}">${DECISION_LABEL[d.decision]}</span></td>
-      </tr>${sel ? `<tr class="why-row"><td colspan="4">${state ? `${tag(state, state === 'à retirer' ? 'warn' : state === 'installé' ? 'plain' : 'active')} ` : ''}${esc(d.text)} <button class="linkbtn" data-sheet="${id}">Fiche et associations ›</button></td></tr>` : ''}`;
+      </tr>${sel ? `<tr class="why-row"><td colspan="3"><span class="role">${esc(m.role)}.</span> ${state ? `${tag(state, state === 'à retirer' ? 'warn' : state === 'installé' ? 'plain' : 'active')} ` : ''}${esc(d.text)} <button class="linkbtn" data-sheet="${id}">Fiche et associations ›</button></td></tr>` : ''}`;
   }).join('');
-  return `<table class="mods"><thead><tr><th>Mod</th><th>Apporte (en bref)</th><th title="Points de note du module apportés par ce mod">Apport</th><th>Avec le combo</th></tr></thead><tbody>${rows}</tbody></table>`;
+  return `<table class="mods"><thead><tr><th>Mod</th><th title="Points de note du module apportés par ce mod">Apport</th><th>Avec le combo</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 function techSummary(pairs) {
@@ -529,10 +527,10 @@ function techSummary(pairs) {
 const checkLine = (tone, text) => `<li class="${tone}">${icon(tone === 'ok' ? 'check' : tone === 'bad' ? 'x' : tone === 'muted' ? 'minus' : 'alert')}<span>${text}</span></li>`;
 
 function comboCard(rec) {
-  const head = (score) => `<header class="card-h">${icon('trophy')}<h2>Combinaison recommandée</h2>${score}</header>`;
+  const head = (score) => `<header class="card-h"><h2>Combinaison recommandée</h2>${score}</header>`;
   if (!rec?.main) return head('') + `<ul class="checks">${checkLine('bad', 'Aucun combo viable : contraintes impossibles.')}</ul>`;
   const m = rec.main;
-  const score = m.score ? `<span class="score ${m.score.low >= 70 ? '' : 'low'}" title="Note de démonstration, coefficients non calibrés : ni compatibilité ni stabilité">${esc(E.fmtScore(m.score))}<small>/100</small><em>démo</em></span>` : '';
+  const score = m.score ? `<span class="score ${m.score.low >= 70 ? '' : 'low'}" title="Note de démonstration, coefficients non calibrés : ni compatibilité ni stabilité">${esc(E.fmtScore(m.score))}<small>/100</small></span>` : '';
   const chips = m.mods.map((id) => chip(id, profile.pinned.includes(id) ? 'pinned' : '')).join('<span class="plus">+</span>');
   const intentSet = rec.intent.caps.map((c) => c.cap);
   const reached = intentSet.filter((c) => m.levels.get(c).low > (idx.caps.get(c).vanilla ?? 0)).map((c) => E.capLabel(idx, c).toLowerCase());
@@ -541,9 +539,12 @@ function comboCard(rec) {
   const withProfile = techSummary(m.pairs);
   // Pas de répétition (§ maquette) : la couverture et la redondance sont dans « Pourquoi ».
   const others = profile.selection.filter((x) => !m.mods.includes(x)).length;
+  const cov = Math.round(m.C.low * 100);
+  const missing = rec.intent.caps.filter((c) => m.levels.get(c.cap).low < c.target).map((c) => E.capLabel(idx, c.cap).toLowerCase());
   const lines = [
+    checkLine(missing.length ? 'warn' : 'ok', `Couvre ${cov} % de l'objectif${missing.length ? `, partiel sur ${esc(missing.join(', '))}` : ''}`),
     m.mods.length > 1
-      ? checkLine(inner.tone === 'ok' ? 'ok' : inner.tone === 'bad' ? 'bad' : 'warn', `Entre eux : ${esc(inner.text)} <span class="fict">(démo)</span>`)
+      ? checkLine(inner.tone === 'ok' ? 'ok' : inner.tone === 'bad' ? 'bad' : 'warn', `Entre eux : ${esc(inner.text)}`)
       : '',
     m.mods.length && others ? checkLine('warn', `Avec vos ${others} autres mods : compatibilité non documentée`) : '',
     !m.mods.length ? checkLine('muted', 'Aucun mod ne fait mieux que le jeu de base ici.') : '',
@@ -636,45 +637,16 @@ function assocCard(rec) {
   const g = E.groupReserve(idx, sel);
   const unknown = E.pairsOf(idx, sel).filter((p) => p.tech === 'unknown' || p.tech === 'suspected_conflict').length;
   const group = (cls, ic, title, sub, items) => items ? `<div class="agroup ${cls}"><div class="ag-h">${icon(ic)}<b>${title}</b> <span>${sub}</span></div><ul>${items}</ul></div>` : '';
-  return `<header class="card-h">${icon('link')}<h2>Associations <span>(vue claire)</span></h2></header>
-    ${group('bad', 'x', 'Bloquant', '(dans votre sélection)', g0)}
-    ${group('ok', 'check', 'Se complètent', '(relation documentée)', g1)}
-    ${group('ok', 'plus', 'Ajoutables au combo', '(optionnels, technique à vérifier)', g2)}
+  return `<header class="card-h"><h2>Associations</h2></header>
+    ${group('bad', 'x', 'Bloquant', '', g0)}
+    ${group('ok', 'check', 'Se complètent', '', g1)}
+    ${group('ok', 'plus', 'Ajoutables', '', g2)}
     ${group('muted', 'x', 'À éviter avec ce combo', '', g3)}
     ${!g0 && !g1 && !g2 && !g3 ? '<div class="empty">Aucune association à afficher pour ce module.</div>' : ''}
     <div class="reserve">${icon('alert')}<span>Ces ${sel.length} mods n'ont jamais été vérifiés ensemble : une paire compatible ne garantit pas l'ensemble.</span></div>`;
 }
 
 // ------------------------------------------------------------ pourquoi cette combinaison ?
-
-function whyCard(rec) {
-  if (!rec?.main) return '';
-  const m = rec.main;
-  const caps = rec.intent.caps;
-  const full = caps.filter((c) => m.levels.get(c.cap).low >= c.target).map((c) => E.capLabel(idx, c.cap).toLowerCase());
-  const partial = caps.filter((c) => m.levels.get(c.cap).low < c.target).map((c) => E.capLabel(idx, c.cap).toLowerCase());
-  const shared = caps.filter((c) => m.levels.get(c.cap).contributors.filter((w) => m.mods.includes(w.mod)).length > 1).map((c) => E.capLabel(idx, c.cap).toLowerCase());
-  const cov = Math.round(m.C.low * 100);
-  const card1 = { tone: partial.length ? 'warn' : 'ok', title: `Couverture ${cov} %${m.C.exact ? '' : '+'}`, text: `${full.length ? `Atteint : ${full.join(', ')}.` : ''}${partial.length ? ` Partiel : ${partial.join(', ')}.` : ''}` };
-  const card2 = m.useless.length
-    ? { tone: 'warn', title: 'Redondance', text: `${names(m.useless)} n'apporte rien de propre.` }
-    : { tone: 'ok', title: 'Peu de redondance', text: shared.length ? `Chaque mod a un rôle distinct ; ${shared.join(', ')} compté une fois.` : 'Chaque mod a un rôle distinct.' };
-  let card3;
-  const alt = rec.alternatives.find((a) => a.mods.length > m.mods.length);
-  if (alt) {
-    const add = alt.mods.filter((x) => !m.mods.includes(x));
-    const d = rec.decisions.get(add[0]);
-    const { gains } = altGainText(rec, alt.mods);
-    const unk = add.some((x) => idx.mods.get(x).claims.some((c) => c.level === null));
-    card3 = { tone: 'ok', title: 'Évolutive', text: `${names(add)} ajouterait ${gains.join(', ') || (unk ? 'un gain non évalué' : 'peu')} — écarté : ${(d?.text.split('ne compense pas : ')[1] ?? 'gain trop faible pour son coût')}.` };
-  } else {
-    const opt = visibleIds(ui.domain).find((id) => rec.decisions.get(id)?.fit === 'addable');
-    card3 = opt ? { tone: 'ok', title: 'Évolutive', text: `Peut ajouter ${nm(opt)} si vous voulez ${(altGainText(rec, [...m.mods, opt]).gains.join(', ') || 'plus de variété')}.` }
-      : { tone: 'muted', title: 'Pas d\'alternative proche', text: 'Les autres combinaisons sont nettement moins bonnes.' };
-  }
-  const card = (c) => `<div class="why">${icon(c.tone === 'ok' ? 'check' : c.tone === 'muted' ? 'minus' : 'alert', c.tone)}<div><b>${esc(c.title)}</b><p>${esc(c.text)}</p></div></div>`;
-  return `<header class="card-h">${icon('bulb')}<h2>Pourquoi cette combinaison ?</h2></header><div class="whys">${card(card1)}${card(card2)}${card(card3)}</div>`;
-}
 
 // ------------------------------------------------------------ fiche d'un mod (inspecteur complet)
 
@@ -689,7 +661,7 @@ function relItem(r, focus) {
   return `<li>
     <div class="pair">${esc(pair)}${outside.length ? ` ${tag('hors sélection', 'plain')}` : ''}</div>
     <div class="rel">${tag(k.label, KIND_TONE[r.kind])} ${esc(r.reason)}</div>
-    <div class="tech">Technique : ${tag(E.TECH[tech].label, E.TECH[tech].tone)} · preuve : ${r.evidence === 'demo-only' ? 'démo (fictive)' : esc(r.evidence ?? 'aucune')} · portée : ${esc((r.scope ?? []).map((c) => E.capLabel(idx, c).toLowerCase()).join(', ') || '—')}</div>
+    <div class="tech">Technique : ${tag(E.TECH[tech].label, E.TECH[tech].tone)} · preuve : ${r.evidence === 'demo-only' ? 'fictive' : esc(r.evidence ?? 'aucune')} · portée : ${esc((r.scope ?? []).map((c) => E.capLabel(idx, c).toLowerCase()).join(', ') || '—')}</div>
     ${r.kind === 'replaces' ? '<div class="hint">Remplacement fonctionnel : ne démontre pas à lui seul un conflit technique.</div>' : ''}
     ${r.kind === 'overlap' ? '<div class="hint">Recoupement : même mécanique, pas forcément incompatible.</div>' : ''}
   </li>`;
@@ -713,7 +685,7 @@ function sheetHtml(id) {
     const undocumented = statuses.filter((s) => !s.documented);
     const items = documented.flatMap((s) => s.rels.map((r) => relItem(r, id)));
     if (undocumented.length) items.push(`<li><div class="pair">Sans association documentée</div><div class="rel">${esc(undocumented.map((s) => nm(s.b)).join(', '))}</div>
-      <div class="tech">Technique : ${tag('inconnu — à vérifier', 'warn')} · « aucun conflit connu » ne veut pas dire compatible.</div></li>`);
+      <div class="tech">Technique : ${tag('non documenté', 'warn')}</div></li>`);
     const g = E.groupReserve(idx, [id, ...partners]);
     if (g && g.status !== 'tested_compatible') items.push(`<li><div class="pair">Ensemble de ${partners.length + 1} mods</div><div class="tech">${tag('non certifié', 'warn')} Aucune preuve portant sur l'ensemble.</div></li>`);
     body = `<div class="legend" style="margin-bottom:6px">Référence : sélection actuelle${inSel ? '' : ', si ce mod était ajouté'}.</div><ul class="assoc">${items.join('') || '<li class="empty">Aucun autre mod dans la sélection.</li>'}</ul>`;
@@ -724,8 +696,8 @@ function sheetHtml(id) {
   return `<div class="sheet-top">
       <div>${d ? `<span class="choice ${DECISION_TONE[d.decision]}">${DECISION_LABEL[d.decision]}</span>${FIT_LABEL[d.fit] ? ` <b class="fit ${d.fit}">${FIT_LABEL[d.fit]}</b>` : ''} <span class="sheet-why">${esc(d.text)}</span>` : ''}</div>
       <div class="sheet-meta">${esc(m.role)} · version ${esc(m.release.version)} · ${vs} · ${esc(requiresText(m))}${m.note ? ` · ${esc(m.note)}` : ''}</div>
-      ${m.visual ? `<div class="study">${icon('monitor')}<span><b>Impact visuel ${m.visual.impact}/10</b> — ${esc(m.visual.improves)} · FPS ${esc(m.visual.fps)} · VRAM ${esc(vramOf(m.id) ?? m.visual.vram)} <span class="fict">(estimations)</span></span></div>` : ''}
-      ${m.study ? `<div class="study">${icon('star')}<span><b>Votre étude</b> · innovation ${studyTag(m)} — ${esc(m.study.value)}</span></div>` : ''}
+      ${m.visual ? `<div class="study">${icon('monitor')}<span><b>Impact visuel ${m.visual.impact}/10</b>, ${esc(m.visual.improves)} · FPS ${esc(m.visual.fps)} · VRAM ${esc(vramOf(m.id) ?? m.visual.vram)} <span class="fict">(estimations)</span></span></div>` : ''}
+      ${m.study ? `<div class="study">${icon('star')}<span><b>Votre étude</b> : innovation ${studyTag(m)}. ${esc(m.study.value)}</span></div>` : ''}
       <ul class="capl">${caps}</ul>
       <div class="row-actions">
         <button class="btn small" data-toggle-sheet="${id}" ${pinned ? 'disabled' : ''}>${inSel ? 'Retirer de la sélection' : 'Proposer'}</button>
@@ -761,7 +733,6 @@ function statusbar() {
       ${f.adds ? `<span><b>${f.adds}</b> à installer</span>` : ''}
       ${f.removes ? `<span class="warn"><b>${f.removes}</b> à retirer</span>` : ''}
       ${f.blocking ? `<button class="sb-bad" data-plan>${icon('x')}<b>${f.blocking}</b> ${f.blocking > 1 ? 'problèmes' : 'problème'} à corriger</button>` : `<span class="sb-ok">${icon('check')}aucun conflit bloquant</span>`}
-      <span class="faint" title="« Aucun conflit connu » ne veut pas dire compatible : ${f.unknown} paires de mods sans relation documentée.">compatibilité d'ensemble non vérifiée</span>
     </div>
     <div class="buttons"><button class="btn primary" data-plan>${icon('play')}Installer la sélection (${profile.selection.length})</button></div>`;
 }
@@ -880,7 +851,7 @@ function viewCombos() {
   const excl = [...rec.excluded].map(([id, x]) => `${nm(id)} (${x.text})`);
   const status = (e) => (e === rec.main ? tag('retenu', 'ok') : rec.alternatives.includes(e) ? tag('alternative', 'warn') : tag('non dominé', 'plain'));
   return `<div class="page">
-    <h1>Combinaisons — ${esc(idx.domains.get(ui.domain).module)}</h1>
+    <h1>Combinaisons : ${esc(idx.domains.get(ui.domain).module)}</h1>
     ${domainChips()}
     <p class="lead">${rec.evaluated} combinaisons évaluées par recherche ${rec.optimal ? 'exhaustive (optimum garanti sur ce catalogue)' : 'bornée (optimum non garanti)'}. ${rec.skippedConflicts.length} écartées pour conflit confirmé. Seules les combinaisons <b>non dominées</b> (frontière de Pareto) sont listées : aucune autre ne fait mieux sur tous les axes à la fois.${excl.length ? ` Hors course : ${esc(excl.join(' ; '))}.` : ''}</p>
     <table class="t"><thead><tr><th>Combo</th><th>Mods</th><th title="Couverture de l'objectif">C</th><th title="Profondeur / exposition">D</th><th title="Solidité des preuves">E</th><th title="Redondance résiduelle">R</th><th title="Maintenance">M</th><th title="Coût technique">P</th><th>Note démo</th><th>Statut</th><th></th></tr></thead><tbody>
@@ -900,7 +871,7 @@ function viewImpact() {
   const ca = costOf([]), cb = costOf(profile.selection);
   return `<div class="page" data-scroll="impact">
     <div class="mhead">${icon(TAB_ICON.impact, 'big')}<div><h1>Vue d'ensemble</h1><p>Ce que le jeu devient avec la sélection complète, toutes mécaniques confondues.</p></div></div>
-    <section class="card"><header class="card-h"><h2>Impact global <span>(vanilla → avec la sélection)</span></h2></header>
+    <section class="card"><header class="card-h"><h2>Impact global</h2><span class="hint">vanilla → avec vos mods</span></header>
     <div class="grid2 pad"><div class="delta">${deltaBlock(groups)}</div>
     <div>
       <h3 style="margin-top:0">Charge technique</h3>
@@ -972,8 +943,8 @@ function onClick(e) {
     return update();
   }
   if (ds.select !== undefined && !e.target.closest('input')) { ui.selectedMod = ds.select; return render(); }
-  if ('scoreDetail' in ds) { ui.sheet = null; return openModal('Détail de la note — ' + idx.domains.get(ui.domain).module, scoreDetailHtml(recs[ui.domain].main)); }
-  if ('alternatives' in ds) { ui.sheet = null; return openModal('Alternatives — ' + idx.domains.get(ui.domain).module, alternativesHtml(recs[ui.domain])); }
+  if ('scoreDetail' in ds) { ui.sheet = null; return openModal('Détail de la note : ' + idx.domains.get(ui.domain).module, scoreDetailHtml(recs[ui.domain].main)); }
+  if ('alternatives' in ds) { ui.sheet = null; return openModal('Alternatives : ' + idx.domains.get(ui.domain).module, alternativesHtml(recs[ui.domain])); }
   if (ds.pin) {
     const id = ds.pin;
     if (profile.pinned.includes(id)) { profile.pinned = profile.pinned.filter((x) => x !== id); journal('épinglage', `Désépinglé : ${nm(id)}.`); }

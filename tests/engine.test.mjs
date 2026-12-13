@@ -171,7 +171,7 @@ test('Démo Population : combo court retenu, Street Life écarté, raison lisibl
   const idx = demo();
   const r = E.recommend(idx, P({ pinned: ['nexus:cyberpunk2077:35436'], selection: ['nexus:cyberpunk2077:35436'] }), 'population');
   assert.deepEqual(r.main.mods.map((m) => E.modName(idx, m)).sort(), ['Crowd Gangers', 'Night City Alive']);
-  assert.match(r.decisions.get('nexus:cyberpunk2077:40195').text, /ne compense pas/);
+  assert.match(r.decisions.get('nexus:cyberpunk2077:40195').why, /ne compense pas/);
   assert.equal(r.decisions.get('nexus:cyberpunk2077:24243').decision, 'incompatible');
 });
 
@@ -297,6 +297,9 @@ test('Apport d\'un mod : points gagnés en le cochant, perdus en le retirant ; b
   assert.ok(!E.modContribution(idx, prof, 'population', TG).checked);
   assert.ok(E.modContribution(idx, prof, 'population', TG).delta <= 0, 'The Gangs of Night City redondant : n\'ajoute rien');
   assert.ok(E.modContribution(idx, prof, 'population', RF).blocked, 'Reinforcements : version 2.5 non prise en charge');
+  // Un mod bloquant coché ne contamine pas l'apport des autres.
+  const withBad = P({ selection: [NCA, CG, RF] });
+  assert.ok(E.modContribution(idx, withBad, 'population', NCA).delta > 0, 'Night City Alive garde son apport malgré Reinforcements coché');
 });
 
 test('Liste élargie : les mods demandés sont dans le catalogue, chacun dans un module', () => {

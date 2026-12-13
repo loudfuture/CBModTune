@@ -16,7 +16,7 @@ export const TECH = {
   tested_compatible:          { label: 'testé compatible',          weight: 1,   severity: 0, tone: 'ok' },
   author_declared_compatible: { label: "compatible selon l'auteur", weight: 0.7, severity: 1, tone: 'ok' },
   conditional:                { label: 'conditionnel',              weight: 0.5, severity: 2, tone: 'warn' },
-  unknown:                    { label: 'inconnu — à vérifier',      weight: 0,   severity: 3, tone: 'warn' },
+  unknown:                    { label: 'non documenté',      weight: 0,   severity: 3, tone: 'warn' },
   suspected_conflict:         { label: 'conflit suspecté',          weight: 0,   severity: 4, tone: 'warn' },
   confirmed_conflict:         { label: 'conflit confirmé',          weight: 0,   severity: 5, tone: 'bad' },
 };
@@ -331,7 +331,11 @@ export function modContribution(idx, profile, domainId, id) {
   const dom = idx.domains.get(domainId);
   if (!dom?.intent) return null;
   const mine = modulesMods(idx, domainId);
-  const sel = profile.selection.filter((m) => mine.includes(m));
+  // Les AUTRES mods qui bloquent (version, conflit confirmé) sont écartés de la base :
+  // sinon un seul mod bloquant ferait afficher « bloque » sur tout le module.
+  const raw = profile.selection.filter((m) => mine.includes(m));
+  const blocks = (m) => versionStatus(idx, m, profile.build) === 'unsupported' || raw.some((o) => o !== m && pairStatus(idx, m, o).tech === 'confirmed_conflict');
+  const sel = raw.filter((m) => m === id || !blocks(m));
   const ctx = { build: profile.build, pinned: profile.pinned ?? [], fixed: profile.selection.filter((m) => !mine.includes(m)), variants: profile.variants ?? null };
   const withM = evaluate(idx, ctx, [...new Set([...sel, id])], dom.intent.caps);
   const without = evaluate(idx, ctx, sel.filter((m) => m !== id), dom.intent.caps);
@@ -430,7 +434,7 @@ function explainMod(idx, id, { main, alternatives, excluded, forced, intentCaps,
     const intentSet = new Set(intentCaps.map((c) => c.cap));
     const useful = gains.filter((g) => intentSet.has(g.cap));
     const shown = (useful.length ? useful : gains).map((g) => capLabel(idx, g.cap).toLowerCase());
-    if (forced.includes(id)) return { decision: 'retenu', fit: 'retained', tone: 'active', pinned: true, text: 'épinglé — conservé par le solveur' };
+    if (forced.includes(id)) return { decision: 'retenu', fit: 'retained', tone: 'active', pinned: true, text: 'épinglé' };
     return { decision: 'retenu', fit: 'retained', tone: 'ok', text: shown.length ? `apporte : ${shown.join(', ')}` : 'retenu' };
   }
   // Remplacé : un mod du combo retenu le remplace fonctionnellement.
@@ -438,7 +442,7 @@ function explainMod(idx, id, { main, alternatives, excluded, forced, intentCaps,
     if (r.kind === 'replaces' && r.direction !== id && main.mods.includes(r.direction)) {
       const loss = lossIfReplaced(idx, main, id);
       return { decision: 'remplacé', fit: 'avoid', tone: 'muted', by: r.direction, relation: r.id,
-        text: `remplacé par ${modName(idx, r.direction)} — ${r.reason}` + (loss.length ? ` ; perte : ${loss.join(', ')}` : '') };
+        text: `remplacé par ${modName(idx, r.direction)} : ${r.reason}` + (loss.length ? ` ; perte : ${loss.join(', ')}` : '') };
     }
   }
   // Par rapport au combo retenu (et au reste du profil) : AJOUTABLE ou À ÉVITER.
@@ -466,7 +470,7 @@ function explainMod(idx, id, { main, alternatives, excluded, forced, intentCaps,
   // 4. Ajoutable : apport propre, aucun conflit connu avec le combo (technique à vérifier si non documentée).
   const own = gains.map((g) => capLabel(idx, g.cap).toLowerCase());
   return { decision: 'ajoutable', fit: 'addable', tone: 'active', alternative: inAlt, adds: gains.map((g) => g.cap),
-    text: `ajoute : ${own.join(', ')} — non retenu : ${marginalText(idx, main, with_, id, intentCaps)}` };
+    text: `ajoute : ${own.join(', ')}`, why: marginalText(idx, main, with_, id, intentCaps) };
 }
 
 function coveringMods(idx, main, id) {
