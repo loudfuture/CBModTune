@@ -8,7 +8,9 @@
   `publier-site.sh CYBERLAUNCHER1 dist/www`. Site publié : `/` accueil à deux boutons (sources dans `landing/`),
   `/prototype/` copie de `site/` + `version.json`, `/download/` présentation et téléchargement de l'exe (zip ;
   captures dans `landing/img/`, à refaire avec `npm run screens` quand l'interface change),
-  `/update/` `manifest.json` + `resources.neu` lus par le bouton Mettre à jour du launcher. `dist/` n'est pas versionné.
+  `/update/` `manifest.json` + `resources.neu` (+ `.b64`) lus par le bouton Mettre à jour du launcher. `dist/` n'est pas versionné.
+- **Launcher Windows** : Neutralinojs ; `bash scripts/build-launcher.sh` produit `dist/launcher/` (zip, `manifest.json`,
+  `resources.neu`, `resources.neu.b64`) ; construction, mise à jour et limites dans `docs/launcher.md`.
 - **Données** : catalogue fictif (`fixture: true`). Ne jamais présenter de compatibilité, de version ou de score comme réels.
   Pas de scraping Nexus ni d'analyse automatisée de leurs données (§12).
 - **Aucune installation** : rien n'écrit dans le jeu ; le plan est en lecture seule.

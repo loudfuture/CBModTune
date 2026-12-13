@@ -32,9 +32,9 @@ Aucune étape de build : HTML, CSS et modules ES servis tels quels.
 - `/download/` : présentation du launcher (le problème, les 3 étapes, captures, confiance, mise à jour) et téléchargement
   de l'exe (`MEM-launcher-win-x64.zip`), « Pas encore disponible » s'il n'a pas été construit. Les captures
   (`landing/img/`) sont produites par `npm run screens` (`scripts/screens.mjs`, sert `site/` en local) ;
-- `/update/` : `manifest.json` et `resources.neu`, lus par le bouton Mettre à jour du launcher.
+- `/update/` : `manifest.json`, `resources.neu` et `resources.neu.b64`, lus par le bouton Mettre à jour du launcher.
 
-Le launcher (Windows 10/11 64 bits, WebView2) est construit par `scripts/build-launcher.sh` dans `dist/launcher/`.
+Le launcher (Windows 10/11 64 bits, WebView2) est construit par `scripts/build-launcher.sh` dans `dist/launcher/`. Détails : `docs/launcher.md`.
 Une fois installé, il se met à jour lui-même : pas besoin de revenir sur la page de téléchargement.
 
 ## Ce qui est utilisable

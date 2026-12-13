@@ -524,6 +524,14 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     et `/update/resources.neu` : la page de téléchargement ne sert qu'à la première installation, qu'elle soit à jour ou non.
     Assemblage par `scripts/build-web.sh` dans `dist/www/`, publication par `scripts/publish.sh`.
 
+23. **Launcher Windows et bouton « Mettre à jour »** (13/12/2026) : le prototype est aussi livré en application Windows
+    (Neutralinojs, zip `MEM-launcher-win-x64.zip`). Un bouton « Mettre à jour » en haut à droite vérifie
+    `/update/manifest.json` : dans l'application, il télécharge les nouvelles ressources, contrôle taille et empreinte
+    SHA-256 avant de remplacer quoi que ce soit, puis relance le launcher ; dans le navigateur, il recharge la page.
+    Version = version de `package.json` + commit court. Pas de signature : l'empreinte détecte un fichier abîmé, pas un
+    serveur malveillant (adresse Tailscale privée). La barre du haut porte donc aussi ce bouton (complète le point 1).
+    Détails : `docs/launcher.md`.
+
 ### Non fait / en attente
 
 - NightCoop et SPARKY Protocol : non ajoutés, rôle à confirmer par l'utilisateur.
