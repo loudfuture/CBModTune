@@ -29,7 +29,9 @@ Aucune étape de build : HTML, CSS et modules ES servis tels quels.
 
 - `/` : accueil à deux boutons, « Essayer dans le navigateur » ou « Télécharger le launcher » (sources dans `landing/`) ;
 - `/prototype/` : copie de `site/`, plus `version.json` (`<version de package.json>+<commit court>`) ;
-- `/download/` : page de téléchargement de l'exe (`MEM-launcher-win-x64.zip`), « Pas encore disponible » s'il n'a pas été construit ;
+- `/download/` : présentation du launcher (le problème, les 3 étapes, captures, confiance, mise à jour) et téléchargement
+  de l'exe (`MEM-launcher-win-x64.zip`), « Pas encore disponible » s'il n'a pas été construit. Les captures
+  (`landing/img/`) sont produites par `npm run screens` (`scripts/screens.mjs`, sert `site/` en local) ;
 - `/update/` : `manifest.json` et `resources.neu`, lus par le bouton Mettre à jour du launcher.
 
 Le launcher (Windows 10/11 64 bits, WebView2) est construit par `scripts/build-launcher.sh` dans `dist/launcher/`.

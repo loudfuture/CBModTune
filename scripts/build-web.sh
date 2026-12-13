@@ -8,6 +8,7 @@
 #   /download/MEM-launcher-win-x64.zip      si dist/launcher/ le contient
 #   /update/manifest.json, /update/resources.neu  si dist/launcher/ les contient
 #   /fonts/                Inter, copiée depuis site/fonts/ (pas dupliquée dans le dépôt)
+#   /img/                  captures du launcher (landing/img/, produites par scripts/screens.mjs)
 #
 # VERSION = <version de package.json>+<git rev-parse --short HEAD>, ex. 0.1.0+f06c851.
 # dist/launcher/ est produit par scripts/build-launcher.sh ; sans lui, la page de
@@ -73,7 +74,7 @@ const [page, zip, manifest, fallback] = process.argv.slice(2);
 let html = fs.readFileSync(page, 'utf8');
 const keep = zip ? 'disponible' : 'absent';
 const drop = zip ? 'absent' : 'disponible';
-const block = (name) => new RegExp(`[ \\t]*<!-- @${name} -->\\n([\\s\\S]*?)[ \\t]*<!-- /@${name} -->\\n`);
+const block = (name) => new RegExp(`[ \\t]*<!-- @${name} -->\\n([\\s\\S]*?)[ \\t]*<!-- /@${name} -->\\n`, 'g');
 if (!block(keep).test(html) || !block(drop).test(html)) throw new Error('gabarit: blocs @disponible / @absent introuvables');
 html = html.replace(block(drop), '').replace(block(keep), '$1');
 html = html.replace(/[ \t]*<!-- Gabarit :[\s\S]*?-->\n/, '');

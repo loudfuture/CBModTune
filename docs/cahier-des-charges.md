@@ -516,9 +516,11 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
 
 22. **Site publié : accueil à deux boutons** (13/12/2026) : http://100.117.232.60:8328/ devient une page d'accueil avec
     deux boutons de même poids, « Essayer dans le navigateur » et « Télécharger le launcher ». Le prototype web quitte la
-    racine pour `/prototype/` (avec `version.json`). `/download/` est la page de téléchargement de l'exe Windows
-    (zip, version, trois étapes, prérequis Windows 10/11 64 bits et WebView2 ; « Pas encore disponible » tant qu'il
-    n'est pas construit). Les mises à jour se font dans le launcher (bouton Mettre à jour), qui lit `/update/manifest.json`
+    racine pour `/prototype/` (avec `version.json`). `/download/` présente le launcher et le fait télécharger : phrase
+    forte et bouton (version, ou « Pas encore disponible » tant que l'exe n'est pas construit), puis en sections courtes
+    le problème, les 3 étapes, ce qu'on voit à l'écran avec de vraies captures du prototype (`scripts/screens.mjs`),
+    la confiance (il dit quand il ne sait pas), la mise à jour, l'installation (Windows 10/11 64 bits, WebView2) et
+    la mention honnête (prototype, données inventées, rien n'est installé dans le jeu). Les mises à jour se font dans le launcher (bouton Mettre à jour), qui lit `/update/manifest.json`
     et `/update/resources.neu` : la page de téléchargement ne sert qu'à la première installation, qu'elle soit à jour ou non.
     Assemblage par `scripts/build-web.sh` dans `dist/www/`, publication par `scripts/publish.sh`.
 

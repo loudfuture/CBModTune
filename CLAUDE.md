@@ -6,7 +6,8 @@
 - **Publier** : `scripts/publish.sh` (depuis le dépôt principal) → http://100.117.232.60:8328/
   Construit le launcher si `scripts/build-launcher.sh` existe, assemble `dist/www/` (`scripts/build-web.sh`), puis
   `publier-site.sh CYBERLAUNCHER1 dist/www`. Site publié : `/` accueil à deux boutons (sources dans `landing/`),
-  `/prototype/` copie de `site/` + `version.json`, `/download/` page de téléchargement de l'exe (zip),
+  `/prototype/` copie de `site/` + `version.json`, `/download/` présentation et téléchargement de l'exe (zip ;
+  captures dans `landing/img/`, à refaire avec `npm run screens` quand l'interface change),
   `/update/` `manifest.json` + `resources.neu` lus par le bouton Mettre à jour du launcher. `dist/` n'est pas versionné.
 - **Données** : catalogue fictif (`fixture: true`). Ne jamais présenter de compatibilité, de version ou de score comme réels.
   Pas de scraping Nexus ni d'analyse automatisée de leurs données (§12).
