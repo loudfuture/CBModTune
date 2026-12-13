@@ -16,6 +16,11 @@
       <label class="build">Version du jeu
         <select id="build-select" aria-label="Version du jeu cible"></select>
       </label>
+      <div class="upd" id="updater">
+        <span class="upd-msg" data-update-msg role="status" aria-live="polite"></span>
+        <span class="upd-ver" data-update-version hidden></span>
+        <button type="button" class="btn small" id="update-btn" data-update>Mettre à jour</button>
+      </div>
     </header>
     <main class="body" id="view"></main>
     <footer class="statusbar" id="statusbar"></footer>
