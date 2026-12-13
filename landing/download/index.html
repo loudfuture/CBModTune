@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Télécharger MEM · Cyberpunk 2077</title>
+<meta name="description" content="Le launcher qui choisit pour toi le meilleur combo de mods Cyberpunk 2077. Pour Windows 10 et 11.">
+<!-- Gabarit : scripts/build-web.sh garde les blocs « disponible » ou « absent »
+     selon que le zip existe, et remplace @VERSION@ et @TAILLE@.
+     Les captures (../img/) sont produites par scripts/screens.mjs. -->
+<link rel="stylesheet" href="../landing.css">
+</head>
+<body>
+<div class="wrap wide">
+  <header class="top">
+    <a class="logo" href="../">MEM</a>
+    <span class="game">Cyberpunk 2077</span>
+  </header>
+
+  <main class="pres">
+    <section class="hero">
+      <h1>Le launcher qui choisit pour toi le meilleur combo de mods Cyberpunk&nbsp;2077</h1>
+      <p class="lead">Tu dis ce que tu veux changer dans le jeu. MEM garde les mods qui vont bien ensemble, et il t'explique pourquoi il met les autres de côté.</p>
+
+      <!-- @disponible -->
+      <div class="download" id="download" data-state="disponible">
+        <a class="btn" id="download-zip" href="MEM-launcher-win-x64.zip" download>Télécharger MEM (zip, @TAILLE@)</a>
+        <p class="version">Version <strong id="version">@VERSION@</strong> · Windows 10 et 11, 64&nbsp;bits</p>
+      </div>
+      <!-- /@disponible -->
+      <!-- @absent -->
+      <div class="download" id="download" data-state="absent">
+        <p class="absent">Pas encore disponible</p>
+        <p class="version">Le launcher pour Windows arrive bientôt.</p>
+      </div>
+      <!-- /@absent -->
+      <p class="second"><a id="try-prototype" href="../prototype/">Essayer dans le navigateur</a>, sans rien installer.</p>
+    </section>
+
+    <section class="block">
+      <h2>Trop de mods, et on ne sait pas lesquels garder</h2>
+      <p class="say">Il existe des milliers de mods pour Cyberpunk 2077. Certains font la même chose, d'autres se disputent et peuvent casser le jeu. Difficile de savoir lesquels choisir.</p>
+    </section>
+
+    <section class="block">
+      <h2>MEM t'aide en 3 étapes</h2>
+      <ol class="howto">
+        <li><strong>Choisis ce que tu veux changer.</strong> Plus de vie dans les rues, des combats plus durs, une plus belle image.</li>
+        <li><strong>MEM active le combo parfait.</strong> Il garde les meilleurs mods et met les autres sur OFF, en disant pourquoi&nbsp;: moins bon, doublon, remplacé ou ne marche pas.</li>
+        <li><strong>Installe.</strong> Un seul bouton montre tout ce qu'il faut installer, et ce qui bloque.</li>
+      </ol>
+    </section>
+
+    <section class="block">
+      <h2>Ce que tu vois à l'écran</h2>
+
+      <div class="feature">
+        <div class="text">
+          <h3>Une page pour chaque partie du jeu</h3>
+          <p>Gens et gangs, personnages, combat, véhicules… Chaque page montre ses mods, cochés ou non, et combien de points chacun fait gagner.</p>
+          <p>À droite, «&nbsp;Ce qui change dans le jeu&nbsp;» compare avec le jeu de base, sur quatre niveaux&nbsp;: Rien, Basique, Boosté, Max.</p>
+        </div>
+        <figure><a href="../img/launcher-module.png"><img src="../img/launcher-module.png" width="1200" height="750" alt="Écran d'un module de MEM : à gauche la liste des mods avec leurs points, à droite ce qui change dans le jeu par rapport au jeu de base."></a></figure>
+      </div>
+
+      <div class="feature flip">
+        <div class="text">
+          <h3>Des listes toutes prêtes</h3>
+          <p>ESSENTIALS pour bien commencer, COMPLETE pour aller plus loin, Custom pour tout permettre.</p>
+          <p>Dans chaque liste, MEM n'allume que le meilleur combo. Le reste est visible, sur OFF, avec la raison.</p>
+        </div>
+        <figure><a href="../img/launcher-presets.png"><img src="../img/launcher-presets.png" width="1200" height="750" loading="lazy" alt="Onglet Presets de MEM : les offres ESSENTIALS, COMPLETE et Custom, puis les mods ON et OFF de la liste choisie."></a></figure>
+      </div>
+
+      <div class="feature">
+        <div class="text">
+          <h3>Une belle image, selon ta carte graphique</h3>
+          <p>Trois modes&nbsp;: Beau, Superbe et Spectaculaire. MEM regarde ta carte graphique et te conseille le bon.</p>
+          <p>Pour chaque mod, tu vois ce qu'il rend plus beau et ce qu'il coûte en fluidité.</p>
+        </div>
+        <figure><a href="../img/launcher-graphismes.png"><img src="../img/launcher-graphismes.png" width="1200" height="750" loading="lazy" alt="Écran Graphismes de MEM : les modes Beau, Superbe et Spectaculaire, les mods choisis et ce qui change à l'image."></a></figure>
+      </div>
+    </section>
+
+    <section class="block">
+      <h2>Il dit quand il ne sait pas</h2>
+      <ul class="plain say">
+        <li>Quand une information manque, MEM l'écrit au lieu de deviner.</li>
+        <li>Il ne dit jamais que deux mods marchent ensemble sans preuve.</li>
+        <li>Il te prévient quand deux mods se disputent, et il dit lequel passe avant l'autre.</li>
+      </ul>
+    </section>
+
+    <section class="block">
+      <h2>Les mises à jour en un clic</h2>
+      <p class="say">Pas besoin de revenir ici pour les mises à jour&nbsp;: le bouton Mettre à jour du launcher s'en occupe.</p>
+    </section>
+
+    <section class="block" id="installer">
+      <h2>Installer MEM en 3 étapes</h2>
+      <div class="cols">
+        <ol class="steps">
+          <li>Télécharge le fichier zip.</li>
+          <li>Dézippe-le&nbsp;: clic droit sur le fichier, puis «&nbsp;Extraire tout&nbsp;».</li>
+          <li>Ouvre le dossier et lance MEM.</li>
+        </ol>
+        <div>
+          <h3>Ce qu'il faut</h3>
+          <ul class="plain">
+            <li>Windows 10 ou Windows 11, en 64 bits.</li>
+            <li>WebView2. Il est déjà présent sur presque tous les PC Windows.</li>
+          </ul>
+        </div>
+      </div>
+      <!-- @disponible -->
+      <p class="again"><a class="btn" href="MEM-launcher-win-x64.zip" download>Télécharger MEM (zip, @TAILLE@)</a></p>
+      <!-- /@disponible -->
+      <!-- @absent -->
+      <p class="again absent">Pas encore disponible</p>
+      <!-- /@absent -->
+    </section>
+
+    <section class="block honest">
+      <h2>À savoir</h2>
+      <p class="say">MEM est un prototype. Les noms des mods sont vrais, mais les notes, les versions et les compatibilités sont inventées pour la démo. Il n'installe encore rien dans le jeu.</p>
+    </section>
+  </main>
+
+  <footer>
+    <span class="demo">Données inventées pour la démo</span>
+    <a href="../">Accueil</a>
+    <a href="../prototype/">Essayer dans le navigateur</a>
+  </footer>
+</div>
+</body>
+</html>
