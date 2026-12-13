@@ -1,7 +1,6 @@
 // MEM — interface web (phase 0). Toute la logique de décision vit dans
 // engine/engine.js ; ce fichier n'affiche que ce que le moteur calcule.
 import * as E from '../engine/engine.js';
-import { icon } from './icons.js';
 
 const STORE = 'mem.profile.v1';
 const UISTORE = 'mem.ui.v1';
@@ -48,7 +47,7 @@ function defaultProfile() {
   const p = {
     schema: PROFILE_SCHEMA, name: 'Profil démo', build: idx.cat.game.default_build,
     installed: [PINNED_DEFAULT], selection: [PINNED_DEFAULT], pinned: [PINNED_DEFAULT], excluded: [],
-    journal: [], snapshots: [], variants: {}, gpu: 'auto', gfxMode: null,
+    journal: [], variants: {}, gpu: 'auto', gfxMode: null,
   };
   profile = p;
   journal('création', 'Profil créé. AI Companions déclaré installé et épinglé.');
@@ -58,6 +57,7 @@ function defaultProfile() {
   return p;
 }
 
+// Les anciens profils peuvent contenir un champ « snapshots » (écran Évolution, retiré) : il est ignoré.
 function sanitizeProfile(p) {
   if (!p || p.schema !== PROFILE_SCHEMA) return null;
   const known = (a) => (Array.isArray(a) ? uniq(a.filter((id) => idx.mods.has(id))) : []);
@@ -67,7 +67,6 @@ function sanitizeProfile(p) {
     build: idx.cat.game.builds.includes(p.build) ? p.build : idx.cat.game.default_build,
     installed: known(p.installed), selection: known(p.selection), pinned: known(p.pinned), excluded: known(p.excluded),
     journal: Array.isArray(p.journal) ? p.journal.slice(0, 200) : [],
-    snapshots: Array.isArray(p.snapshots) ? p.snapshots.slice(0, 50) : [],
     preset: (idx.cat.presets ?? []).some((x) => x.id === p.preset) ? p.preset : null,
     variants: Object.fromEntries(Object.entries(p.variants ?? {}).filter(([id, v]) => (idx.mods.get(id)?.variants ?? []).some((x) => x.name === v))),
     gpu: ['normal', 'premium'].includes(p.gpu) ? p.gpu : 'auto',
@@ -171,7 +170,7 @@ function render() {
   const scrolls = {};
   document.querySelectorAll('[data-scroll]').forEach((el) => { scrolls[el.dataset.scroll] = el.scrollTop; });
   $('#side').innerHTML = sidebar();
-  const views = { profil: viewProfil, modules: viewModules, combinaisons: viewCombos, impact: viewImpact, evolution: viewEvolution };
+  const views = { profil: viewProfil, modules: viewModules, combinaisons: viewCombos, impact: viewImpact };
   $('#view').innerHTML = views[ui.tab]();
   $('#statusbar').innerHTML = statusbar();
   $('#build-select').value = profile.build;
@@ -183,7 +182,7 @@ function render() {
 }
 
 // ------------------------------------------------------------ barre latérale
-// Vue d'ensemble (impact global) + modules + Évolution ; Profil et Combinaisons en liens discrets.
+// Vue d'ensemble (impact global) + modules ; Profil et Combinaisons en liens discrets.
 function sidebar() {
   const cur = (on) => `aria-current="${on ? 'page' : 'false'}"`;
   const doms = idx.cat.domains.filter((d) => moduleIds(d.id).length).map((d) => `<button class="snav-i" data-nav-domain="${d.id}" ${cur(ui.tab === 'modules' && ui.domain === d.id)}><span class="lbl">${esc(d.label)}</span>${domainState(d)}</button>`).join('');
@@ -299,7 +298,7 @@ const DECISION_TONE = { conflit: 'bad', retenu: 'ok', ajoutable: 'active', incom
 const FIT_LABEL = { addable: 'ajoutable au combo', avoid: 'à éviter avec ce combo' };
 const STUDY_TONE = { 'Exceptionnelle': 'ok', 'Très forte': 'ok', 'Forte': 'ok', 'Bonne': 'plain', 'Moyenne': 'plain', 'Faible': 'muted', 'Dépassée': 'muted' };
 const studyTag = (m) => (m.study ? `<span class="study-t ${STUDY_TONE[m.study.innovation] ?? 'plain'}" title="${esc(`Innovation selon votre étude : ${m.study.value}`)}">${esc(m.study.innovation)}</span>` : '');
-const requiresText = (m) => (m.requires === null || m.requires === undefined ? 'dépendances non renseignées' : `requiert ${m.requires.map((f) => idx.cat.frameworks.find((x) => x.id === f)?.label ?? f).join(', ') || 'rien'}`);
+const requiresHtml = (m) => (m.requires === null || m.requires === undefined ? '<span class="warn">non renseignées</span>' : esc(m.requires.map((f) => idx.cat.frameworks.find((x) => x.id === f)?.label ?? f).join(', ') || 'aucune'));
 const chip = (id, cls = '') => `<button class="chip ${cls}" data-sheet="${id}" title="Fiche : ${esc(nm(id))}">${esc(nm(id))}</button>`;
 
 // Ce qui, dans la sélection, empêche l'installation : conflit confirmé entre deux mods cochés, version non prise en charge.
@@ -467,9 +466,12 @@ function viewModules() {
 // Note de VOTRE sélection dans ce module ; la note du combo recommandé en dessous si elle diffère.
 function scoreBlock(rec) {
   const s = E.moduleScore(idx, profile, ui.domain), r = rec?.main?.score;
-  const sub = !s ? 'sélection bloquée' : r && E.fmtScore(r) !== E.fmtScore(s) ? `recommandé : ${esc(E.fmtScore(r))}` : 'note du module';
-  return `<div class="mscore${s && s.low >= 70 ? ' good' : ''}" title="Note de démonstration, coefficients non calibrés : ni compatibilité ni stabilité">
-      <div><b>${s ? esc(E.fmtScore(s)) : '–'}</b><span>/100</span></div><small>${sub}</small></div>`;
+  const title = 'Note de démonstration, coefficients non calibrés : ni compatibilité ni stabilité';
+  // Sélection bloquée (conflit confirmé ou version) : pas de note du tout, et on le dit en toutes lettres.
+  if (!s) return `<div class="mscore blocked" title="${title}"><div><b>Note bloquée</b></div><small>à corriger : conflit ou version${r ? ` · recommandé : ${esc(E.fmtScore(r))}/100` : ''}</small></div>`;
+  const sub = r && E.fmtScore(r) !== E.fmtScore(s) ? `recommandé : ${esc(E.fmtScore(r))}` : 'note du module';
+  return `<div class="mscore${s.low >= 70 ? ' good' : ''}" title="${title}">
+      <div><b>${esc(E.fmtScore(s))}</b><span>/100</span></div><small>${sub}</small></div>`;
 }
 
 // La recommandation tient en une phrase, au-dessus de la liste qu'elle commente.
@@ -515,10 +517,10 @@ function modTable(rec) {
     const why = [state ? `<b>${state}</b>` : '', esc(d.text), m.study ? `votre étude : ${esc(m.study.innovation.toLowerCase())}` : ''].filter(Boolean).join(' · ');
     return `<tr class="mrow${sel ? ' sel' : ''}${inSel ? ' on' : ''}" data-select="${id}" tabindex="0" aria-selected="${sel}">
         <td class="c-check"><input type="checkbox" data-toggle="${id}" ${inSel ? 'checked' : ''} ${pinned ? 'disabled title="Épinglé"' : ''} aria-label="Choisir ${esc(m.name)}"></td>
-        <td class="c-mod"><span class="name">${esc(m.name)}</span>${pinned ? '<span class="pinmark">épinglé</span>' : ''}<span class="role">${esc(m.role)}</span></td>
+        <td class="c-mod"><button class="linkbtn name" data-sheet="${id}" title="Ouvrir la fiche">${esc(m.name)}</button>${pinned ? '<span class="pinmark">épinglé</span>' : ''}<span class="role">${esc(m.role)}</span></td>
         <td class="c-contrib">${contribBar(ui.domain, id)}</td>
         <td class="c-choice"><span class="st ${DECISION_TONE[d.decision]}" title="${esc(d.text)}">${esc(DECISION_LABEL[d.decision].toLowerCase())}</span></td>
-      </tr>${sel ? `<tr class="why-row"><td></td><td colspan="3">${why} · <button class="linkbtn" data-sheet="${id}">fiche</button></td></tr>` : ''}`;
+      </tr>${sel ? `<tr class="why-row"><td></td><td colspan="3">${why}</td></tr>` : ''}`;
   }).join('');
   return `<table class="mods"><thead><tr><th></th><th>Mod</th><th title="Points de note du module gagnés ou perdus avec ce mod">Apport</th><th>Statut</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
@@ -549,9 +551,11 @@ function alternativesHtml(rec) {
   return `<ul class="alts">${rec.alternatives.map((a, i) => {
     const added = a.mods.filter((x) => !rec.main.mods.includes(x)), removed = rec.main.mods.filter((x) => !a.mods.includes(x));
     const { gains, losses } = altGainText(rec, a.mods);
+    const diff = [added.length ? `+ ${esc(names(added))}` : '', removed.length ? `− ${esc(names(removed))}` : ''].filter(Boolean).join(', ');
+    const effect = [gains.length ? `gagne : ${esc(gains.join(', '))}` : '', losses.length ? `perd : ${esc(losses.join(', '))}` : ''].filter(Boolean).join(' ; ') || 'même couverture';
     return `<li><div class="chips">${a.mods.map((id) => chip(id)).join('<span class="plus">+</span>')}</div>
-      <div class="ad">${added.length ? `+ ${esc(names(added))} ` : ''}${removed.length ? `− ${esc(names(removed))} ` : ''}— ${gains.length ? `gagne : ${esc(gains.join(', '))}` : ''}${gains.length && losses.length ? ' ; ' : ''}${losses.length ? `perd : ${esc(losses.join(', '))}` : ''}${!gains.length && !losses.length ? 'même couverture' : ''} · note ${esc(E.fmtScore(a.score))}</div>
-      <div class="actions"><button class="btn small" data-compare-alt="${i}">Comparer</button><button class="btn small" data-apply="${i}" data-close-after>Appliquer à la sélection</button></div></li>`;
+      <div class="ad">${diff ? `${diff} · ` : ''}${effect} · note ${esc(E.fmtScore(a.score))}</div>
+      <div class="actions"><button class="btn small" data-apply="${i}" data-close-after>Appliquer à la sélection</button></div></li>`;
   }).join('')}</ul>`;
 }
 
@@ -570,7 +574,7 @@ function relItem(r, focus) {
   return `<li>
     <div class="pair">${esc(pair)}${outside.length ? ` ${tag('hors sélection', 'plain')}` : ''}</div>
     <div class="rel">${tag(k.label, KIND_TONE[r.kind])} ${esc(r.reason)}</div>
-    <div class="tech">Technique : ${tag(E.TECH[tech].label, E.TECH[tech].tone)} · preuve : ${r.evidence === 'demo-only' ? 'fictive' : esc(r.evidence ?? 'aucune')} · portée : ${esc((r.scope ?? []).map((c) => E.capLabel(idx, c).toLowerCase()).join(', ') || '—')}</div>
+    <div class="tech">Technique : ${tag(E.TECH[tech].label, E.TECH[tech].tone)} · preuve : ${r.evidence === 'demo-only' ? 'fictive' : esc(r.evidence ?? 'aucune')} · portée : ${esc((r.scope ?? []).map((c) => E.capLabel(idx, c).toLowerCase()).join(', ') || 'non précisée')}</div>
     ${r.kind === 'replaces' ? '<div class="hint">Remplacement fonctionnel : ne démontre pas à lui seul un conflit technique.</div>' : ''}
     ${r.kind === 'overlap' ? '<div class="hint">Recoupement : même mécanique, pas forcément incompatible.</div>' : ''}
   </li>`;
@@ -581,7 +585,6 @@ function sheetHtml(id) {
   const pinned = profile.pinned.includes(id), excluded = profile.excluded.includes(id), inSel = profile.selection.includes(id);
   const dom = m.domains.find((d) => recs[d]) ?? m.domains[0];
   const d = recs[dom]?.decisions.get(id);
-  const vs = { supported: tag('version déclarée (démo)', 'ok'), unknown: tag('prise en charge inconnue', 'warn'), unsupported: tag('version non prise en charge', 'bad') }[E.versionStatus(idx, id, profile.build)];
   const caps = m.claims.map((c) => `<li><span>${esc(E.capLabel(idx, c.cap))}</span><b class="${c.level === null ? 'unk' : ''}">${esc(E.levelLabel(c.level))}</b></li>`).join('');
   const scope = `<span class="seg" role="group" aria-label="Portée">
       <button data-scope="combo" aria-pressed="${ui.scope === 'combo'}">Avec la sélection</button>
@@ -602,17 +605,26 @@ function sheetHtml(id) {
     const rels = idx.relsByMod.get(id) ?? [];
     body = rels.length ? `<ul class="assoc">${rels.map((r) => relItem(r, id)).join('')}</ul>` : '<div class="empty">Aucune relation documentée. Technique : inconnue.</div>';
   }
+  const vs = { supported: 'déclarée prise en charge', unknown: '<span class="warn">prise en charge inconnue</span>', unsupported: '<span class="bad">non prise en charge</span>' }[E.versionStatus(idx, id, profile.build)];
+  const link = m.nexus_id
+    ? `<a href="https://www.nexusmods.com/cyberpunk2077/mods/${m.nexus_id}" target="_blank" rel="noopener noreferrer">page Nexus ↗</a>`
+    : '<span class="faint">sans lien Nexus (identifiant non renseigné)</span>';
   return `<div class="sheet-top">
-      <div>${d ? `<span class="choice ${DECISION_TONE[d.decision]}">${DECISION_LABEL[d.decision]}</span>${FIT_LABEL[d.fit] ? ` <b class="fit ${d.fit}">${FIT_LABEL[d.fit]}</b>` : ''} <span class="sheet-why">${esc(d.text)}</span>` : ''}</div>
-      <div class="sheet-meta">${esc(m.role)} · version ${esc(m.release.version)} · ${vs} · ${esc(requiresText(m))}${m.note ? ` · ${esc(m.note)}` : ''}</div>
-      ${m.visual ? `<div class="study"><span><b>Impact visuel ${m.visual.impact}/10</b>, ${esc(m.visual.improves)} · FPS ${esc(m.visual.fps)} · VRAM ${esc(vramOf(m.id) ?? m.visual.vram)} <span class="fict">(estimations)</span></span></div>` : ''}
-      ${m.study ? `<div class="study"><span><b>Votre étude</b> : innovation ${studyTag(m)}. ${esc(m.study.value)}</span></div>` : ''}
+      ${d ? `<p class="sheet-dec"><b class="${DECISION_TONE[d.decision]}">${DECISION_LABEL[d.decision]}</b>${FIT_LABEL[d.fit] ? `, <span class="fit ${d.fit}">${FIT_LABEL[d.fit]}</span>` : ''} · <span class="sheet-why">${esc(d.text)}</span></p>` : ''}
+      <p class="sheet-role">${esc(m.role)}</p>
+      <dl class="kv">
+        <dt>Version</dt><dd>${!m.release.version || m.release.version === 'DEMO' ? 'non renseignée' : esc(m.release.version)} · jeu ${esc(profile.build)} : ${vs} <span class="faint">(données de démonstration)</span></dd>
+        <dt>Dépendances</dt><dd>${requiresHtml(m)}</dd>
+        ${m.visual ? `<dt>Visuel</dt><dd>impact ${m.visual.impact}/10, ${esc(m.visual.improves)} · FPS ${esc(m.visual.fps)} · VRAM ${esc(vramOf(m.id) ?? m.visual.vram)} <span class="faint">(estimations)</span></dd>` : ''}
+        ${m.study ? `<dt>Votre étude</dt><dd>innovation ${studyTag(m)}. ${esc(m.study.value)}</dd>` : ''}
+        ${m.note ? `<dt>Note</dt><dd>${esc(m.note)}</dd>` : ''}
+        <dt>Lien</dt><dd>${link}</dd>
+      </dl>
       <ul class="capl">${caps}</ul>
       <div class="row-actions">
-        <button class="btn small" data-toggle-sheet="${id}" ${pinned ? 'disabled' : ''}>${inSel ? 'Retirer de la sélection' : 'Proposer'}</button>
+        <button class="btn small" data-toggle-sheet="${id}" ${pinned ? 'disabled' : ''}>${inSel ? 'Retirer de la sélection' : 'Ajouter à la sélection'}</button>
         <button class="btn small" data-pin="${id}">${pinned ? 'Désépingler' : 'Épingler'}</button>
         <button class="btn small" data-exclude="${id}" ${pinned ? 'disabled' : ''}>${excluded ? 'Réintégrer' : 'Exclure'}</button>
-        ${m.nexus_id ? `<a class="btn small" href="https://www.nexusmods.com/cyberpunk2077/mods/${m.nexus_id}" target="_blank" rel="noopener noreferrer">Page Nexus ↗</a>` : tag('mod d\'exemple, sans page', 'warn')}
       </div></div>
     <h3 class="sub">Associations ${scope}</h3>${body}`;
 }
@@ -667,50 +679,34 @@ function costOf(ids) {
   return { low: known, high: known + 0.5 * unk, unknown: unk, maint: mods.reduce((a, m) => a + (m.maintenance ?? 0), 0) };
 }
 
-function compareView(labelA, A, labelB, B) {
-  const cmp = E.compare(idx, A, B);
-  const capsShown = cmp.rows.filter((r) => !idx.caps.get(r.cap).anchor_only);
-  const changed = capsShown.filter((r) => r.direction !== 'same');
-  const same = capsShown.filter((r) => r.direction === 'same');
-  const lv = (x) => (x.level === null ? `non évalué (${E.levelLabel(x.low)}–${E.levelLabel(x.high)})` : E.levelLabel(x.level));
-  const dirTag = { up: tag('gain', 'ok'), down: tag('perte', 'warn'), unknown: tag('incertain', 'warn') };
-  const ca = costOf(A), cb = costOf(B);
-  const ua = E.pairsOf(idx, A).filter((p) => p.tech !== 'tested_compatible' && p.tech !== 'author_declared_compatible').length;
-  const ub = E.pairsOf(idx, B).filter((p) => p.tech !== 'tested_compatible' && p.tech !== 'author_declared_compatible').length;
-  const replaced = cmp.removed.flatMap((r) => (idx.relsByMod.get(r) ?? []).filter((x) => x.kind === 'replaces' && x.direction !== r && B.includes(x.direction)).map((x) => `${nm(x.direction)} remplace ${nm(r)}`));
-  return `<div class="cols2">
-      <div><h3 style="margin:0 0 4px;font-size:12px;color:var(--muted)">${esc(labelA)}</h3><div>${esc(names(A)) || '<span class="empty">aucun mod</span>'}</div></div>
-      <div><h3 style="margin:0 0 4px;font-size:12px;color:var(--muted)">${esc(labelB)}</h3><div>${esc(names(B)) || '<span class="empty">aucun mod</span>'}</div></div>
-    </div>
-    <dl class="kv" style="margin-top:12px">
-      <dt>Ajoute</dt><dd>${esc(names(cmp.added)) || '—'}</dd>
-      <dt>Retire</dt><dd>${esc(names(cmp.removed)) || '—'}</dd>
-      <dt>Remplace</dt><dd>${esc(replaced.join(' ; ')) || '—'}</dd>
-      <dt>Coût technique</dt><dd>${esc(range(ca.low, ca.high, dec2))} → ${esc(range(cb.low, cb.high, dec2))}${cb.unknown ? ` (${cb.unknown} coût${cb.unknown > 1 ? 's' : ''} inconnu${cb.unknown > 1 ? 's' : ''})` : ''} · maintenance ${dec2(ca.maint)} → ${dec2(cb.maint)}</dd>
-      <dt>Paires sans preuve</dt><dd>${ua} → ${ub}</dd>
-    </dl>
-    <table class="t"><thead><tr><th>Mécanique</th><th>Domaine</th><th>${esc(labelA)}</th><th>${esc(labelB)}</th><th>Évolution</th></tr></thead><tbody>
-      ${changed.map((r) => `<tr><td>${esc(E.capLabel(idx, r.cap))}</td><td>${esc(idx.domains.get(idx.caps.get(r.cap).domain)?.label ?? '')}</td><td>${esc(lv(r.before))}</td><td>${esc(lv(r.after))}</td><td>${dirTag[r.direction]}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Aucune mécanique modifiée.</td></tr>'}
-    </tbody></table>
-    <details style="margin-top:8px"><summary>Inchangées : ${same.length} mécaniques (dont la campagne principale)</summary>
-      <div style="color:var(--muted);margin-top:4px">${esc(same.map((r) => E.capLabel(idx, r.cap)).join(', '))}, Campagne principale.</div></details>`;
-}
-
 // Installer = ce que l'utilisateur a choisi, et c'est tout. Le prototype web n'écrit rien dans le jeu :
 // la liste est affichée, exportable, et peut être marquée comme installée (simulation).
 function openPlan() {
   const plan = E.preparePlan(idx, profile);
-  const toInstall = plan.actions.filter((a) => a.type !== 'retirer');
-  const toRemove = plan.actions.filter((a) => a.type === 'retirer');
   const blk = selectionBlockers();
-  const mark = (a) => (blk.has(a.mod) ? icon('x', 'bad') : icon('check', 'ok'));
-  const bad = (a) => (blk.has(a.mod) ? ` ${tag(blk.get(a.mod).kind === 'conflit' ? 'conflit' : `incompatible ${plan.build}`, 'bad')}` : '') + (a.mod.startsWith('demo:') ? ` ${tag('exemple fictif', 'muted')}` : '');
+  // Ce qui bloque d'abord, puis par ordre alphabétique.
+  const byName = (x, y) => (blk.has(y.mod) - blk.has(x.mod)) || x.name.localeCompare(y.name, 'fr');
+  const toAdd = plan.actions.filter((a) => a.type === 'ajouter').sort(byName);
+  const toKeep = plan.actions.filter((a) => a.type === 'conserver').sort(byName);
+  const toRemove = plan.actions.filter((a) => a.type === 'retirer').sort(byName);
+  // Une seule marque visible : le rouge, en toutes lettres, pour ce qui bloque l'installation.
+  const meta = (a) => {
+    const v = E.variantOf(idx, a.mod, profile.variants);
+    const parts = [
+      v ? esc(v.name) : '',
+      idx.mods.get(a.mod).nexus_id ? '' : 'sans lien Nexus',
+    ].filter(Boolean);
+    return (blk.has(a.mod) ? `<span class="bad">bloquant : ${esc(blk.get(a.mod).text)}</span>` : '') +
+      (parts.length ? `<span class="faint">${parts.join(' · ')}</span>` : '');
+  };
+  const item = (a) => `<li class="${blk.has(a.mod) ? 'blk' : ''}"><span class="iname">${esc(a.name)}</span>${meta(a)}</li>`;
   const body = `<p class="lead">Prototype web : rien n'est téléchargé ni écrit dans le jeu. Voici ce qui serait installé.</p>
-    ${plan.blocking.length ? `<div class="notice bad"><b>À corriger avant d'installer :</b><ul style="margin:4px 0 0;padding-left:18px">${plan.blocking.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></div>` : ''}
-    <h3 class="sub">Mods (${toInstall.length})</h3>
-    <ul class="inst">${toInstall.map((a) => `<li>${mark(a)}<span>${esc(a.name)}</span>${E.variantOf(idx, a.mod, profile.variants) ? ` ${tag(E.variantOf(idx, a.mod, profile.variants).name, 'plain')}` : ''}${bad(a)}</li>`).join('') || '<li class="empty">Aucun mod choisi.</li>'}</ul>
-    ${toRemove.length ? `<h3 class="sub">Retirés (${toRemove.length})</h3><ul class="inst">${toRemove.map((a) => `<li>${icon('minus')}<span>${esc(a.name)}</span></li>`).join('')}</ul>` : ''}
-    ${plan.frameworks.length ? `<h3 class="sub">Installés avec (dépendances)</h3><p class="deps">${plan.frameworks.map((f) => esc(f.label)).join(' · ')}</p>` : ''}`;
+    ${plan.blocking.length ? `<div class="notice bad"><b>À corriger avant d'installer</b><ul>${plan.blocking.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></div>` : ''}
+    ${toAdd.length || !toKeep.length ? `<h3 class="sub">À installer <span>${toAdd.length}</span></h3>
+    <ul class="inst">${toAdd.map(item).join('') || `<li class="empty">${toKeep.length ? 'Rien de nouveau.' : 'Aucun mod choisi.'}</li>`}</ul>` : ''}
+    ${toKeep.length ? `<h3 class="sub">Déjà installés <span>${toKeep.length}</span></h3><ul class="inst">${toKeep.map(item).join('')}</ul>` : ''}
+    ${toRemove.length ? `<h3 class="sub">Retirés <span>${toRemove.length}</span></h3><ul class="inst">${toRemove.map((a) => `<li><span class="iname">${esc(a.name)}</span></li>`).join('')}</ul>` : ''}
+    ${plan.frameworks.length ? `<h3 class="sub">Installés avec <span>dépendances</span></h3><p class="deps">${plan.frameworks.map((f) => esc(f.label)).join(', ')}</p>` : ''}`;
   const foot = `<button class="btn" data-export-plan>Exporter la liste</button>
     <button class="btn primary" data-commit-profile ${plan.blocking.length ? 'disabled title="Corrigez d\'abord les points bloquants"' : ''}>Marquer comme installé</button>`;
   openModal('Installer la sélection', body, foot);
@@ -719,56 +715,73 @@ function openPlan() {
 // ------------------------------------------------------------ autres onglets
 
 function viewProfil() {
-  const list = (ids, action, label) => ids.length ? `<ul class="list-plain">${ids.map((id) => `<li>${esc(nm(id))}${action ? ` <button class="btn small" data-${action}="${id}">${label}</button>` : ''}</li>`).join('')}</ul>` : '<div class="empty">Aucun.</div>';
+  const list = (ids, action, label) => (ids.length
+    ? `<ul class="names">${ids.map((id) => `<li><span>${esc(nm(id))}</span>${action ? `<button class="linkbtn" data-${action}="${id}">${label}</button>` : ''}</li>`).join('')}</ul>`
+    : '<p class="empty">Aucun.</p>');
+  const count = (a) => `<span>${a.length}</span>`;
+  const presetItems = presets().map((pr) => {
+    const on = activePreset()?.id === pr.id;
+    return `<li class="${on ? 'on' : ''}">
+        <div class="ptop"><b>${esc(pr.name)}</b>${on ? '<span class="active">actif</span>' : ''}<button class="btn small" data-preset="${esc(pr.id)}">${on ? 'Réappliquer' : 'Appliquer'}</button></div>
+        ${pr.description ? `<p>${esc(pr.description)}</p>` : ''}
+        <p class="faint">${pr.mods.length} mods : ${esc(pr.mods.map(nm).join(', '))}</p></li>`;
+  }).join('');
   return `<div class="page">
-    <h1>Profil</h1>
-    <p class="lead">Le profil conserve vos intentions, mods épinglés, exclusions, votre sélection et l'historique de vos décisions. Il est stocké dans ce navigateur. Exportez-le pour le garder ailleurs.</p>
-    <div class="grid2">
-      <div>
-        <h3>Identité</h3>
-        <label>Nom <input type="text" id="profile-name" value="${esc(profile.name)}" maxlength="60"></label>
-        <p class="lead" style="margin-top:8px">Version du jeu cible : <b>${esc(profile.build)}</b> (modifiable en haut à droite). La détection réelle de l'installation n'existe pas dans cette version web.</p>
-        <h3>Profil actuel (déclaré installé)</h3>${list(profile.installed)}
-        <h3>Épinglés</h3>${list(profile.pinned, 'pin', 'Désépingler')}
-        <h3>Exclus</h3>${list(profile.excluded, 'exclude', 'Réintégrer')}
-      </div>
-      <div>
-        <h3>Presets</h3>
-        ${presets().map((pr) => `<div class="notice info"><b style="color:var(--text)">${esc(pr.name)}</b> ${activePreset()?.id === pr.id ? tag('actif', 'ok') : ''}. ${esc(pr.description ?? '')} Le preset fixe la liste des mods disponibles ; le moteur choisit automatiquement les combos parmi eux.
-          <div style="margin-top:4px">${esc(names(pr.mods))}</div>
-          <div class="row-actions"><button class="btn small" data-preset="${esc(pr.id)}">Appliquer ${esc(pr.name)}</button></div></div>`).join('') || '<div class="empty">Aucun preset.</div>'}
-        <h3>Sauvegarde</h3>
-        <div class="row-actions">
-          <button class="btn" data-export-profile>Exporter le profil (JSON)</button>
-          <label class="btn">Importer… <input type="file" id="import-file" accept="application/json,.json" hidden></label>
-          <button class="btn" data-reset>Réinitialiser la démo</button>
-        </div>
-        <h3>Journal des décisions</h3>
-        ${profile.journal.length ? `<table class="t"><thead><tr><th>Date</th><th>Type</th><th>Décision</th></tr></thead><tbody>${profile.journal.slice(0, 60).map((j) => `<tr><td class="num">${esc(fmtDate(j.date))}</td><td>${esc(j.type)}</td><td>${esc(j.text)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Vide.</div>'}
-      </div>
+    <header class="mhead"><div><h1>Profil</h1><p>Stocké dans ce navigateur : sélection, épinglés, exclusions et journal des décisions.</p></div>
+      <div class="actions-group" role="group" aria-label="Sauvegarde du profil">
+        <button class="btn small" data-export-profile>Exporter (JSON)</button>
+        <label class="btn small">Importer <input type="file" id="import-file" accept="application/json,.json" hidden></label>
+        <button class="btn small" data-reset>Réinitialiser</button>
+      </div></header>
+    <div class="mlayout">
+      <section class="sec">
+        <h2>Identité</h2>
+        <dl class="kv">
+          <dt><label for="profile-name">Nom</label></dt><dd><input type="text" id="profile-name" value="${esc(profile.name)}" maxlength="60"></dd>
+          <dt>Version du jeu</dt><dd>${esc(profile.build)} <span class="faint">(modifiable en haut)</span></dd>
+          <dt>Installation</dt><dd class="faint">non détectée dans la version web</dd>
+        </dl>
+        <h2 class="h2b">Déclarés installés ${count(profile.installed)}</h2>${list(profile.installed)}
+        <h2 class="h2b">Épinglés ${count(profile.pinned)}</h2>${list(profile.pinned, 'pin', 'désépingler')}
+        <h2 class="h2b">Exclus ${count(profile.excluded)}</h2>${list(profile.excluded, 'exclude', 'réintégrer')}
+      </section>
+      <section class="sec">
+        <h2>Presets</h2>
+        <p class="note">Un preset fixe la liste des mods disponibles ; le moteur choisit les combos parmi eux.</p>
+        ${presetItems ? `<ul class="plist">${presetItems}</ul>` : '<p class="empty">Aucun preset.</p>'}
+        <h2 class="h2b">Journal des décisions</h2>
+        ${profile.journal.length ? `<table class="t journal"><tbody>${profile.journal.slice(0, 60).map((j) => `<tr><td class="jwhen">${esc(fmtDate(j.date))}<span>${esc(j.type)}</span></td><td>${esc(j.text)}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">Vide.</p>'}
+      </section>
     </div></div>`;
 }
 
-function domainChips() {
-  return `<div class="row-actions">${intentDomains().filter((d) => recs[d.id]).map((d) => `<button class="btn small ${d.id === ui.domain ? 'primary' : ''}" data-domain="${d.id}">${esc(d.module)}</button>`).join('')}</div>`;
-}
-
 function viewCombos() {
-  if (!recs[ui.domain]) ui.domain = intentDomains()[0].id;
-  const rec = recs[ui.domain];
+  if (!recs[ui.domain]) ui.domain = intentDomains().find((d) => recs[d.id]).id;
+  const rec = recs[ui.domain], dom = idx.domains.get(ui.domain);
+  const sel = profile.selection.filter((id) => moduleIds(ui.domain).includes(id));
   const excl = [...rec.excluded].map(([id, x]) => `${nm(id)} (${x.text})`);
-  const status = (e) => (e === rec.main ? tag('retenu', 'ok') : rec.alternatives.includes(e) ? tag('alternative', 'warn') : tag('non dominé', 'plain'));
+  const picker = `<label class="msel">Module <select id="combo-domain" aria-label="Module">${intentDomains().filter((d) => recs[d.id]).map((d) => `<option value="${d.id}" ${d.id === ui.domain ? 'selected' : ''}>${esc(d.module)}</option>`).join('')}</select></label>`;
+  const status = (e) => [e === rec.main ? '<span class="ok">recommandé</span>' : rec.alternatives.includes(e) ? 'alternative' : '', sameSet(sel, e.mods) ? '<span class="active">votre sélection</span>' : ''].filter(Boolean).join(', ');
+  const rows = rec.front.map((e, i) => {
+    const cur = sameSet(sel, e.mods);
+    return `<tr class="${cur ? 'cur' : ''}">
+      <td class="c-combo">${esc(names(e.mods) || 'aucun mod (jeu de base)')}</td>
+      <td class="num strong">${esc(E.fmtScore(e.score))}</td>
+      <td class="num">${esc(range(e.C.low, e.C.high, dec2))}</td>
+      <td class="num axis">${esc(range(e.D.low, e.D.high, dec2))}</td><td class="num axis">${dec2(e.E)}</td><td class="num axis">${dec2(e.R)}</td><td class="num axis">${dec2(e.M)}</td><td class="num axis">${esc(range(e.P.low, e.P.high, dec2))}</td>
+      <td class="c-status">${status(e)}</td>
+      <td class="c-act">${cur ? '' : `<button class="linkbtn" data-apply-front="${i}">Appliquer</button>`}</td></tr>`;
+  }).join('');
   return `<div class="page">
-    <h1>Combinaisons : ${esc(idx.domains.get(ui.domain).module)}</h1>
-    ${domainChips()}
-    <p class="lead">${rec.evaluated} combinaisons évaluées par recherche ${rec.optimal ? 'exhaustive (optimum garanti sur ce catalogue)' : 'bornée (optimum non garanti)'}. ${rec.skippedConflicts.length} écartées pour conflit confirmé. Seules les combinaisons <b>non dominées</b> (frontière de Pareto) sont listées : aucune autre ne fait mieux sur tous les axes à la fois.${excl.length ? ` Hors course : ${esc(excl.join(' ; '))}.` : ''}</p>
-    <table class="t"><thead><tr><th>Combo</th><th>Mods</th><th title="Couverture de l'objectif">C</th><th title="Profondeur / exposition">D</th><th title="Solidité des preuves">E</th><th title="Redondance résiduelle">R</th><th title="Maintenance">M</th><th title="Coût technique">P</th><th>Note démo</th><th>Statut</th><th></th></tr></thead><tbody>
-    ${rec.front.map((e, i) => `<tr class="${e === rec.main ? 'main' : ''}"><td>${esc(names(e.mods) || 'aucun mod (vanilla)')}</td><td class="num">${e.mods.length}</td>
-      <td class="num">${esc(range(e.C.low, e.C.high, dec2))}</td><td class="num">${esc(range(e.D.low, e.D.high, dec2))}</td><td class="num">${dec2(e.E)}</td><td class="num">${dec2(e.R)}</td><td class="num">${dec2(e.M)}</td><td class="num">${esc(range(e.P.low, e.P.high, dec2))}</td>
-      <td class="num">${esc(E.fmtScore(e.score))}</td><td>${status(e)}</td>
-      <td><button class="btn small" data-apply-front="${i}">Appliquer</button></td></tr>`).join('')}
-    </tbody></table>
-    <p class="legend">Note = 100 × (0,65·C + 0,20·D + 0,15·E − 0,15·R − 0,10·M − 0,10·P), bornée. Coefficients non calibrés. Valeurs en fourchette quand une donnée est inconnue. Données de démonstration fictives.</p>
+    <header class="mhead"><div><h1>Combinaisons</h1><p>${esc(dom.module)} : les combinaisons qu'aucune autre ne bat sur tous les axes à la fois.</p></div>${picker}</header>
+    <p class="note">${rec.evaluated} combinaisons évaluées, recherche ${rec.optimal ? 'exhaustive' : 'bornée (optimum non garanti)'}${rec.skippedConflicts.length ? `, ${rec.skippedConflicts.length} écartées pour conflit confirmé` : ''}. <button class="linkbtn" data-open-module="${ui.domain}">Ouvrir le module ${esc(dom.module)}</button></p>
+    <div class="tscroll"><table class="t combos"><thead><tr>
+      <th>Combinaison</th><th class="num" title="Note de démonstration sur 100, coefficients non calibrés">Note</th>
+      <th class="num" title="Couverture de l'objectif">C</th><th class="num axis" title="Profondeur / exposition">D</th><th class="num axis" title="Solidité des preuves">E</th><th class="num axis" title="Redondance résiduelle">R</th><th class="num axis" title="Maintenance">M</th><th class="num axis" title="Coût technique">P</th>
+      <th></th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${excl.length ? `<p class="note">Hors course : ${esc(excl.join(' ; '))}.</p>` : ''}
+    <p class="legend">C couverture de l'objectif · D profondeur · E solidité des preuves · R redondance · M maintenance · P coût technique.<br>
+      Note = 100 × (0,65·C + 0,20·D + 0,15·E − 0,15·R − 0,10·M − 0,10·P), bornée. Coefficients non calibrés, fourchettes quand une donnée manque. Données de démonstration fictives.</p>
   </div>`;
 }
 
@@ -789,38 +802,6 @@ function viewImpact() {
     </div></div>`;
 }
 
-function viewEvolution() {
-  const snap = profile.snapshots[0];
-  let body;
-  if (!snap) {
-    body = `<div class="notice info">Aucun snapshot. Pour en créer un : <b>Installer la sélection</b>, puis <b>Marquer comme installé</b>. Au retour, cet écran ne montrera que les changements utiles à ce profil.</div>`;
-  } else {
-    const sameCatalog = snap.catalog_version === idx.cat.catalog_version;
-    const changes = intentDomains().map((d) => {
-      const rec = recs[d.id];
-      const was = snap.mods.filter((id) => moduleIds(d.id).includes(id));
-      if (!rec?.main || sameSet(was, rec.main.mods)) return null;
-      const cmp = E.compare(idx, snap.mods, uniq([...snap.mods.filter((x) => !moduleIds(d.id).includes(x)), ...rec.main.mods]), d.intent.caps.map((c) => c.cap));
-      const g = cmp.gains.map((r) => E.capLabel(idx, r.cap).toLowerCase());
-      const l = cmp.losses.map((r) => E.capLabel(idx, r.cap).toLowerCase());
-      return `<li><div class="pair">${esc(d.module)} — changement possible</div>
-        <div class="rel">${esc(names(was) || 'aucun mod')} → ${esc(names(rec.main.mods))}</div>
-        <div class="tech">${g.length ? `gagne : ${esc(g.join(', '))}` : ''}${g.length && l.length ? ' ; ' : ''}${l.length ? `perd : ${esc(l.join(', '))}` : ''}${!g.length && !l.length ? 'même couverture, autre compromis' : ''}</div>
-        <div class="row-actions"><button class="btn small" data-evo-compare="${d.id}">Comparer</button></div></li>`;
-    }).filter(Boolean);
-    body = `<dl class="kv"><dt>Dernier snapshot</dt><dd>${esc(fmtDate(snap.date))} · jeu ${esc(snap.build)} · ${snap.mods.length} mods</dd>
-        <dt>Catalogue</dt><dd>${esc(snap.catalog_version)} ${sameCatalog ? tag('identique', 'plain') : tag('modifié depuis', 'warn')}</dd>
-        <dt>Moteur</dt><dd>${esc(snap.engine_version)}</dd></dl>
-      ${sameCatalog ? '<div class="notice info">Catalogue inchangé depuis le snapshot : aucune nouvelle sortie à analyser.</div>' : ''}
-      <h3>Changements pertinents pour ce profil</h3>
-      ${changes.length ? `<ul class="assoc">${changes.join('')}</ul>` : '<div class="empty">Aucun : les combos retenus correspondent au snapshot. Les mods épinglés restent en place.</div>'}
-      <p class="legend">Rien n'est remplacé sans validation. Les changements proviennent de la version du jeu, de vos préférences ou du catalogue.</p>
-      <h3>Snapshots</h3><table class="t"><thead><tr><th>Date</th><th>Jeu</th><th>Mods</th><th>Catalogue</th></tr></thead><tbody>
-      ${profile.snapshots.map((s) => `<tr><td class="num">${esc(fmtDate(s.date))}</td><td>${esc(s.build)}</td><td>${esc(names(s.mods))}</td><td>${esc(s.catalog_version)}</td></tr>`).join('')}</tbody></table>`;
-  }
-  return `<div class="page"><h1>Évolution</h1><p class="lead">Retour après plusieurs mois : seulement ce qui change pour votre profil, sans relire le catalogue.</p>${body}</div>`;
-}
-
 // ------------------------------------------------------------ événements
 
 function onClick(e) {
@@ -839,7 +820,7 @@ function onClick(e) {
   if (ds.mode) { applyMode(ds.mode); return update(); }
   if (ds.setVariant) { profile.variants[ds.setVariant] = ds.value; journal('graphismes', `${nm(ds.setVariant)} : variante ${ds.value}.`); return update(); }
   if (ds.navDomain) { ui.tab = 'modules'; ui.domain = ds.navDomain; save(); return render(); }
-  if (ds.domain) { ui.domain = ds.domain; save(); return render(); }
+  if (ds.openModule) { ui.tab = 'modules'; ui.domain = ds.openModule; save(); return render(); }
   if (ds.scope) { ui.scope = ds.scope; save(); return render(); }
   if (ds.sheet) return openSheet(ds.sheet);
   if (ds.toggleSheet) {
@@ -871,37 +852,20 @@ function onClick(e) {
     return update();
   }
   if (ds.applyFront !== undefined) { applyCombo(ui.domain, recs[ui.domain].front[+ds.applyFront].mods); ui.tab = 'modules'; return update(); }
-  if (ds.compareAlt !== undefined) {
-    const rec = recs[ui.domain], a = rec.alternatives[+ds.compareAlt];
-    return openModal('Comparer : combo retenu / alternative', compareView('Combo retenu', uniq([...rec.fixed, ...rec.main.mods]), 'Alternative', uniq([...rec.fixed, ...a.mods])),
-      `<button class="btn primary" data-apply="${ds.compareAlt}" data-close-after>Appliquer l'alternative</button>`);
-  }
-  if ('compareSel' in ds) {
-    const rec = recs[ui.domain];
-    return openModal('Comparer : combo retenu / ma sélection', compareView('Combo retenu', uniq([...rec.fixed, ...rec.main.mods]), 'Ma sélection', profile.selection));
-  }
-  if (ds.evoCompare) {
-    const d = ds.evoCompare, snap = profile.snapshots[0], rec = recs[d];
-    const after = uniq([...snap.mods.filter((x) => !moduleIds(d).includes(x)), ...rec.main.mods]);
-    return openModal(`Évolution — ${idx.domains.get(d).module}`, compareView('Snapshot', snap.mods, 'Combo retenu aujourd\'hui', after),
-      `<button class="btn primary" data-evo-apply="${d}">Appliquer à la sélection</button>`);
-  }
-  if (ds.evoApply) { applyCombo(ds.evoApply, recs[ds.evoApply].main.mods); $('#modal').close(); return update(); }
   if (ds.preset) { applyPreset(ds.preset); return update(); }
   if ('plan' in ds) return openPlan();
   if ('exportPlan' in ds) return download(`mem-plan-${profile.build}.json`, { ...E.preparePlan(idx, profile), variants: profile.variants });
   if ('commitProfile' in ds) {
     const before = [...profile.installed];
     profile.installed = [...profile.selection];
-    profile.snapshots.unshift({ date: now(), build: profile.build, mods: [...profile.selection], pinned: [...profile.pinned], catalog_version: idx.cat.catalog_version, engine_version: E.ENGINE_VERSION });
     const cmp = E.compare(idx, before, profile.installed, []);
-    journal('installation', `Marqué comme installé (simulation, aucun fichier modifié) : +${cmp.added.length} / −${cmp.removed.length}. Snapshot créé.`);
+    journal('installation', `Marqué comme installé (simulation, aucun fichier modifié) : +${cmp.added.length} / −${cmp.removed.length}.`);
     $('#modal').close();
     return update();
   }
   if ('exportProfile' in ds) return download(`mem-profil-${profile.name.replace(/\W+/g, '-')}.json`, { ...profile, exported_at: now(), catalog_version: idx.cat.catalog_version });
   if ('reset' in ds) {
-    if (!confirm('Réinitialiser le profil de démonstration ? Le journal et les snapshots seront perdus.')) return;
+    if (!confirm('Réinitialiser le profil de démonstration ? Le journal sera perdu.')) return;
     profile = defaultProfile();
     return update();
   }
@@ -934,6 +898,7 @@ function onChange(e) {
     journal('graphismes', `${nm(e.target.dataset.variant)} : variante ${e.target.value}.`);
     return update();
   }
+  if (e.target.id === 'combo-domain') { ui.domain = e.target.value; save(); return render(); }
   if (e.target.id === 'gpu-select') { profile.gpu = e.target.value; return update(); }
   if (e.target.id === 'build-select') {
     profile.build = e.target.value;
