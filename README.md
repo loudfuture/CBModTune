@@ -50,7 +50,6 @@ Aucune étape de build : HTML, CSS et modules ES servis tels quels.
 site/
   index.html, css/app.css
   js/main.js              interface : affiche, ne calcule pas
-  js/icons.js             icônes fonctionnelles (fenêtre d'installation)
   engine/engine.js        moteur pur (couverture, score, Pareto, explications, plan)
   data/catalog.demo.json  catalogue fictif — fixture: true
 tests/engine.test.mjs     tests d'acceptation (§17)

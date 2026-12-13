@@ -12,7 +12,7 @@ Colonnes des tableaux : **Oblig.** = le code lit le champ sans valeur par défau
 | Clé | Type | Oblig. | Sens | Validation |
 |---|---|---|---|---|
 | `fixture` | booléen | oui | `true` = démonstration : déploiement interdit (`preparePlan` renvoie `deployAllowed: false`). | doit être un booléen |
-| `catalog_version` | chaîne | oui | version du catalogue, recopiée dans le journal, les snapshots et le plan. | aucune |
+| `catalog_version` | chaîne | oui | version du catalogue, recopiée dans le journal et le plan. | aucune |
 | `notice` | chaîne | non | avertissement lisible sur la nature fictive des données. Non affiché par l'interface. | aucune |
 | `game` | objet | oui | `id`, `name`, `builds[]` (versions proposées dans le sélecteur), `default_build`. | aucune |
 | `frameworks[]` | liste | oui | `id`, `label` : dépendances techniques citées par `mods[].requires`. | aucune |
@@ -208,6 +208,6 @@ retenus de chaque module, jusqu'à stabilité). Les modifications manuelles ult�
 
 `schema: 1`, `name`, `build`, `installed[]` (profil actuel déclaré), `selection[]` (proposition), `pinned[]`, `excluded[]`,
 `preset` (id ou null), `variants` (`{modId: nom de variante}`), `gpu` (`auto` / `normal` / `premium`), `gfxMode` (id de mode ou null),
-`journal[]` `{date, type, text, catalog_version, engine_version}`, `snapshots[]` `{date, build, mods, pinned, catalog_version, engine_version}`.
+`journal[]` `{date, type, text, catalog_version, engine_version}`. (`snapshots[]`, présent dans d'anciens profils, est ignoré.)
 À l'import, les ids inconnus du catalogue, les variantes inexistantes et les valeurs hors liste sont écartés.
 L'état d'affichage (onglet, module, portée de l'inspecteur) est rangé à part, dans `mem.ui.v1`.

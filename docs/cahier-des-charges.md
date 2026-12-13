@@ -430,17 +430,16 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
    point ambre si la sélection diffère de la recommandation. Profil (le lien porte le nom du profil) et Combinaisons
    sont des liens discrets en bas. La barre du haut ne garde que le drapeau « données fictives », le preset et la version du jeu.
 2. **Référence unique : le jeu vanilla** (§4.B, §17 « Changer baseline ») : le Delta Stats compare toujours la sélection
-   au jeu sans mod. Le choix « profil actuel / vanilla » est supprimé. Seule la fenêtre Alternatives garde un bouton
-   « Comparer » (combo retenu contre une alternative).
+   au jeu sans mod. Le choix « profil actuel / vanilla » est supprimé, ainsi que tout bouton « Comparer » (la fenêtre
+   Alternatives dit en une ligne ce que chaque alternative change, gagne ou perd).
 3. **Un seul bouton « Installer la sélection »** (§4 schéma, §4.F, §5 étape 6) au lieu de « Comparer » et « Préparer le plan ».
    La fenêtre liste les mods (avec variante), les retraits, les dépendances et les points bloquants ; export JSON ;
-   « Marquer comme installé » est une simulation qui crée un snapshot. Rien n'est téléchargé ni écrit dans le jeu.
+   « Marquer comme installé » est une simulation qui met à jour la liste des mods déclarés installés. Rien n'est téléchargé ni écrit dans le jeu.
    Sur l'écran Graphismes, le même bouton s'intitule « Appliquer ».
 4. **Plus de lignes dépliables** (§4.B) : sous chaque barre du Delta Stats, une phrase grise dit ce que le niveau
    signifie en jeu (ancre de la capacité) et quel mod l'apporte ; les mods qui font pareil sont signalés « non additionné ».
-5. **Écran Évolution retiré** (§4.A, §5 étape 8, §15) : il n'est plus accessible. Les snapshots sont toujours
-   enregistrés dans le profil et exportés, mais aucun écran ne les présente. Du code mort de l'ancien écran subsiste
-   dans `site/js/main.js` ; son retrait est en cours.
+5. **Écran Évolution retiré** (§4.A, §5 étape 8, §15) : son code et les snapshots sont supprimés.
+   Un ancien profil contenant des snapshots se relit sans erreur.
 6. **Ni tuiles récapitulatives ni carte « Pourquoi cette combinaison ? »** (§4.C) : la recommandation tient en une
    phrase au-dessus de la liste (« Recommandé : A + B, N % de l'objectif »), avec les liens Détail (composantes de la
    note) et Alternatives, et « Revenir au recommandé » si la sélection diffère. La Vue d'ensemble montre l'impact global
@@ -487,5 +486,4 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
   - vérification réelle des dépendances et de la prise en charge de la version 2.5 (non renseignées pour les mods graphiques) ;
   - règle derrière « conditionnel » (Cyberpunk Render Tweaks en Premium Full) : aujourd'hui une phrase affichée, sans effet sur le calcul ;
   - interface Qt (§13) : le prototype reste web.
-- Libellé à corriger : l'interface présente les mods sans identifiant Nexus comme « mod d'exemple, sans page » (fiche)
-  et « exemple fictif » (fenêtre d'installation), alors qu'il s'agit de mods réels dont l'identifiant reste à fournir.
+- Identifiants Nexus des 9 mods ajoutés le 13/12/2026 : à fournir par l'utilisateur (affichés « sans lien Nexus »).
