@@ -9,28 +9,20 @@
 </head>
 <body>
 <div class="app" id="app">
-  <header class="titlebar">
-    <div class="title"><strong>MEM</strong> — Cyberpunk 2077</div>
-    <div class="demo-flag" id="demo-flag" hidden>Données de démonstration — fictives, déploiement interdit</div>
-    <label class="build preset">Preset
-      <select id="preset-select" aria-label="Preset de mods"></select>
-    </label>
-    <label class="build">Version du jeu cible
-      <select id="build-select" aria-label="Version du jeu cible"></select>
-    </label>
-  </header>
-
-  <nav class="tabs" role="tablist" aria-label="Navigation principale">
-    <button role="tab" data-tab="profil">Profil</button>
-    <button role="tab" data-tab="modules">Modules</button>
-    <button role="tab" data-tab="combinaisons">Combinaisons</button>
-    <button role="tab" data-tab="impact">Impact global</button>
-    <button role="tab" data-tab="evolution">Évolution</button>
-  </nav>
-
-  <main class="body" id="view"></main>
-
-  <footer class="statusbar" id="statusbar"></footer>
+  <aside class="side" id="side" aria-label="Navigation principale"></aside>
+  <div class="main">
+    <header class="topbar">
+      <div class="demo-flag" id="demo-flag" hidden>Données de démonstration — fictives, déploiement interdit</div>
+      <label class="build preset">Preset
+        <select id="preset-select" aria-label="Preset de mods"></select>
+      </label>
+      <label class="build">Version du jeu
+        <select id="build-select" aria-label="Version du jeu cible"></select>
+      </label>
+    </header>
+    <main class="body" id="view"></main>
+    <footer class="statusbar" id="statusbar"></footer>
+  </div>
 </div>
 
 <dialog id="modal" aria-labelledby="modal-title">

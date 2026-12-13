@@ -71,4 +71,4 @@ export const CAP_ICON = {
   'factions.reputation': 'star', 'factions.affiliation': 'tag', 'story.main': 'book',
 };
 
-export const TAB_ICON = { profil: 'home', modules: 'layers', combinaisons: 'link', impact: 'grid', evolution: 'chart' };
+export const TAB_ICON = { profil: 'user', modules: 'layers', combinaisons: 'link', impact: 'grid', evolution: 'chart' };

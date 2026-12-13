@@ -81,3 +81,10 @@ Chaque mod non retenu d'un module est classé par rapport au combo actuel :
 - **Ajoutable** (optionnel) : apport propre, aucun conflit connu avec le combo ; technique à vérifier.
 - **À éviter** : **Incompatible** (version non prise en charge, conflit confirmé), **Conflit suspecté**,
   **Redondant** (son apport principal est déjà couvert), **Remplacé**.
+
+## Navigation
+
+Barre latérale : **Vue d'ensemble** (résumé de chaque module et impact global, fusionnés), la liste des **modules**,
+**Évolution**. Le **profil** et les **combinaisons** (tableau détaillé de la frontière de Pareto) sont des liens discrets
+en bas de la barre. Le magenta n'habille que la navigation et les boutons d'action ; la sémantique des couleurs du §3
+(vert, ambre, rouge, gris, bleu = sélection active) est inchangée.

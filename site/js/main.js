@@ -123,7 +123,7 @@ function update() { recompute(); save(); render(); }
 function render() {
   const scrolls = {};
   document.querySelectorAll('[data-scroll]').forEach((el) => { scrolls[el.dataset.scroll] = el.scrollTop; });
-  document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === ui.tab)));
+  $('#side').innerHTML = sidebar();
   const views = { profil: viewProfil, modules: viewModules, combinaisons: viewCombos, impact: viewImpact, evolution: viewEvolution };
   $('#view').innerHTML = views[ui.tab]();
   $('#statusbar').innerHTML = statusbar();
@@ -133,6 +133,25 @@ function render() {
   $('#preset-select').value = profile.preset ?? '';
   document.querySelectorAll('[data-scroll]').forEach((el) => { if (scrolls[el.dataset.scroll]) el.scrollTop = scrolls[el.dataset.scroll]; });
   if (ui.sheet && $('#modal').open) { const y = $('#modal-body').scrollTop; $('#modal-body').innerHTML = sheetHtml(ui.sheet); $('#modal-body').scrollTop = y; }
+}
+
+// ------------------------------------------------------------ barre latérale
+// Vue d'ensemble (impact global) + modules + Évolution ; Profil et Combinaisons en liens discrets.
+function sidebar() {
+  const cur = (on) => `aria-current="${on ? 'page' : 'false'}"`;
+  const doms = idx.cat.domains.map((d) => `<button class="snav-i ${d.intent ? '' : 'none'}" data-nav-domain="${d.id}" ${cur(ui.tab === 'modules' && ui.domain === d.id)}>${icon(DOMAIN_ICON[d.id])}<span class="lbl">${esc(d.label)}</span>${domainState(d)}</button>`).join('');
+  return `<div class="brand"><span class="logo">MEM</span><span class="tagline">Mod launcher</span><span class="game">Cyberpunk 2077 · démo</span></div>
+    <nav class="snav">
+      <button class="snav-i" data-tab="impact" ${cur(ui.tab === 'impact')}>${icon(TAB_ICON.impact)}<span class="lbl">Vue d'ensemble</span></button>
+      <div class="snav-h">Modules</div>
+      ${doms}
+      <div class="snav-h">Suivi</div>
+      <button class="snav-i" data-tab="evolution" ${cur(ui.tab === 'evolution')}>${icon(TAB_ICON.evolution)}<span class="lbl">Évolution</span></button>
+    </nav>
+    <div class="side-foot">
+      <button class="slink" data-tab="profil" ${cur(ui.tab === 'profil')}>${icon(TAB_ICON.profil)}<span>${esc(profile.name)}</span></button>
+      <button class="slink" data-tab="combinaisons" ${cur(ui.tab === 'combinaisons')}>${icon(TAB_ICON.combinaisons)}<span>Combinaisons</span></button>
+    </div>`;
 }
 
 // ------------------------------------------------------------ Delta Stats
@@ -256,10 +275,7 @@ function domainState(d) {
 function viewModules() {
   const dom = idx.domains.get(ui.domain);
   const rec = recs[ui.domain];
-  const nav = `<nav class="domains" aria-label="Modules d'expérience">
-      <div class="nav-h">Modules <span>(expérience)</span></div>
-      ${idx.cat.domains.map((d) => `<button data-domain="${d.id}" aria-current="${d.id === ui.domain}" class="${d.intent ? '' : 'none'}">${icon(DOMAIN_ICON[d.id])}<span class="dlabel">${esc(d.label)}</span>${domainState(d)}</button>`).join('')}
-    </nav>`;
+  const nav = '';
   const head = `<div class="mhead">${icon(DOMAIN_ICON[ui.domain], 'big')}<div><h1>${esc(dom.module ?? dom.label)}</h1>
       <p>${dom.intent ? esc(dom.intent.label) : 'Aucune donnée pour ce domaine dans le catalogue de démonstration.'}</p></div></div>`;
 
@@ -677,10 +693,20 @@ function viewImpact() {
   const groups = idx.cat.domains.map((d) => ({ title: d.label, caps: idx.cat.capabilities.filter((c) => c.domain === d.id).map((c) => c.id), prefix: 'g:' }));
   groups.push({ title: 'Référence', caps: ['story.main'], prefix: 'g:' });
   const ca = costOf(ui.baseline === 'vanilla' ? [] : profile.installed), cb = costOf(profile.selection);
+  const tiles = intentDomains().filter((d) => visibleIds(d.id).length).map((d) => {
+    const rec = recs[d.id];
+    const sel = profile.selection.filter((id) => moduleIds(d.id).includes(id));
+    return `<button class="mtile" data-nav-domain="${d.id}">
+      <div class="mt-h">${icon(DOMAIN_ICON[d.id])}<b>${esc(d.module)}</b>${domainState(d)}</div>
+      <div class="mt-mods">${sel.length ? sel.map((id) => `<span>${esc(nm(id))}</span>`).join('') : '<span class="none">aucun mod</span>'}</div>
+      <div class="mt-f">${rec?.main?.score ? `note du combo retenu <b>${esc(E.fmtScore(rec.main.score))}</b>` : 'note non calculable'}</div>
+    </button>`;
+  }).join('');
   return `<div class="page" data-scroll="impact">
-    <h1>Impact global</h1>
-    <p class="lead">Ce que le jeu devient avec la sélection complète, toutes mécaniques confondues. Comparé à ${ui.baseline === 'vanilla' ? 'vanilla : transformation totale' : 'votre profil actuel : effet de la décision'}. ${baselineToggle()}</p>
-    <div class="grid2"><div class="delta">${deltaBlock(groups)}</div>
+    <div class="mhead">${icon(TAB_ICON.impact, 'big')}<div><h1>Vue d'ensemble</h1><p>Ce que le jeu devient avec la sélection complète, module par module puis toutes mécaniques confondues.</p></div></div>
+    <div class="mtiles">${tiles}</div>
+    <section class="card"><header class="card-h"><h2>Impact global <span>(comparé à ${ui.baseline === 'vanilla' ? 'vanilla : transformation totale' : 'votre profil actuel : effet de la décision'})</span></h2>${baselineToggle()}</header>
+    <div class="grid2 pad"><div class="delta">${deltaBlock(groups)}</div>
     <div>
       <h3 style="margin-top:0">Charge technique — métrique distincte</h3>
       <dl class="kv"><dt>Mods</dt><dd>${(ui.baseline === 'vanilla' ? 0 : profile.installed.length)} → ${profile.selection.length}</dd>
@@ -688,7 +714,7 @@ function viewImpact() {
       <dt>Maintenance</dt><dd>${dec2(ca.maint)} → ${dec2(cb.maint)}</dd>
       <dt>Frameworks</dt><dd>${E.preparePlan(idx, profile).frameworks.length}</dd></dl>
       <div class="notice info">Grille de démonstration, pas une mesure de FPS ni de mémoire. Aucune performance n'a été mesurée.</div>
-    </div></div></div>`;
+    </div></div></section></div>`;
 }
 
 function viewEvolution() {
@@ -738,6 +764,7 @@ function onClick(e) {
     return update();
   }
   if (ds.tab) { ui.tab = ds.tab; save(); return render(); }
+  if (ds.navDomain) { ui.tab = 'modules'; ui.domain = ds.navDomain; ui.expanded = null; save(); return render(); }
   if (ds.domain) { ui.domain = ds.domain; ui.expanded = null; save(); return render(); }
   if (ds.baseline) { ui.baseline = ds.baseline; save(); return render(); }
   if (ds.scope) { ui.scope = ds.scope; save(); return render(); }
@@ -869,7 +896,6 @@ async function boot() {
   if (savedUi) ui = { ...ui, ...savedUi };
   if (!idx.domains.get(ui.domain)) ui.domain = 'population';
   profile = sanitizeProfile(load(STORE)) ?? defaultProfile();
-  document.querySelectorAll('.tabs button').forEach((b) => { b.innerHTML = icon(TAB_ICON[b.dataset.tab]) + `<span>${b.textContent}</span>`; });
   $('#modal').addEventListener('close', () => { ui.sheet = null; });
   document.addEventListener('click', onClick);
   document.addEventListener('keydown', onKey);
