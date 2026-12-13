@@ -420,3 +420,10 @@ dialog[open] { display: grid; grid-template-rows: auto 1fr auto; }
 .pmod.off .gimpr { color: var(--faint); }
 .pcontrib { padding-top: 1px; }
 @media (max-width: 560px) { .pmod { grid-template-columns: 18px 40px minmax(0, 1fr); } .pcontrib { grid-column: 3; } }
+
+.catlist { list-style: none; margin: 0; padding: 0; }
+.catlist li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.catlist .linkbtn { color: var(--text); }
+.catlist .cn { color: var(--faint); font-size: 13px; white-space: nowrap; }
+.catlist .cn b { color: var(--text); font-size: 15px; font-weight: 600; }
+.catlist li.zero .linkbtn, .catlist li.zero .cn b { color: var(--faint); }

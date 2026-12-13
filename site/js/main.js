@@ -864,8 +864,13 @@ function viewPresets() {
   const gfxSel = profile.selection.filter((id) => gfx.includes(id));
   // un mod peut appartenir à deux modules : on compte chaque mod une seule fois
   const nOn = pool.filter((id) => profile.selection.includes(id)).length, nOff = pool.length - nOn;
-  const groupsDelta = idx.cat.domains.map((d) => ({ title: d.label, caps: idx.cat.capabilities.filter((c) => c.domain === d.id).map((c) => c.id), hideSame: true }));
-  groupsDelta.push({ title: '', caps: ['story.main'] });
+  // Toutes les catégories, même vides : combien de mods sont ON dans chacune (le détail du jeu est dans Vue d'ensemble).
+  const cats = idx.cat.domains.filter((d) => moduleIds(d.id).length).map((d) => {
+    const ids = moduleIds(d.id), inList = isModes(d.id) ? ids : ids.filter((id) => pool.includes(id));
+    const on = ids.filter((id) => profile.selection.includes(id)).length;
+    return `<li class="${on ? '' : 'zero'}"><button class="linkbtn" data-open-module="${d.id}">${esc(d.label)}</button>
+      <span class="cn"><b>${on}</b> on <small>sur ${inList.length}</small></span></li>`;
+  }).join('');
   return `<div class="modules"><div class="mmain" data-scroll="presets">
     <header class="mhead"><div><h1>Presets</h1><p>Un preset est une liste de mods. L'outil y active le combo parfait et laisse le reste sur OFF.</p></div></header>
     <p class="intro">Clique sur un preset pour le choisir. Tu peux revenir à Custom à tout moment.</p>
@@ -877,9 +882,9 @@ function viewPresets() {
         <div class="pgrp"><h3 class="pgrp-h"><button class="linkbtn" data-open-module="${GFX}">Graphismes</button><span>${gfxSel.length} on</span></h3>
           <p class="note">Les graphismes ne dépendent pas du preset : ils se choisissent par mode (${esc(currentMode()?.name ?? 'ton mélange')}).</p></div>
       </section>
-      <section class="sec delta-sec"><h2>Ce qui change dans le jeu <span>avec ce preset</span></h2>
-        <p class="intro">Le jeu de base (sans mods) comparé au jeu avec les mods ON.</p>
-        <div class="delta">${deltaBlock(groupsDelta)}</div></section>
+      <section class="sec delta-sec"><h2>Par catégorie</h2>
+        <p class="intro">Combien de mods sont ON dans chaque catégorie. Ce que ça change dans le jeu est dans Vue d'ensemble.</p>
+        <ul class="catlist">${cats}</ul></section>
     </div>
   </div></div>`;
 }

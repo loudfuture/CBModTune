@@ -494,7 +494,8 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
 
 20. **Onglet Presets composé comme Graphismes** : offres en haut (Custom, ESSENTIALS, COMPLETE ; chiffre clé = mods
     activés), puis à gauche les mods de la liste active par module, ON s'ils sont dans le combo parfait, OFF sinon avec
-    la raison (moins bon, doublon, remplacé, ne marche pas) et leurs points ; à droite le Delta Stats de la sélection.
+    la raison (moins bon, doublon, remplacé, ne marche pas) et leurs points ; à droite la liste simple de toutes les catégories (même vides) avec le nombre de mods ON
+    sur le nombre disponible. Le détail de ce qui change dans le jeu reste dans Vue d'ensemble.
     Un preset n'active jamais toute sa liste : le moteur garde le meilleur combo, le reste est visible sur OFF.
     (Remplace la grille à ✓, qui laissait croire que tous les mods de la liste étaient activés.)
 
