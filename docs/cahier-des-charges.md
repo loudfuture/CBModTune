@@ -514,6 +514,14 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     dans le dossier du jeu) : elle reste hors du prototype, qui n'écrit rien (CLAUDE.md) et peut seulement simuler
     le plan et ses choix.
 
+22. **Site publié : accueil à deux boutons** (13/12/2026) : http://100.117.232.60:8328/ devient une page d'accueil avec
+    deux boutons de même poids, « Essayer dans le navigateur » et « Télécharger le launcher ». Le prototype web quitte la
+    racine pour `/prototype/` (avec `version.json`). `/download/` est la page de téléchargement de l'exe Windows
+    (zip, version, trois étapes, prérequis Windows 10/11 64 bits et WebView2 ; « Pas encore disponible » tant qu'il
+    n'est pas construit). Les mises à jour se font dans le launcher (bouton Mettre à jour), qui lit `/update/manifest.json`
+    et `/update/resources.neu` : la page de téléchargement ne sert qu'à la première installation, qu'elle soit à jour ou non.
+    Assemblage par `scripts/build-web.sh` dans `dist/www/`, publication par `scripts/publish.sh`.
+
 ### Non fait / en attente
 
 - NightCoop et SPARKY Protocol : non ajoutés, rôle à confirmer par l'utilisateur.

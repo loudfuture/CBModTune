@@ -1,0 +1,73 @@
+/* MEM, page d'accueil et page de téléchargement.
+   Même identité que le launcher (site/css/app.css) : fond nuit, logo jaune, Inter.
+   Sobre : pas de cartes ombrées, pas d'icônes décoratives, pas de pastilles.
+   La police est copiée depuis site/fonts/ par scripts/build-web.sh (fonts/ à la racine publiée). */
+@font-face {
+  font-family: "Inter";
+  src: url("fonts/InterVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+:root {
+  --bg: #0b0d13;
+  --line: #1d2230;
+  --line-2: #2a3142;
+  --text: #e6e8ee;
+  --muted: #9aa1b2;
+  --faint: #646c7f;
+  --warn: #e3ab45;
+  --active: #5a9cf0;
+  --accent: #ff2e74;
+  --accent-2: #d42263;
+  --brand: #f3e83a;
+  --font: "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--text); font: 16px/1.55 var(--font); -webkit-font-smoothing: antialiased; }
+a { color: var(--active); }
+:focus-visible { outline: 2px solid var(--active); outline-offset: 3px; }
+
+.wrap { max-width: 720px; margin: 0 auto; padding: 40px 24px 56px; min-height: 100vh; display: flex; flex-direction: column; }
+.top { display: flex; align-items: baseline; gap: 12px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+.logo { font-size: 22px; font-weight: 800; letter-spacing: .04em; color: var(--brand); text-decoration: none; }
+.game { font-size: 13px; color: var(--faint); }
+
+main { flex: 1; padding-top: 56px; }
+h1 { font-size: 34px; line-height: 1.2; font-weight: 700; margin: 0 0 16px; letter-spacing: -.01em; }
+.lead { font-size: 18px; color: var(--muted); margin: 0 0 40px; max-width: 34em; }
+h2 { font-size: 17px; font-weight: 600; margin: 40px 0 12px; }
+p { margin: 0 0 12px; }
+
+/* Deux boutons de même poids : même style, même largeur. */
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.choice { display: flex; flex-direction: column; gap: 8px; }
+.btn { display: block; text-align: center; text-decoration: none; font-weight: 600; font-size: 17px; padding: 16px 20px; border-radius: 6px; background: var(--accent-2); border: 1px solid var(--accent-2); color: #fff; }
+.btn:hover { background: var(--accent); border-color: var(--accent); }
+.hint { font-size: 14px; color: var(--faint); text-align: center; margin: 0; }
+
+.version { font-size: 15px; color: var(--muted); margin: 0 0 20px; }
+.version strong { color: var(--text); font-weight: 600; }
+.download .btn { display: inline-block; min-width: 280px; }
+.absent { font-size: 20px; font-weight: 600; color: var(--warn); margin: 0 0 8px; }
+
+ol.steps { margin: 0; padding-left: 1.4em; }
+ol.steps li { margin: 0 0 8px; padding-left: 4px; }
+ul.plain { margin: 0; padding-left: 1.2em; }
+ul.plain li { margin: 0 0 6px; }
+.note { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); }
+
+footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 14px; color: var(--faint); }
+footer .demo { margin-right: auto; }
+
+@media (max-width: 600px) {
+  .wrap { padding: 24px 18px 40px; }
+  main { padding-top: 36px; }
+  h1 { font-size: 27px; }
+  .lead { font-size: 17px; margin-bottom: 32px; }
+  .choices { grid-template-columns: 1fr; gap: 24px; }
+  .download .btn { display: block; min-width: 0; }
+  footer { flex-direction: column; }
+}

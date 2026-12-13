@@ -9,7 +9,7 @@ note et explique un combo de mods, montre le **Delta Stats** et les
 Le catalogue est un jeu de **données de démonstration fictives** (`fixture: true`) :
 niveaux, versions, coûts et statuts techniques ne décrivent pas les mods réels.
 
-En ligne : http://100.117.232.60:8328/
+En ligne : http://100.117.232.60:8328/ (accueil ; le prototype est sous `/prototype/`)
 
 ## Lancer
 
@@ -17,10 +17,23 @@ En ligne : http://100.117.232.60:8328/
 npm run serve          # http://localhost:8000  (python3 -m http.server sur site/)
 npm test               # tests d'acceptation du moteur (node ≥ 18, aucune dépendance)
 npm run test:ui        # tests d'interface (Playwright)
-~/bin/publier-site.sh CYBERLAUNCHER1 site   # copie site/ vers /var/www/cyberlauncher1
+scripts/build-web.sh   # assemble dist/www/ (accueil, prototype, téléchargement), sans réseau
+scripts/publish.sh     # build-launcher.sh s'il existe, build-web.sh, puis publier-site.sh CYBERLAUNCHER1 dist/www
 ```
 
 Aucune étape de build : HTML, CSS et modules ES servis tels quels.
+
+## Site publié et launcher Windows
+
+`scripts/publish.sh` publie `dist/www/` (assemblé par `scripts/build-web.sh`, non versionné) :
+
+- `/` : accueil à deux boutons, « Essayer dans le navigateur » ou « Télécharger le launcher » (sources dans `landing/`) ;
+- `/prototype/` : copie de `site/`, plus `version.json` (`<version de package.json>+<commit court>`) ;
+- `/download/` : page de téléchargement de l'exe (`MEM-launcher-win-x64.zip`), « Pas encore disponible » s'il n'a pas été construit ;
+- `/update/` : `manifest.json` et `resources.neu`, lus par le bouton Mettre à jour du launcher.
+
+Le launcher (Windows 10/11 64 bits, WebView2) est construit par `scripts/build-launcher.sh` dans `dist/launcher/`.
+Une fois installé, il se met à jour lui-même : pas besoin de revenir sur la page de téléchargement.
 
 ## Ce qui est utilisable
 

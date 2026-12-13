@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Télécharger MEM · Cyberpunk 2077</title>
+<meta name="description" content="Télécharge le launcher MEM pour Windows 10 et 11.">
+<!-- Gabarit : scripts/build-web.sh garde le bloc « disponible » ou « absent »
+     selon que le zip existe, et remplace @VERSION@ et @TAILLE@. -->
+<link rel="stylesheet" href="../landing.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="logo" href="../">MEM</a>
+    <span class="game">Cyberpunk 2077</span>
+  </header>
+
+  <main>
+    <h1>Télécharger le launcher</h1>
+
+    <!-- @disponible -->
+    <section class="download" id="download" data-state="disponible">
+      <p class="version">Version disponible&nbsp;: <strong id="version">@VERSION@</strong></p>
+      <a class="btn" id="download-zip" href="MEM-launcher-win-x64.zip" download>Télécharger MEM (zip, @TAILLE@)</a>
+    </section>
+    <!-- /@disponible -->
+    <!-- @absent -->
+    <section class="download" id="download" data-state="absent">
+      <p class="absent">Pas encore disponible</p>
+      <p>Le launcher n'est pas encore prêt. En attendant, tu peux <a href="../prototype/">essayer MEM dans le navigateur</a>.</p>
+    </section>
+    <!-- /@absent -->
+
+    <h2>Comment faire</h2>
+    <ol class="steps">
+      <li>Télécharge le fichier zip.</li>
+      <li>Dézippe-le&nbsp;: clic droit sur le fichier, puis «&nbsp;Extraire tout&nbsp;».</li>
+      <li>Ouvre le dossier et lance MEM.</li>
+    </ol>
+
+    <h2>Ce qu'il faut</h2>
+    <ul class="plain">
+      <li>Windows 10 ou Windows 11, en 64 bits.</li>
+      <li>WebView2. Il est déjà présent sur presque tous les PC Windows.</li>
+    </ul>
+
+    <p class="note">Pas besoin de revenir ici pour les mises à jour&nbsp;: le bouton Mettre à jour du launcher s'en occupe.</p>
+  </main>
+
+  <footer>
+    <span class="demo">Données inventées pour la démo</span>
+    <a href="../">Accueil</a>
+    <a href="../prototype/">Essayer dans le navigateur</a>
+  </footer>
+</div>
+</body>
+</html>

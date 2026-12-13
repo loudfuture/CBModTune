@@ -3,7 +3,11 @@
 - **Spec** : `docs/cahier-des-charges.md` (source de vérité). Les invariants UX du §3 ne se négocient pas.
 - **Code** : `site/` (statique, sans build). Moteur pur dans `site/engine/engine.js` ; l'UI (`site/js/main.js`) ne recalcule rien elle-même.
 - **Tests** : `npm test` doit passer avant chaque commit.
-- **Publier** : `publier-site.sh CYBERLAUNCHER1 site` → http://100.117.232.60:8328/
+- **Publier** : `scripts/publish.sh` (depuis le dépôt principal) → http://100.117.232.60:8328/
+  Construit le launcher si `scripts/build-launcher.sh` existe, assemble `dist/www/` (`scripts/build-web.sh`), puis
+  `publier-site.sh CYBERLAUNCHER1 dist/www`. Site publié : `/` accueil à deux boutons (sources dans `landing/`),
+  `/prototype/` copie de `site/` + `version.json`, `/download/` page de téléchargement de l'exe (zip),
+  `/update/` `manifest.json` + `resources.neu` lus par le bouton Mettre à jour du launcher. `dist/` n'est pas versionné.
 - **Données** : catalogue fictif (`fixture: true`). Ne jamais présenter de compatibilité, de version ou de score comme réels.
   Pas de scraping Nexus ni d'analyse automatisée de leurs données (§12).
 - **Aucune installation** : rien n'écrit dans le jeu ; le plan est en lecture seule.
