@@ -209,10 +209,18 @@ function deltaBlock(groups) {
   const baseSet = [];
   const LA = E.effectiveLevels(idx, baseSet);
   const LB = E.effectiveLevels(idx, profile.selection);
-  return groups.filter((g) => g.caps.length).map((g) =>
-    (g.title ? `<div class="dsep">${esc(g.title)}</div>` : '') +
-    g.caps.map((cap) => deltaRow(cap, LA.get(cap), LB.get(cap), { note: g.note?.(cap), prefix: g.prefix })).join('')
-  ).join('');
+  const same = (cap) => LA.get(cap).low === LB.get(cap).low && LA.get(cap).high === LB.get(cap).high;
+  return groups.filter((g) => g.caps.length).map((g) => {
+    // La campagne n'est qu'un repère : une ligne discrète, pas une barre.
+    if (g.caps.length === 1 && g.caps[0] === 'story.main') {
+      return `<div class="dref">${icon('book')}<span>Campagne principale : <b>${same('story.main') ? 'inchangée' : esc(levelShort(LB.get('story.main')))}</b></span></div>`;
+    }
+    const shown = g.hideSame ? g.caps.filter((c) => !same(c)) : g.caps;
+    const hidden = g.caps.length - shown.length;
+    return (g.title ? `<div class="dsep">${esc(g.title)}</div>` : '') +
+      shown.map((cap) => deltaRow(cap, LA.get(cap), LB.get(cap), { note: g.note?.(cap), prefix: g.prefix })).join('') +
+      (hidden ? `<div class="dsame">${shown.length ? `+ ${hidden} mécanique${hidden > 1 ? 's' : ''} inchangée${hidden > 1 ? 's' : ''}` : 'inchangé'}</div>` : '');
+  }).join('');
 }
 
 // Référence unique : toujours comparé au jeu vanilla (sans mod).
@@ -240,8 +248,8 @@ function moduleDeltaGroups(domainId) {
 // ------------------------------------------------------------ écran Modules
 
 // Par rapport au combo retenu : retenu · ajoutable (optionnel) · à éviter (incompatible, conflit suspecté, redondant, remplacé).
-const DECISION_LABEL = { retenu: 'Retenu', ajoutable: 'Ajoutable', incompatible: 'Incompatible', 'conflit suspecté': 'Conflit suspecté', redondant: 'Redondant', 'remplacé': 'Remplacé', exclu: 'Exclu', 'non évalué': 'Non évalué' };
-const DECISION_TONE = { retenu: 'ok', ajoutable: 'active', incompatible: 'bad', 'conflit suspecté': 'warn', redondant: 'muted', 'remplacé': 'muted', exclu: 'muted', 'non évalué': 'warn' };
+const DECISION_LABEL = { conflit: 'Conflit', retenu: 'Retenu', ajoutable: 'Ajoutable', incompatible: 'Incompatible', 'conflit suspecté': 'Conflit suspecté', redondant: 'Redondant', 'remplacé': 'Remplacé', exclu: 'Exclu', 'non évalué': 'Non évalué' };
+const DECISION_TONE = { conflit: 'bad', retenu: 'ok', ajoutable: 'active', incompatible: 'bad', 'conflit suspecté': 'warn', redondant: 'muted', 'remplacé': 'muted', exclu: 'muted', 'non évalué': 'warn' };
 const FIT_LABEL = { addable: 'optionnel — ajoutable au combo', avoid: 'à éviter avec ce combo' };
 const STUDY_TONE = { 'Exceptionnelle': 'ok', 'Très forte': 'ok', 'Forte': 'ok', 'Bonne': 'plain', 'Moyenne': 'plain', 'Faible': 'muted', 'Dépassée': 'muted' };
 const studyTag = (m) => (m.study ? tag(m.study.innovation, STUDY_TONE[m.study.innovation] ?? 'plain', `Innovation selon votre étude : ${m.study.value}`) : '');
@@ -249,12 +257,24 @@ const requiresText = (m) => (m.requires === null || m.requires === undefined ? '
 const modIcon = (id) => CAP_ICON[idx.mods.get(id)?.claims[0]?.cap] ?? 'cube';
 const chip = (id, cls = '') => `<button class="chip ${cls}" data-sheet="${id}" title="Fiche : ${esc(nm(id))}">${icon(modIcon(id))}<span>${esc(nm(id))}</span></button>`;
 
+// Ce qui, dans la sélection, empêche l'installation : conflit confirmé entre deux mods cochés, version non prise en charge.
+function selectionBlockers() {
+  const out = new Map();
+  for (const p of E.pairsOf(idx, profile.selection)) {
+    if (p.tech !== 'confirmed_conflict') continue;
+    out.set(p.a, { kind: 'conflit', text: `conflit confirmé avec ${nm(p.b)}` });
+    out.set(p.b, { kind: 'conflit', text: `conflit confirmé avec ${nm(p.a)}` });
+  }
+  for (const id of profile.selection) if (E.versionStatus(idx, id, profile.build) === 'unsupported') out.set(id, { kind: 'incompatible', text: `version ${profile.build} non prise en charge` });
+  return out;
+}
+
 function domainState(d) {
   if (!d.intent) return `<span class="dstate" title="Aucune donnée">—</span>`;
   if (!visibleIds(d.id).length) return `<span class="dstate" title="Aucun mod de ce module dans le preset">—</span>`;
   const sel = profile.selection.filter((id) => moduleIds(d.id).includes(id));
   const rec = recs[d.id];
-  if (rec?.main && !sameSet(sel, rec.main.mods)) return `<span class="dstate todo" title="Votre sélection diffère du combo retenu">à décider</span>`;
+  if (rec?.main && !sameSet(sel, rec.main.mods)) return `<span class="dstate todo" title="Votre sélection diffère du combo recommandé">!</span>`;
   return sel.length ? `<span class="dstate on" title="Module actif">${sel.length}</span>` : `<span class="dstate">0</span>`;
 }
 
@@ -270,7 +290,7 @@ function viewModules() {
       <div class="delta">${deltaBlock(moduleDeltaGroups(ui.domain))}</div>
     </section>`;
   const mods = `<section class="card">
-      <header class="card-h"><h2>Mods du module <span>(rôle et choix)</span></h2><span class="hint">cocher = proposer · rien n'est installé</span></header>
+      <header class="card-h"><h2>Mods du module <span>(rôle et choix)</span></h2><span class="hint">cocher = choisir</span></header>
       ${modTable(rec)}
     </section>`;
   const hidden = moduleIds(ui.domain).length - visibleIds(ui.domain).length;
@@ -295,20 +315,25 @@ function modTable(rec) {
   const ids = visibleIds(ui.domain);
   if (!ids.length) return '<div class="empty">Aucun mod de ce domaine dans le catalogue de démonstration.</div>';
   if (!ui.selectedMod || !ids.includes(ui.selectedMod)) ui.selectedMod = ids[0];
-  const decision = (id) => rec?.decisions.get(id) ?? { decision: 'non évalué', tone: 'warn', text: 'domaine sans objectif défini' };
-  const order = ['retenu', 'ajoutable', 'conflit suspecté', 'incompatible', 'redondant', 'remplacé', 'exclu', 'non évalué'];
+  const blkSel = selectionBlockers();
+  const decision = (id) => {
+    // Un mod COCHÉ qui bloque l'installation l'emporte sur son statut par rapport au combo.
+    if (blkSel.has(id)) { const b = blkSel.get(id); return { decision: b.kind, tone: 'bad', text: `${b.text} — à retirer avant d'installer` }; }
+    return rec?.decisions.get(id) ?? { decision: 'non évalué', tone: 'warn', text: 'module sans objectif défini' };
+  };
+  const order = ['conflit', 'retenu', 'ajoutable', 'conflit suspecté', 'incompatible', 'redondant', 'remplacé', 'exclu', 'non évalué'];
   const sorted = [...ids].sort((a, b) => order.indexOf(decision(a).decision) - order.indexOf(decision(b).decision));
   const rows = sorted.map((id) => {
     const m = idx.mods.get(id), d = decision(id);
     const inSel = profile.selection.includes(id), inst = profile.installed.includes(id), pinned = profile.pinned.includes(id);
     const sel = id === ui.selectedMod;
-    const state = inSel && !inst ? 'ajout proposé' : !inSel && inst ? 'retrait proposé' : inst ? 'installé' : '';
+    const state = inSel && !inst ? 'à installer' : !inSel && inst ? 'à retirer' : inst ? 'installé' : '';
     return `<tr class="mrow${sel ? ' sel' : ''}" data-select="${id}" tabindex="0" aria-selected="${sel}">
         <td class="c-mod"><div class="mcell"><input type="checkbox" data-toggle="${id}" ${inSel ? 'checked' : ''} ${pinned ? 'disabled title="Épinglé"' : ''} aria-label="Proposer ${esc(m.name)}">
-          ${icon(modIcon(id))}<span class="name">${esc(m.name)}</span>${studyTag(m)}${pinned ? `<span class="pinmark" title="Épinglé">${icon('pin')}</span>` : ''}</div></td>
+          ${icon(modIcon(id))}<span class="name">${esc(m.name)} ${studyTag(m)}</span>${pinned ? `<span class="pinmark" title="Épinglé">${icon('pin')}</span>` : ''}</div></td>
         <td class="c-role">${esc(m.role)}</td>
         <td class="c-choice"><span class="choice ${DECISION_TONE[d.decision]}">${DECISION_LABEL[d.decision]}</span></td>
-      </tr>${sel ? `<tr class="why-row"><td colspan="3">${state ? `${tag(state, state === 'retrait proposé' ? 'warn' : state === 'installé' ? 'plain' : 'active')} ` : ''}${esc(d.text)} <button class="linkbtn" data-sheet="${id}">Fiche et associations ›</button></td></tr>` : ''}`;
+      </tr>${sel ? `<tr class="why-row"><td colspan="3">${state ? `${tag(state, state === 'à retirer' ? 'warn' : state === 'installé' ? 'plain' : 'active')} ` : ''}${esc(d.text)} <button class="linkbtn" data-sheet="${id}">Fiche et associations ›</button></td></tr>` : ''}`;
   }).join('');
   return `<table class="mods"><thead><tr><th>Mod</th><th>Apporte (en bref)</th><th>Avec le combo</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
@@ -326,23 +351,26 @@ function comboCard(rec) {
   const head = (score) => `<header class="card-h">${icon('trophy')}<h2>Combinaison recommandée</h2>${score}</header>`;
   if (!rec?.main) return head('') + `<ul class="checks">${checkLine('bad', 'Aucun combo viable : contraintes impossibles.')}</ul>`;
   const m = rec.main;
-  const score = m.score ? `<span class="score" title="Note de démonstration, coefficients non calibrés : ni compatibilité ni stabilité">${esc(E.fmtScore(m.score))}<small>/100</small><em>démo</em></span>` : '';
+  const score = m.score ? `<span class="score ${m.score.low >= 70 ? '' : 'low'}" title="Note de démonstration, coefficients non calibrés : ni compatibilité ni stabilité">${esc(E.fmtScore(m.score))}<small>/100</small><em>démo</em></span>` : '';
   const chips = m.mods.map((id) => chip(id, profile.pinned.includes(id) ? 'pinned' : '')).join('<span class="plus">+</span>');
   const intentSet = rec.intent.caps.map((c) => c.cap);
   const reached = intentSet.filter((c) => m.levels.get(c).low > (idx.caps.get(c).vanilla ?? 0)).map((c) => E.capLabel(idx, c).toLowerCase());
   const shared = intentSet.filter((c) => m.levels.get(c).contributors.filter((w) => m.mods.includes(w.mod)).length > 1).map((c) => E.capLabel(idx, c).toLowerCase());
   const inner = techSummary(m.pairs.filter((p) => m.mods.includes(p.a) && m.mods.includes(p.b)));
   const withProfile = techSummary(m.pairs);
+  // Pas de répétition (§ maquette) : la couverture et la redondance sont dans « Pourquoi ».
+  const others = profile.selection.filter((x) => !m.mods.includes(x)).length;
   const lines = [
-    checkLine(reached.length ? 'ok' : 'warn', `Couvre ${esc(reached.join(', ') || 'rien de plus que le vanilla')}`),
-    shared.length ? checkLine('ok', `Complémentaires — recoupement compté une fois : ${esc(shared.join(', '))}`) : checkLine('ok', 'Complémentaires (rôles différents)'),
-    checkLine(inner.tone === 'ok' && !withProfile.undocumented ? 'ok' : inner.tone === 'bad' ? 'bad' : 'warn',
-      `Technique : ${esc(inner.text)}${withProfile.undocumented ? ` · ${withProfile.undocumented} paire${withProfile.undocumented > 1 ? 's' : ''} avec le profil sans preuve` : ''} <span class="fict">(démo)</span>`),
+    m.mods.length > 1
+      ? checkLine(inner.tone === 'ok' ? 'ok' : inner.tone === 'bad' ? 'bad' : 'warn', `Entre eux : ${esc(inner.text)} <span class="fict">(démo)</span>`)
+      : '',
+    m.mods.length && others ? checkLine('warn', `Avec vos ${others} autres mods : compatibilité non documentée`) : '',
+    !m.mods.length ? checkLine('muted', 'Aucun mod ne fait mieux que le jeu de base ici.') : '',
   ];
   const sel = profile.selection.filter((id) => moduleIds(ui.domain).includes(id));
   const plus = sel.filter((x) => !m.mods.includes(x)), minus = m.mods.filter((x) => !sel.includes(x));
   const diff = sameSet(sel, m.mods) ? '' : `<div class="diffbar">${icon('alert')}<span>Votre sélection diffère${plus.length ? ` : + ${esc(names(plus))}` : ''}${minus.length ? ` − ${esc(names(minus))}` : ''}</span>
-      <button class="btn small" data-apply="main">Revenir</button><button class="btn small" data-compare-sel>Comparer</button></div>`;
+      <button class="btn small" data-apply="main">Revenir au combo recommandé</button></div>`;
   const links = `<div class="card-links"><button class="linkbtn" data-score-detail>Détail de la note</button>${rec.alternatives.length ? `<button class="linkbtn" data-alternatives>Alternatives (${rec.alternatives.length})</button>` : ''}${!rec.optimal ? tag('optimum non garanti', 'warn') : ''}</div>`;
   return head(score) + `<div class="chips">${chips}</div><ul class="checks">${lines.join('')}</ul>${diff}${links}`;
 }
@@ -390,9 +418,10 @@ function assocCard(rec) {
   // 2. Ajoutables : optionnels, compatibles avec le combo retenu (apport propre, aucun conflit connu).
   const mainMods = rec?.main?.mods ?? [];
   const fit = (id) => rec?.decisions.get(id)?.fit;
-  const extras = mine.filter((id) => fit(id) === 'addable' && !mainMods.includes(id));
+  const blk = selectionBlockers();
+  const extras = mine.filter((id) => fit(id) === 'addable' && !mainMods.includes(id) && !blk.has(id));
   // 3. À éviter avec ce combo : incompatibles, conflits suspectés, redondants, remplacés.
-  const out = mine.filter((id) => fit(id) === 'avoid' && !mainMods.includes(id));
+  const out = mine.filter((id) => fit(id) === 'avoid' && !mainMods.includes(id) && !blk.has(id));
   // 0. Bloquant : ce que la sélection contient réellement et qui empêche le plan.
   const conflicts = E.pairsOf(idx, sel).filter((p) => p.tech === 'confirmed_conflict' && (mine.includes(p.a) || mine.includes(p.b)));
   const badVersion = mine.filter((id) => sel.includes(id) && E.versionStatus(idx, id, profile.build) === 'unsupported');
@@ -409,7 +438,11 @@ function assocCard(rec) {
   const g2 = extras.map((id) => {
     const { gains } = altGainText(rec, [...rec.main.mods, id]);
     const t = worstWith(id, rec.main.mods);
-    return `<li><div class="chips">${chip(id)}</div><div class="gline">${gains.length ? `+ ${esc(gains.join(', '))}` : 'aucun gain mesuré'} · ${tag(t.text, t.tone)}${selTag(id)}</div></li>`;
+    const unk = idx.mods.get(id).claims.some((c) => c.level === null);
+    const gain = gains.length ? `+ ${esc(gains.join(', '))}` : unk ? 'gain non évalué (niveaux inconnus)' : 'aucun gain sur ce module';
+    // « inconnu » est déjà dit par le titre du groupe : on n'affiche que les statuts documentés.
+    const tech = t.worst && t.worst !== 'unknown' ? ` · ${tag(t.text, t.tone)}` : '';
+    return `<li><div class="chips">${chip(id)}</div><div class="gline">${gain}${tech}${selTag(id)}</div></li>`;
   }).join('');
   const g3 = out.map((id) => {
     const d = rec.decisions.get(id);
@@ -426,9 +459,9 @@ function assocCard(rec) {
     ${group('bad', 'x', 'Bloquant', '(dans votre sélection)', g0)}
     ${group('ok', 'check', 'Se complètent', '(relation documentée)', g1)}
     ${group('ok', 'plus', 'Ajoutables au combo', '(optionnels, technique à vérifier)', g2)}
-    ${group('muted', 'x', 'À éviter avec ce combo', '(incompatible, conflit, redondant, remplacé)', g3)}
+    ${group('muted', 'x', 'À éviter avec ce combo', '', g3)}
     ${!g0 && !g1 && !g2 && !g3 ? '<div class="empty">Aucune association à afficher pour ce module.</div>' : ''}
-    <div class="reserve">${icon('alert')}<span>${g ? `Ensemble de ${sel.length} mods : non certifié` : 'Moins de 3 mods'} · ${unknown} paire${unknown > 1 ? 's' : ''} sans preuve. Les paires seules ne garantissent pas la stabilité de l'ensemble.</span></div>`;
+    <div class="reserve">${icon('alert')}<span>Ces ${sel.length} mods n'ont jamais été vérifiés ensemble : une paire compatible ne garantit pas l'ensemble.</span></div>`;
 }
 
 // ------------------------------------------------------------ pourquoi cette combinaison ?
@@ -451,7 +484,8 @@ function whyCard(rec) {
     const add = alt.mods.filter((x) => !m.mods.includes(x));
     const d = rec.decisions.get(add[0]);
     const { gains } = altGainText(rec, alt.mods);
-    card3 = { tone: 'ok', title: 'Évolutive', text: `${names(add)} ajouterait ${gains.join(', ') || 'peu'} — écarté : ${(d?.text.split('ne compense pas : ')[1] ?? 'gain trop faible pour son coût')}.` };
+    const unk = add.some((x) => idx.mods.get(x).claims.some((c) => c.level === null));
+    card3 = { tone: 'ok', title: 'Évolutive', text: `${names(add)} ajouterait ${gains.join(', ') || (unk ? 'un gain non évalué' : 'peu')} — écarté : ${(d?.text.split('ne compense pas : ')[1] ?? 'gain trop faible pour son coût')}.` };
   } else {
     const opt = visibleIds(ui.domain).find((id) => rec.decisions.get(id)?.fit === 'addable');
     card3 = opt ? { tone: 'ok', title: 'Évolutive', text: `Peut ajouter ${nm(opt)} si vous voulez ${(altGainText(rec, [...m.mods, opt]).gains.join(', ') || 'plus de variété')}.` }
@@ -539,14 +573,12 @@ function profileFacts() {
 function statusbar() {
   const f = profileFacts();
   const s = (n, one, many) => `${n} ${n > 1 ? many : one}`;
-  return `<div class="ppill ${f.blocking ? 'bad' : ''}" title="Profil et version cible">${icon(f.blocking ? 'x' : 'user')}<span>${esc(profile.name)}${activePreset() ? ` · ${esc(activePreset().name)}` : ''} · ${esc(profile.build)}</span></div>
-    <div class="facts">
-      <span>Mods : <b>${profile.selection.length}</b></span>
-      <span>${s(f.adds, 'ajout proposé', 'ajouts proposés').replace(/^(\d+)/, '<b>$1</b>')}</span>
-      <span>${s(f.removes, 'retrait', 'retraits').replace(/^(\d+)/, '<b>$1</b>')}</span>
-      <span class="${f.blocking ? 'bad' : ''}">Conflits bloquants : <b>${f.blocking}</b></span>
-      <span class="${f.unknown ? 'warn' : ''}" title="Paires de mods sans preuve : « aucun conflit connu » ne veut pas dire compatible">Sans preuve : <b>${f.unknown}</b></span>
-      <span class="ms" title="Recalcul local de tous les modules">${lastMs.toFixed(0)} ms</span>
+  return `<div class="facts">
+      <span><b>${profile.selection.length}</b> mods choisis</span>
+      ${f.adds ? `<span><b>${f.adds}</b> à installer</span>` : ''}
+      ${f.removes ? `<span class="warn"><b>${f.removes}</b> à retirer</span>` : ''}
+      ${f.blocking ? `<button class="sb-bad" data-plan>${icon('x')}<b>${f.blocking}</b> ${f.blocking > 1 ? 'problèmes' : 'problème'} à corriger</button>` : `<span class="sb-ok">${icon('check')}aucun conflit bloquant</span>`}
+      <span class="faint" title="« Aucun conflit connu » ne veut pas dire compatible : ${f.unknown} paires de mods sans relation documentée.">compatibilité d'ensemble non vérifiée</span>
     </div>
     <div class="buttons"><button class="btn primary" data-plan>${icon('play')}Installer la sélection (${profile.selection.length})</button></div>`;
 }
@@ -557,10 +589,14 @@ function openModal(title, body, foot = '') {
   if (!body.includes('sheet-top')) ui.sheet = null;
   $('#modal-title').textContent = title;
   $('#modal-body').innerHTML = body;
-  $('#modal-foot').innerHTML = foot + '<button class="btn" data-close>Fermer</button>';
+  $('#modal-foot').innerHTML = foot;
+  $('#modal-foot').hidden = !foot;
   const d = $('#modal');
   if (!d.open) d.showModal();
 }
+
+const loadWord = (x) => (x < 1 ? 'faible' : x < 2.5 ? 'moyen' : 'élevé');
+const loadLabel = (lo, hi) => (loadWord(lo) === loadWord(hi) ? loadWord(lo) : `${loadWord(lo)} à ${loadWord(hi)}`);
 
 function costOf(ids) {
   const mods = ids.map((id) => idx.mods.get(id));
@@ -604,11 +640,13 @@ function openPlan() {
   const plan = E.preparePlan(idx, profile);
   const toInstall = plan.actions.filter((a) => a.type !== 'retirer');
   const toRemove = plan.actions.filter((a) => a.type === 'retirer');
-  const bad = (a) => (a.versionStatus === 'unsupported' ? ` ${tag(`incompatible ${plan.build}`, 'bad')}` : '');
+  const blk = selectionBlockers();
+  const mark = (a) => (blk.has(a.mod) ? icon('x', 'bad') : icon('check', 'ok'));
+  const bad = (a) => (blk.has(a.mod) ? ` ${tag(blk.get(a.mod).kind === 'conflit' ? 'conflit' : `incompatible ${plan.build}`, 'bad')}` : '') + (a.mod.startsWith('demo:') ? ` ${tag('exemple fictif', 'muted')}` : '');
   const body = `<p class="lead">Prototype web : rien n'est téléchargé ni écrit dans le jeu. Voici ce qui serait installé.</p>
     ${plan.blocking.length ? `<div class="notice bad"><b>À corriger avant d'installer :</b><ul style="margin:4px 0 0;padding-left:18px">${plan.blocking.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></div>` : ''}
     <h3 class="sub">Mods (${toInstall.length})</h3>
-    <ul class="inst">${toInstall.map((a) => `<li>${icon('check', 'ok')}<span>${esc(a.name)}</span>${bad(a)}</li>`).join('') || '<li class="empty">Aucun mod choisi.</li>'}</ul>
+    <ul class="inst">${toInstall.map((a) => `<li>${mark(a)}<span>${esc(a.name)}</span>${bad(a)}</li>`).join('') || '<li class="empty">Aucun mod choisi.</li>'}</ul>
     ${toRemove.length ? `<h3 class="sub">Retirés (${toRemove.length})</h3><ul class="inst">${toRemove.map((a) => `<li>${icon('minus')}<span>${esc(a.name)}</span></li>`).join('')}</ul>` : ''}
     ${plan.frameworks.length ? `<h3 class="sub">Installés avec (dépendances)</h3><p class="deps">${plan.frameworks.map((f) => esc(f.label)).join(' · ')}</p>` : ''}`;
   const foot = `<button class="btn" data-export-plan>Exporter la liste</button>
@@ -674,19 +712,20 @@ function viewCombos() {
 
 function viewImpact() {
   const groups = idx.cat.domains.map((d) => ({ title: d.label, caps: idx.cat.capabilities.filter((c) => c.domain === d.id).map((c) => c.id), prefix: 'g:' }));
-  groups.push({ title: 'Référence', caps: ['story.main'], prefix: 'g:' });
+  groups.forEach((g) => { g.hideSame = true; });
+  groups.push({ title: '', caps: ['story.main'] });
   const ca = costOf([]), cb = costOf(profile.selection);
   return `<div class="page" data-scroll="impact">
     <div class="mhead">${icon(TAB_ICON.impact, 'big')}<div><h1>Vue d'ensemble</h1><p>Ce que le jeu devient avec la sélection complète, toutes mécaniques confondues.</p></div></div>
     <section class="card"><header class="card-h"><h2>Impact global <span>(vanilla → avec la sélection)</span></h2></header>
     <div class="grid2 pad"><div class="delta">${deltaBlock(groups)}</div>
     <div>
-      <h3 style="margin-top:0">Charge technique — métrique distincte</h3>
-      <dl class="kv"><dt>Mods</dt><dd>0 → ${profile.selection.length}</dd>
-      <dt>Coût estimé</dt><dd>${esc(range(ca.low, ca.high, dec2))} → ${esc(range(cb.low, cb.high, dec2))}${cb.unknown ? ` · ${cb.unknown} inconnu${cb.unknown > 1 ? 's' : ''}` : ''}</dd>
-      <dt>Maintenance</dt><dd>${dec2(ca.maint)} → ${dec2(cb.maint)}</dd>
-      <dt>Frameworks</dt><dd>${E.preparePlan(idx, profile).frameworks.length}</dd></dl>
-      <div class="notice info">Grille de démonstration, pas une mesure de FPS ni de mémoire. Aucune performance n'a été mesurée.</div>
+      <h3 style="margin-top:0">Charge technique</h3>
+      <dl class="kv big"><dt>Mods</dt><dd><b>${profile.selection.length}</b></dd>
+      <dt>Dépendances</dt><dd><b>${E.preparePlan(idx, profile).frameworks.length}</b> frameworks</dd>
+      <dt>Poids estimé</dt><dd><b>${esc(loadLabel(cb.low, cb.high))}</b>${cb.unknown ? ` <span class="faint">· ${cb.unknown} mod${cb.unknown > 1 ? 's' : ''} non renseigné${cb.unknown > 1 ? 's' : ''}</span>` : ''}</dd>
+      <dt>Entretien</dt><dd><b>${esc(loadLabel(cb.maint, cb.maint))}</b> <span class="faint">· mises à jour à suivre</span></dd></dl>
+      <div class="notice info">Estimation de démonstration, pas une mesure de FPS ni de mémoire.</div>
     </div></div></section></div>`;
 }
 
