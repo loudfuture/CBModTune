@@ -68,14 +68,22 @@ function sanitizeProfile(p) {
     build: idx.cat.game.builds.includes(p.build) ? p.build : idx.cat.game.default_build,
     installed: known(p.installed), selection: known(p.selection), pinned: known(p.pinned), excluded: known(p.excluded),
     journal: Array.isArray(p.journal) ? p.journal.slice(0, 200) : [],
-    preset: (idx.cat.presets ?? []).some((x) => x.id === p.preset) ? p.preset : null,
+    preset: p.preset === VANILLA.id || (idx.cat.presets ?? []).some((x) => x.id === p.preset) ? p.preset : null,
     variants: Object.fromEntries(Object.entries(p.variants ?? {}).filter(([id, v]) => (idx.mods.get(id)?.variants ?? []).some((x) => x.name === v))),
     gpu: ['normal', 'premium'].includes(p.gpu) ? p.gpu : 'auto',
-    gfxMode: (idx.domains.get('graphismes')?.modes ?? []).some((x) => x.id === p.gfxMode) ? p.gfxMode : null,
+    gfxMode: p.gfxMode === VANILLA.id || (idx.domains.get('graphismes')?.modes ?? []).some((x) => x.id === p.gfxMode) ? p.gfxMode : null,
   };
 }
 
+// Cocher quoi que ce soit en Vanilla : on passe en Custom, sans rien cocher d'autre automatiquement.
+function leaveVanilla() {
+  if (!isVanilla() || !profile.selection.some((x) => !gfxIds().includes(x))) return;
+  profile.preset = null;
+  journal('preset', 'Un mod coché : tu quittes Vanilla, passage en Custom.');
+}
+
 function applyCombo(domainId, mods, log = true) {
+  leaveVanilla();
   const mine = moduleIds(domainId);
   profile.selection = uniq([...profile.selection.filter((id) => !mine.includes(id)), ...mods, ...profile.pinned]);
   if (log) journal('sélection', `${idx.domains.get(domainId).module} : mods cochés = ${names(mods) || 'aucun mod'}.`);
@@ -85,20 +93,25 @@ function applyCombo(domainId, mods, log = true) {
 
 // Un preset IMPOSE LA LISTE des mods disponibles. La sélection reste
 // automatique : le moteur choisit les combos retenus parmi ces mods.
+// Vanilla : le jeu de base, choix proposé en premier (Presets et Graphismes). Aucun mod coché,
+// même les épinglés ; tous les mods restent visibles, sur OFF. Cocher un mod quitte Vanilla.
+const VANILLA = { id: 'vanilla', name: 'Vanilla', mods: [] };
+const isVanilla = (p = profile) => p.preset === VANILLA.id;
 const presets = () => idx.cat.presets ?? [];
-const presetOf = (p) => presets().find((x) => x.id === p.preset) ?? null;
+const presetOf = (p) => (isVanilla(p) ? VANILLA : presets().find((x) => x.id === p.preset) ?? null);
 const activePreset = () => presetOf(profile);
 // Mods disponibles : ceux du preset (plus les épinglés), sinon tout le catalogue.
 // Les graphismes ont leurs propres modes : un preset ne les restreint pas.
-const poolOf = (p) => (presetOf(p) ? uniq([...presetOf(p).mods, ...p.pinned, ...moduleIds('graphismes')]) : null);
+const poolOf = (p) => (presetOf(p) && !isVanilla(p) ? uniq([...presetOf(p).mods, ...p.pinned, ...moduleIds('graphismes')]) : null);
 const pool = () => poolOf(profile);
-const engineProfile = () => ({ ...profile, pool: pool() });
+const engineProfile = () => ({ ...profile, pool: pool(), ...(isVanilla() ? { pinned: [] } : {}) });
 const visibleIds = (d) => moduleIds(d).filter((id) => !pool() || pool().includes(id));
 
 // Sélection automatique pour un profil donné (sans le modifier) : on garde les mods permis par
 // le preset, puis point fixe, car chaque module dépend du reste du profil ; on itère jusqu'à stabilité.
 // Sert à appliquer un preset et à remplir la grille de la page Presets.
 function autoSelection(p) {
+  if (isVanilla(p)) return [];
   const pl = poolOf(p);
   let sel = pl ? p.selection.filter((m) => pl.includes(m)) : [...p.selection];
   for (let pass = 0; pass < 4; pass++) {
@@ -115,9 +128,19 @@ function autoSelection(p) {
 function autoSelect() { profile.selection = autoSelection(profile); }
 
 function applyPreset(id) {
+  if (id === VANILLA.id) {
+    profile.preset = VANILLA.id;
+    profile.selection = [];
+    profile.gfxMode = VANILLA.id;
+    for (const g of gfxIds()) delete profile.variants[g];
+    return journal('preset', 'Vanilla : le jeu de base, aucun mod coché (graphismes compris).');
+  }
+  const wasVanilla = isVanilla();
   const pr = presets().find((x) => x.id === id) ?? null;
   profile.preset = pr?.id ?? null;
   autoSelect();
+  // en sortant de Vanilla, les graphismes reprennent le mode conseillé (sinon ils restent tels quels)
+  if (wasVanilla && !profile.selection.some((x) => gfxIds().includes(x))) applyMode(recommendedMode(), false);
   journal('preset', pr
     ? `Preset ${pr.name} : ${pr.mods.length} mods au choix. Choix conseillés cochés (${profile.selection.length} mods).`
     : `Custom : tous les mods au choix. Choix conseillés cochés (${profile.selection.length} mods).`);
@@ -129,7 +152,7 @@ const GFX = 'graphismes';
 const isModes = (d) => idx.domains.get(d)?.decision === 'modes';
 const gfxModes = () => idx.domains.get(GFX)?.modes ?? [];
 const gfxIds = () => moduleIds(GFX);
-const modeName = (id) => gfxModes().find((x) => x.id === id)?.name ?? id;
+const modeName = (id) => (id === VANILLA.id ? VANILLA.name : gfxModes().find((x) => x.id === id)?.name ?? id);
 let detectedGpu;
 function detectGpu() {
   if (detectedGpu !== undefined) return detectedGpu;
@@ -150,6 +173,13 @@ const recommendedMode = () => (gpuTier() === 'premium' ? 'premium' : 'essential'
 const defaultVariant = (id) => idx.mods.get(id)?.variants?.[0]?.name ?? null;
 
 function applyMode(id, log = true) {
+  if (id === VANILLA.id) {
+    profile.selection = profile.selection.filter((x) => !gfxIds().includes(x));
+    for (const g of gfxIds()) delete profile.variants[g];
+    profile.gfxMode = VANILLA.id;
+    if (log) journal('graphismes', 'Graphismes Vanilla : aucun mod graphique, l\'image du jeu de base.');
+    return;
+  }
   const md = gfxModes().find((x) => x.id === id);
   if (!md) return;
   const ids = md.mods.map((x) => x.mod);
@@ -161,6 +191,7 @@ function applyMode(id, log = true) {
 }
 function currentMode() {
   const sel = profile.selection.filter((x) => gfxIds().includes(x));
+  if (!sel.length) return VANILLA;
   const v = (id) => profile.variants[id] ?? defaultVariant(id);
   return gfxModes().find((md) => sameSet(sel, md.mods.map((x) => x.mod)) && md.mods.every((x) => v(x.mod) === (x.variant ?? defaultVariant(x.mod)))) ?? null;
 }
@@ -476,7 +507,9 @@ function viewGraphics() {
   const L = E.effectiveLevels(idx, profile.selection, profile.variants);
   const fits = (md) => !tier || md.gpu === 'normal' || tier === 'premium';
   const card = (g) => (g === 'premium' ? 'très puissante' : 'normale');
-  const modes = gfxModes().map((md) => offer({ attr: `data-mode="${md.id}"`, on: cur?.id === md.id, name: md.name, pitch: md.summary, big: md.mods.length, bigLabel: 'mods',
+  const vanilla = offer({ attr: `data-mode="${VANILLA.id}"`, on: cur?.id === VANILLA.id, name: VANILLA.name, pitch: 'L\'image du jeu de base, sans aucun mod graphique.', big: 0, bigLabel: 'mods',
+    meta: 'toutes les cartes graphiques' });
+  const modes = vanilla + gfxModes().map((md) => offer({ attr: `data-mode="${md.id}"`, on: cur?.id === md.id, name: md.name, pitch: md.summary, big: md.mods.length, bigLabel: 'mods',
     meta: `carte graphique ${card(md.gpu)}${md.id === rec ? ' · <em class="ok">conseillé pour toi</em>' : ''}${!fits(md) ? ' · <em class="warn">carte trop faible</em>' : ''}` })).join('');
   const gpuLine = `<label class="gpu" title="GPU">Carte graphique ${gpu ? `<b>${esc(gpu.name)}</b>` : '<span class="faint">non trouvée</span>'}
       <select id="gpu-select" aria-label="Puissance de la carte graphique"><option value="auto" ${profile.gpu === 'auto' ? 'selected' : ''}>${gpu ? `auto : ${gpu.tier === 'premium' ? 'très puissante' : 'normale'}` : 'choisir…'}</option><option value="normal" ${profile.gpu === 'normal' ? 'selected' : ''}>Normale</option><option value="premium" ${profile.gpu === 'premium' ? 'selected' : ''}>Très puissante (path tracing)</option></select></label>`;
@@ -826,18 +859,18 @@ function viewProfil() {
 function viewPresets() {
   const gfx = gfxIds();
   const all = idx.cat.mods.filter((m) => !gfx.includes(m.id)).map((m) => m.id);
-  const offers = [...presets(), { id: '', name: 'Custom', mods: all }]; // Custom en dernier, tout à droite
-  const PITCH = { '': 'Tous les mods sont permis. L\'outil garde les meilleurs.', essentials: 'Pour bien commencer : l\'essentiel, sans prise de tête.', complete: 'Pour aller plus loin : plus de mods à départager.' };
+  const offers = [VANILLA, ...presets(), { id: '', name: 'Custom', mods: all }]; // Vanilla d'abord, Custom tout à droite
+  const PITCH = { vanilla: 'Le jeu de base : aucun mod, tout sur OFF.', '': 'Tous les mods sont permis. L\'outil garde les meilleurs.', essentials: 'Pour bien commencer : l\'essentiel, sans prise de tête.', complete: 'Pour aller plus loin : plus de mods à départager.' };
   const cards = offers.map((o) => {
     const on = (profile.preset ?? '') === o.id;
     const sel = on ? profile.selection : autoSelection({ ...profile, preset: o.id || null });
     const nOn = o.mods.filter((m) => sel.includes(m)).length;
     return offer({ attr: `data-preset="${esc(o.id)}"`, on, name: o.name, pitch: PITCH[o.id] ?? '', big: nOn, bigLabel: 'mods activés',
-      meta: `${o.mods.length} dans la liste · ${o.mods.length - nOn} sur off`, title: o.description ?? '' });
+      meta: o.id === VANILLA.id ? 'rien à installer · graphismes compris' : `${o.mods.length} dans la liste · ${o.mods.length - nOn} sur off`, title: o.description ?? '' });
   }).join('');
 
   // La formule active : chaque mod de la liste, ON s'il fait partie du combo parfait, OFF sinon, avec la raison.
-  const pool = activePreset()?.mods ?? all;
+  const pool = isVanilla() ? all : activePreset()?.mods ?? all;
   const blk = selectionBlockers();
   const reason = (d) => {
     if (!d) return 'Pas noté.';
@@ -852,7 +885,7 @@ function viewPresets() {
     const row = (id) => {
       const inSel = profile.selection.includes(id), b = blk.get(id);
       const tone = b ? 'bad' : inSel ? 'ok' : 'muted';
-      const text = b ? `${b.text}, à retirer.` : inSel ? 'Dans le combo parfait de ce module.' : reason(recs[d.id]?.decisions.get(id));
+      const text = b ? `${b.text}, à retirer.` : inSel ? 'Dans le combo parfait de ce module.' : isVanilla() ? 'OFF : tu joues au jeu de base. Coche-le pour l\'essayer.' : reason(recs[d.id]?.decisions.get(id));
       return `<li class="pmod ${inSel ? 'on' : 'off'}">
         <input type="checkbox" data-toggle="${id}" ${inSel ? 'checked' : ''} ${profile.pinned.includes(id) ? 'disabled title="Toujours gardé"' : ''} aria-label="Activer ${esc(nm(id))}">
         <span class="pstate ${tone}">${b ? 'BLOQUE' : inSel ? 'ON' : 'OFF'}</span>
@@ -874,14 +907,14 @@ function viewPresets() {
   }).join('');
   return `<div class="modules"><div class="mmain" data-scroll="presets">
     <header class="mhead"><div><h1>Presets</h1><p>Un preset est une liste de mods. L'outil y active le combo parfait et laisse le reste sur OFF.</p></div></header>
-    <p class="intro">Clique sur un preset pour le choisir. Tu peux revenir à Custom à tout moment.</p>
+    <p class="intro">Clique sur un preset pour le choisir. Vanilla = le jeu sans mods. Tu peux revenir à Custom à tout moment.</p>
     <div class="offers">${cards}</div>
     <div class="mlayout">
       <section class="sec"><h2>Les mods de ${esc(activePreset()?.name ?? 'Custom')} <span>${nOn} on · ${nOff} off</span></h2>
         <p class="intro">ON = dans le combo parfait. OFF = moins bon, ou fait doublon avec un mod déjà ON. Le chiffre dit les points gagnés ou perdus.</p>
         ${groups}
         <div class="pgrp"><h3 class="pgrp-h"><button class="linkbtn" data-open-module="${GFX}">Graphismes</button><span>${gfxSel.length} on</span></h3>
-          <p class="note">Les graphismes ne dépendent pas du preset : ils se choisissent par mode (${esc(currentMode()?.name ?? 'ton mélange')}).</p></div>
+          <p class="note">${isVanilla() ? 'Vanilla enlève aussi les mods graphiques.' : 'Les graphismes ne dépendent pas du preset'} : ils se choisissent par mode (${esc(currentMode()?.name ?? 'ton mélange')}).</p></div>
       </section>
       <section class="sec delta-sec"><h2>Par catégorie</h2>
         <p class="intro">Combien de mods sont ON dans chaque catégorie. Ce que ça change dans le jeu est dans Vue d'ensemble.</p>
@@ -952,6 +985,7 @@ function onClick(e) {
     const id = ds.toggle;
     if (t.checked) profile.selection = uniq([...profile.selection, id]);
     else profile.selection = profile.selection.filter((x) => x !== id);
+    leaveVanilla();
     journal('sélection', `${t.checked ? 'Coché' : 'Décoché'} : ${nm(id)}.`);
     ui.selectedMod = id;
     return update();
@@ -967,6 +1001,7 @@ function onClick(e) {
   if (ds.toggleSheet) {
     const id = ds.toggleSheet, on = !profile.selection.includes(id);
     profile.selection = on ? uniq([...profile.selection, id]) : profile.selection.filter((x) => x !== id);
+    leaveVanilla();
     journal('sélection', `${on ? 'Coché' : 'Décoché'} : ${nm(id)}.`);
     return update();
   }

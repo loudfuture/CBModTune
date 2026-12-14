@@ -532,6 +532,15 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     serveur malveillant (adresse Tailscale privée). La barre du haut porte donc aussi ce bouton (complète le point 1).
     Détails : `docs/launcher.md`.
 
+24. **Vanilla, premier choix** (14/12/2026) : dans Presets (avant ESSENTIALS) et dans Graphismes (avant Beau), une
+    offre « Vanilla » = le jeu de base. Preset Vanilla : aucun mod coché, épinglés et graphismes compris ; tous les mods
+    restent visibles sur OFF ; cocher un mod passe en Custom ; choisir ensuite un preset remet le mode graphique
+    conseillé. Graphismes Vanilla : aucun mod graphique, le reste ne bouge pas.
+    Pour le launcher réel : décocher « lancer avec les mods » dans GOG Galaxy (ou le launcher CD Projekt) ne coupe que
+    REDmod (`-modded`) ; les archives de `archive/pc/mod`, CET, RED4ext, redscript, TweakXL/ArchiveXL, ReShade et les
+    réglages modifiés se chargent quand même. Le vrai Vanilla devra donc retirer de façon réversible tous les fichiers
+    que le launcher gère (staging et manifeste, point 21), puis les remettre.
+
 ### Non fait / en attente
 
 - NightCoop et SPARKY Protocol : non ajoutés, rôle à confirmer par l'utilisateur.

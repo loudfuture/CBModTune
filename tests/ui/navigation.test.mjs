@@ -76,7 +76,8 @@ describe('interface : navigation', { skip: skip ?? false }, () => {
     };
     const full = await visibleRows();
     assert.ok(full > 0, 'aucune ligne de mod sans preset');
-    for (const v of values.filter(Boolean)) {
+    // Vanilla montre tous les mods (sur OFF, voir vanilla.test.mjs) : il ne réduit pas la liste.
+    for (const v of values.filter((x) => x && x !== 'vanilla')) {
       await choose(v);
       const n = await visibleRows();
       assert.ok(n < full, `preset ${v} : ${n} mods affichés, attendu moins que ${full}`);
