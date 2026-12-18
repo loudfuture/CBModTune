@@ -2,49 +2,73 @@
 
 # CBModTune
 
-### Tu choisis l'expérience. Il choisit les mods.
+### Des loadouts de mods Cyberpunk 2077, prêts à jouer.
 
-Le launcher Cyberpunk 2077 qui compose le meilleur combo de mods,<br>l'installe et lance le jeu.
+Choisis un loadout, choisis ton image, clique **Installer**.<br>
+CBModTune télécharge les mods depuis Nexus, les installe et lance le jeu.
 
-**[Télécharger pour Windows](https://github.com/loudfuture/CBModTune/releases/latest)**
+**[⬇ Télécharger CBModTune.exe](https://github.com/loudfuture/CBModTune/releases/latest/download/CBModTune.exe)**
 
 Windows 10 et 11 · un seul fichier · rien à installer
 
 </div>
 
-![CBModTune : une page de module](landing/img/launcher-module.png)
+---
 
-## L'idée
+## 1. Choisis un loadout
 
-Les gestionnaires de mods installent ce que tu leur donnes.
-**CBModTune part de ce que tu veux vivre** : des rues plus vivantes, des combats plus durs, une image de cinéma.
-Il garde les mods qui se complètent, écarte les doublons et ceux qui se disputent, et te dit pourquoi.
+**ESSENTIALS** : l'essentiel, sans prise de tête. Il est déjà choisi au premier lancement.<br>
+Chaque loadout est un combo qui marche ensemble : les doublons et les mods qui se disputent restent sur OFF, avec la raison.
 
-## Un bouton qui dit la vérité
+![Le loadout ESSENTIALS](landing/img/loadout-essentials.png)
 
-```mermaid
-flowchart LR
-    A["Tu choisis"] --> B["Installer (12)"]
-    B --> C["✓ Installé · Jouer"]
-    C -- "tu changes un choix" --> D["Réinstaller (2)"]
-    D --> C
-```
+## 2. Choisis ton image
 
-Le chiffre, c'est l'écart entre tes choix et ton jeu. Vert : ton jeu est exactement ce que tu as choisi.
+**Beau**, **Superbe** ou **Spectaculaire**. CBModTune regarde ta carte graphique et te conseille le bon.
 
-## Pourquoi lui faire confiance
+![Les modes graphiques](landing/img/loadout-graphismes.png)
 
-- **Tout est réversible.** Chaque fichier remplacé est sauvegardé ; « Tout annuler » rend le jeu comme avant.
-- **Ton compte Nexus.** Premium ou gratuit, par l'API officielle ; ta clé reste sur ton PC.
+## 3. Installer, puis Jouer
+
+Le bouton compte ce qu'il reste à faire : **Installer (16)**.<br>
+Quand ton jeu correspond à tes choix, il passe au vert : **✓ Installé · Jouer**.
+
+---
+
+## Nexus, en direct
+
+Tu connectes ton compte Nexus **une fois** (Réglages → ta clé « Personal API Key »). Ensuite, plus besoin d'aller chercher les mods un par un.
+
+| Ton compte Nexus | Ce qui se passe |
+|---|---|
+| **Premium** | Un clic sur Installer : CBModTune télécharge tous les mods du loadout, tout seul. |
+| **Gratuit** | Ça marche aussi. Nexus demande un clic par fichier : CBModTune ouvre la bonne page, tu cliques « Mod Manager Download » et tu colles le lien. Il fait le reste. |
+
+Seulement l'API officielle de Nexus. Ta clé reste sur ton PC et n'est envoyée qu'à Nexus.
+
+---
+
+## Envie de plus ?
+
+**COMPLETE** ajoute des mods pour aller plus loin, toujours en combo qui marche ensemble.
+
+![Le loadout COMPLETE](landing/img/loadout-complete.png)
+
+**Custom** te laisse tout régler toi-même, partie par partie du jeu (gens et gangs, combat, véhicules…). CBModTune garde les meilleurs et te dit pourquoi il écarte les autres.
+
+---
+
+## Sans risque
+
+- **Tout est réversible.** Chaque fichier remplacé est sauvegardé ; « Tout annuler » remet le jeu comme avant.
 - **Il dit quand il ne sait pas.** Les notes et compatibilités ne sont pas encore vérifiées sur chaque version du jeu : il le dit, et montre ce qui sera copié, et où.
+- **Mises à jour en un clic**, depuis le bouton « Mettre à jour » du launcher.
 
 ## Démarrer
 
-1. [Télécharge l'exe](https://github.com/loudfuture/CBModTune/releases/latest) et range-le dans un dossier à toi.
-2. Lance-le : ESSENTIALS et l'image Beau sont déjà choisis pour toi.
-3. Dans Réglages : ta clé Nexus et le dossier du jeu. Puis **Installer**, puis **Jouer**.
-
-Les mises à jour se font depuis le launcher.
+1. [Télécharge CBModTune.exe](https://github.com/loudfuture/CBModTune/releases/latest/download/CBModTune.exe) et range-le dans un dossier à toi.
+2. Lance-le. Dans **Réglages** : ta clé Nexus, puis le dossier du jeu (« Chercher le jeu » le trouve souvent tout seul).
+3. **Installer**, puis **Jouer**.
 
 <details>
 <summary>Windows bloque le premier lancement ?</summary>
@@ -54,14 +78,7 @@ L'exe n'est pas encore signé. Une seule fois :
 - **Windows** : « Windows a protégé votre ordinateur » → **Informations complémentaires** → **Exécuter quand même**.
 - Rien ne s'ouvre : clic droit sur l'exe → **Propriétés** → **Débloquer**.
 
-Pour repartir de zéro : `Reinitialiser-CBModTune.cmd` (dans la release), à côté de l'exe.
-</details>
-
-<details>
-<summary>Voir d'autres écrans</summary>
-
-![Presets](landing/img/launcher-presets.png)
-![Graphismes](landing/img/launcher-graphismes.png)
+Pour repartir de zéro : `Reinitialiser-CBModTune.cmd` ([dans la release](https://github.com/loudfuture/CBModTune/releases/latest)), à côté de l'exe.
 </details>
 
 ---

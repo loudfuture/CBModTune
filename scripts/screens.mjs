@@ -1,4 +1,4 @@
-// screens.mjs : captures du prototype pour la page de téléchargement (landing/img/).
+// screens.mjs : captures pour la page de téléchargement et la page GitHub (README.md), dans landing/img/.
 //
 //   node scripts/screens.mjs        (ou npm run screens)
 //
@@ -80,6 +80,27 @@ await shot('launcher-presets');
 await page.click('[data-preset=""]').catch(() => {});
 await page.click('[data-nav-domain="graphismes"]');
 await shot('launcher-graphismes');
+
+// Page GitHub (README) : les loadouts tout faits, depuis un premier lancement (ESSENTIALS + Beau cochés d'office).
+await page.evaluate(() => localStorage.clear());
+await page.reload();
+await page.waitForSelector('[data-nav-domain]');
+await page.evaluate(() => document.fonts.ready);
+// Comme au premier lancement de l'exe : rien d'installé (le profil du navigateur note un mod « installé » par défaut).
+await page.evaluate(() => { const k = 'mem.profile.v1'; const p = JSON.parse(localStorage.getItem(k) || 'null'); if (p) { p.installed = []; p.installedDeps = []; localStorage.setItem(k, JSON.stringify(p)); } });
+await page.reload();
+await page.waitForSelector('[data-nav-domain]');
+// 4. ESSENTIALS, le départ par défaut.
+await page.click('[data-tab="presets"]');
+await shot('loadout-essentials');
+// 5. Graphismes : Beau, le mode par défaut.
+await page.click('[data-nav-domain="graphismes"]');
+await shot('loadout-graphismes');
+// 6. COMPLETE, pour aller plus loin.
+await page.click('[data-tab="presets"]');
+await page.click('[data-preset="complete"]');
+await page.click('[data-tab="presets"]');
+await shot('loadout-complete');
 
 await browser.close();
 server.close();
