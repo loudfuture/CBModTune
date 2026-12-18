@@ -11,6 +11,7 @@ import { errorDetail,
 import {
   buildCurlConfig, curlCommand, curlProgress, parseCurlDone, curlErrorText, itemsFromSelection, CURL_WINDOWS,
 } from '../site/js/downloads.js';
+import { lang, useLang } from '../site/js/i18n.js';
 
 const catalog = JSON.parse(fs.readFileSync(new URL('../site/data/catalog.demo.json', import.meta.url), 'utf8'));
 
@@ -150,11 +151,16 @@ test('curl : progression, fin, erreurs en mots simples', () => {
   assert.equal(curlProgress('rien'), null);
   assert.deepEqual(parseCurlDone('MEMDONE 200 3000000\n'), { http: 200, size: 3000000 });
   assert.equal(parseCurlDone(''), null);
-  assert.match(curlErrorText(22, { http: 403 }), /expiré/);
-  assert.match(curlErrorText(6, null), /connexion/);
-  assert.match(curlErrorText(23, null), /écrire/);
-  assert.match(curlErrorText(63, null), /plus gros/);
-  assert.match(curlErrorText(1, null, "'C:\\Windows\\System32\\curl.exe' n'est pas reconnu"), /introuvable/);
+  // Messages de downloads.js lus en français ; leur anglais est vérifié dans tests/downloads.test.mjs.
+  const prevLang = lang();
+  useLang('fr');
+  try {
+    assert.match(curlErrorText(22, { http: 403 }), /expiré/);
+    assert.match(curlErrorText(6, null), /connexion/);
+    assert.match(curlErrorText(23, null), /écrire/);
+    assert.match(curlErrorText(63, null), /plus gros/);
+    assert.match(curlErrorText(1, null, "'C:\\Windows\\System32\\curl.exe' n'est pas reconnu"), /introuvable/);
+  } finally { useLang(prevLang); }
 });
 
 test('liste à télécharger : les outils demandés d\'abord, puis les mods ; sans identifiant Nexus → null', () => {
