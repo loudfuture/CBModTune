@@ -14,6 +14,7 @@
 // Ce fichier ne lit rien au chargement : tout est lu après le démarrage (le stockage de l'application
 // est remis en place avant boot).
 import { inLauncher, loadClient } from './updater.js';
+import { tr } from './i18n.js';
 
 export const API_BASE = 'https://api.nexusmods.com';
 export const APP_NAME = 'CBModTune';
@@ -25,22 +26,37 @@ const QUOTA_STORE = 'mem.nexus.quota.v1';
 
 // ---------------------------------------------------------------- textes
 
+// Getters et fonctions : lus à chaque usage, dans la langue du moment (jamais de tr() au chargement, site/js/i18n.js).
 export const TXT = {
-  required: 'Pas de compte Nexus : ajoute ta clé dans Réglages.',
-  premium: 'Premium : CBModTune télécharge chaque fichier directement, en un clic, à pleine vitesse.',
-  free: 'Compte gratuit : Nexus ne donne pas de lien direct aux comptes gratuits. Pour chaque fichier, '
-    + 'tu cliques « Mod Manager Download » sur le site de Nexus, puis tu colles le lien dans CBModTune. '
-    + 'La vitesse est limitée par Nexus.',
-  badKey: 'Cette clé ne marche pas. Vérifie que tu l\'as copiée en entier.',
-  keyRefused: 'Nexus refuse ta clé. Vérifie-la dans Réglages.',
-  emptyKey: 'Colle d\'abord ta clé.',
-  offline: 'Pas de réponse de Nexus. Vérifie ta connexion et réessaie.',
-  tooMany: (when) => `Tu as fait trop de demandes à Nexus. Réessaie ${when}.`,
-  premiumOnly: 'Ton compte est gratuit : Nexus demande de cliquer « Mod Manager Download » sur son site pour chaque fichier.',
-  linkExpired: 'Ce lien Nexus n\'est plus valable. Reclique sur « Mod Manager Download » sur le site de Nexus.',
-  notFound: 'Nexus ne trouve pas ce mod ou ce fichier.',
-  server: (s) => `Nexus a répondu par une erreur (code ${s}). Réessaie plus tard.`,
-  odd: 'Nexus a répondu quelque chose d\'inattendu. Réessaie plus tard.',
+  get required() { return tr('Pas de compte Nexus : ajoute ta clé dans Réglages.', 'No Nexus account: add your key in Settings.'); },
+  get premium() {
+    return tr('Premium : CBModTune télécharge chaque fichier directement, en un clic, à pleine vitesse.',
+      'Premium: CBModTune downloads each file directly, in one click, at full speed.');
+  },
+  get free() {
+    return tr('Compte gratuit : Nexus ne donne pas de lien direct aux comptes gratuits. Pour chaque fichier, '
+      + 'tu cliques « Mod Manager Download » sur le site de Nexus, puis tu colles le lien dans CBModTune. '
+      + 'La vitesse est limitée par Nexus.',
+    'Free account: Nexus gives no direct links to free accounts. For each file, '
+      + 'you click "Mod Manager Download" on the Nexus site, then paste the link into CBModTune. '
+      + 'Nexus limits the speed.');
+  },
+  get badKey() { return tr('Cette clé ne marche pas. Vérifie que tu l\'as copiée en entier.', 'This key doesn\'t work. Check that you copied all of it.'); },
+  get keyRefused() { return tr('Nexus refuse ta clé. Vérifie-la dans Réglages.', 'Nexus rejects your key. Check it in Settings.'); },
+  get emptyKey() { return tr('Colle d\'abord ta clé.', 'Paste your key first.'); },
+  get offline() { return tr('Pas de réponse de Nexus. Vérifie ta connexion et réessaie.', 'No response from Nexus. Check your connection and try again.'); },
+  tooMany: (when) => tr(`Tu as fait trop de demandes à Nexus. Réessaie ${when}.`, `You've made too many requests to Nexus. Try again ${when}.`),
+  get premiumOnly() {
+    return tr('Ton compte est gratuit : Nexus demande de cliquer « Mod Manager Download » sur son site pour chaque fichier.',
+      'Your account is free: Nexus requires clicking "Mod Manager Download" on its site for each file.');
+  },
+  get linkExpired() {
+    return tr('Ce lien Nexus n\'est plus valable. Reclique sur « Mod Manager Download » sur le site de Nexus.',
+      'This Nexus link is no longer valid. Click "Mod Manager Download" on the Nexus site again.');
+  },
+  get notFound() { return tr('Nexus ne trouve pas ce mod ou ce fichier.', 'Nexus can\'t find this mod or file.'); },
+  server: (s) => tr(`Nexus a répondu par une erreur (code ${s}). Réessaie plus tard.`, `Nexus returned an error (code ${s}). Try again later.`),
+  get odd() { return tr('Nexus a répondu quelque chose d\'inattendu. Réessaie plus tard.', 'Nexus returned something unexpected. Try again later.'); },
 };
 
 // Texte de l'erreur rouge « il faut un compte » (aussi pour la fenêtre d'installation, à brancher).
@@ -57,12 +73,16 @@ export class NexusError extends Error {
 export function parseNxm(text) {
   const s = String(text ?? '').trim();
   const m = /^nxm:\/\/([a-z0-9_-]{1,64})\/mods\/(\d{1,10})\/files\/(\d{1,12})\/?(?:\?([^#\s]*))?$/i.exec(s);
-  if (!m) return { error: 'Ce n\'est pas un lien Nexus « nxm:// » complet. Copie tout le lien, du début à la fin.' };
+  if (!m) {
+    return { error: tr('Ce n\'est pas un lien Nexus « nxm:// » complet. Copie tout le lien, du début à la fin.',
+      'That\'s not a complete Nexus "nxm://" link. Copy the whole link, from start to end.') };
+  }
   const q = new URLSearchParams(m[4] ?? '');
   const key = q.get('key') ?? '';
   const expires = Number(q.get('expires'));
   if (!key || !/^[A-Za-z0-9_\-=+/.~]{1,256}$/.test(key) || !Number.isInteger(expires) || expires <= 0) {
-    return { error: 'Ce lien n\'a pas la clé de téléchargement de Nexus. Reclique sur « Mod Manager Download » et copie le nouveau lien.' };
+    return { error: tr('Ce lien n\'a pas la clé de téléchargement de Nexus. Reclique sur « Mod Manager Download » et copie le nouveau lien.',
+      'This link is missing the Nexus download key. Click "Mod Manager Download" again and copy the new link.') };
   }
   const userId = q.has('user_id') && /^\d{1,12}$/.test(q.get('user_id')) ? Number(q.get('user_id')) : null;
   return { game: m[1].toLowerCase(), modId: Number(m[2]), fileId: Number(m[3]), key, expires, userId };
@@ -133,11 +153,13 @@ export function fileSize(f) {
   return kb === null ? null : { bytes: Math.round(kb * 1024), exact: false };
 }
 
+// Français : « 3,3 Mo », « 2 Ko » ; anglais : « 3.3 MB », « 2 KB ».
 export function formatSize(bytes) {
-  if (!Number.isFinite(bytes)) return 'taille inconnue';
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} Ko`;
+  if (!Number.isFinite(bytes)) return tr('taille inconnue', 'unknown size');
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} ${tr('Ko', 'KB')}`;
   const mb = bytes / (1024 * 1024);
-  return `${(mb < 100 ? mb.toFixed(1) : Math.round(mb).toString()).replace('.', ',')} Mo`;
+  const n = mb < 100 ? mb.toFixed(1) : Math.round(mb).toString();
+  return `${tr(n.replace('.', ','), n)} ${tr('Mo', 'MB')}`;
 }
 
 // La taille reçue correspond-elle à celle annoncée par Nexus ? (exacte si connue en octets, ±1 Ko sinon)
@@ -224,10 +246,12 @@ export function nexusFilesPage(game, modId, fileId = null) {
   return fileId ? `${base}&file_id=${Number(fileId)}` : base;
 }
 
-const fmtWhen = (iso) => {
-  if (!iso) return 'plus tard';
-  const d = new Date(iso);
-  return `après ${d.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}`;
+const dateLocale = () => tr('fr-FR', 'en-US');
+const fmtDate = (iso) => new Date(iso).toLocaleString(dateLocale(), { dateStyle: 'short', timeStyle: 'short' });
+// « après <date> » (Réessaie après…) ou, avec before, « avant <date> » (Plus aucune demande avant…).
+const fmtWhen = (iso, before = false) => {
+  if (!iso) return tr('plus tard', 'later');
+  return before ? tr(`avant ${fmtDate(iso)}`, `until ${fmtDate(iso)}`) : tr(`après ${fmtDate(iso)}`, `after ${fmtDate(iso)}`);
 };
 
 // Réponse HTTP de l'API → données, ou NexusError en mots simples. ctx : 'validate' | 'files' | 'link' | 'link-nxm'.
@@ -291,13 +315,17 @@ function appVersion() {
 
 // Détail technique d'une erreur réseau, pour l'afficher : « Détail : NE_NW_SSLCONN, SSL connection failed ».
 // La clé n'y figure jamais (remplacée si un message la contenait).
-export function errorDetail(e, key = '') {
+// En anglais : « Details: NE_NW_SSLCONN, SSL connection failed. »
+function detailText(e, key = '') {
   const code = e && typeof e === 'object' && typeof e.code === 'string' ? e.code : '';
   let text = e instanceof Error ? e.message : (e && typeof e === 'object' && typeof e.message === 'string' ? e.message : String(e ?? ''));
   if (key) text = text.split(key).join('•••');
   text = text.replace(/\s+/g, ' ').trim().slice(0, 300);
   const parts = [code, text && text !== code ? text : ''].filter(Boolean);
-  return `Détail : ${parts.join(', ') || 'aucun message'}.`;
+  return parts.join(', ') || tr('aucun message', 'no message');
+}
+export function errorDetail(e, key = '') {
+  return tr(`Détail : ${detailText(e, key)}.`, `Details: ${detailText(e, key)}.`);
 }
 
 // Un appel GET à l'API. Dans l'application : requête native (pas de CORS, en-têtes de quota lisibles) ;
@@ -330,7 +358,7 @@ async function apiGet(path, key, params = {}) {
         // Requête native refusée (ex. certificats HTTPS sous Windows) : seconde voie, le réseau du navigateur
         // intégré (WebView2, pile réseau de Windows). Les en-têtes de quota n'y sont pas lisibles.
         try { await viaFetch(); } catch (web) {
-          throw { message: `${errorDetail(native, key).replace(/^Détail : |\.$/g, '')} ; navigateur intégré : ${errorDetail(web, key).replace(/^Détail : |\.$/g, '')}` };
+          throw { message: tr(`${detailText(native, key)} ; navigateur intégré : ${detailText(web, key)}`, `${detailText(native, key)}; built-in browser: ${detailText(web, key)}`) };
         }
       }
     } else {
@@ -387,49 +415,61 @@ export async function downloadLinks(game, modId, fileId, nxm = null) {
 // ---------------------------------------------------------------- page Réglages
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmtDate = (iso) => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
-const nb = (n) => n.toLocaleString('fr-FR');
+const nb = (n) => n.toLocaleString(dateLocale());
 
-let msg = null; // { tone: 'ok' | 'bad', text }
+// { tone: 'ok' | 'bad', text } ; text peut être une fonction (message de CBModTune, redit dans la langue du moment
+// quand la langue change) ; une erreur de Nexus reste telle qu'elle a été écrite.
+let msg = null;
+const msgText = (m) => (typeof m.text === 'function' ? m.text() : m.text);
 let busy = false;
 
 // Une ligne sur les demandes restantes (quota), commune à Réglages et Téléchargements.
-export function quotaLine() {
+// bare : sans « Demandes restantes chez Nexus : » devant (Téléchargements a déjà son intitulé « Quota »).
+export function quotaLine(bare = false) {
+  const lead = bare ? '' : tr('Demandes restantes chez Nexus : ', 'Nexus requests left: ');
   const q = currentQuota();
   if (!q) {
-    return inLauncher()
-      ? 'Demandes restantes chez Nexus : affichées après la première demande.'
-      : 'Demandes restantes chez Nexus : Nexus ne les montre pas au navigateur. Elles s\'affichent dans l\'application.';
+    return lead + (inLauncher()
+      ? tr('affichées après la première demande.', 'shown after the first request.')
+      : tr('Nexus ne les montre pas au navigateur. Elles s\'affichent dans l\'application.', 'Nexus doesn\'t show them to the browser. They appear in the app.'));
   }
   const parts = [];
-  if (q.dailyRemaining !== null) parts.push(`${nb(q.dailyRemaining)}${q.dailyLimit !== null ? ` sur ${nb(q.dailyLimit)}` : ''} aujourd'hui`);
-  if (q.hourlyRemaining !== null) parts.push(`${nb(q.hourlyRemaining)}${q.hourlyLimit !== null ? ` sur ${nb(q.hourlyLimit)}` : ''} cette heure`);
+  const of = (n) => (n !== null ? tr(` sur ${nb(n)}`, ` of ${nb(n)}`) : '');
+  if (q.dailyRemaining !== null) parts.push(`${nb(q.dailyRemaining)}${of(q.dailyLimit)} ${tr('aujourd\'hui', 'today')}`);
+  if (q.hourlyRemaining !== null) parts.push(`${nb(q.hourlyRemaining)}${of(q.hourlyLimit)} ${tr('cette heure', 'this hour')}`);
   const blocked = quotaBlockedUntil(q);
-  return `Demandes restantes chez Nexus : ${parts.join(', ')} (vu le ${fmtDate(q.at)}).${blocked ? ` Plus aucune demande ${fmtWhen(blocked).replace('après', 'avant')}.` : ''}`;
+  const seen = tr(`(vu le ${fmtDate(q.at)})`, `(as of ${fmtDate(q.at)})`);
+  const stop = blocked ? tr(` Plus aucune demande ${fmtWhen(blocked, true)}.`, ` No more requests ${fmtWhen(blocked, true)}.`) : '';
+  return `${lead}${parts.join(', ')} ${seen}.${stop}`;
 }
 
 // extra : sections ajoutées sous le compte Nexus (dossier du jeu, install.js).
 export function settingsView(extra = '') {
   const acc = nexusAccount();
   const a = account();
-  const msgHtml = msg ? `<p class="notice ${msg.tone === 'bad' ? 'bad' : ''}" role="${msg.tone === 'bad' ? 'alert' : 'status'}" data-nx-msg><b class="${msg.tone}">${esc(msg.text)}</b></p>` : '<p data-nx-msg hidden></p>';
+  const msgHtml = msg ? `<p class="notice ${msg.tone === 'bad' ? 'bad' : ''}" role="${msg.tone === 'bad' ? 'alert' : 'status'}" data-nx-msg><b class="${msg.tone}">${esc(msgText(msg))}</b></p>` : '<p data-nx-msg hidden></p>';
   // La sécurité de la clé, en une ligne (le détail est dans l'info-bulle).
   const where = inLauncher()
-    ? 'Ta clé reste sur cet ordinateur, dans les données de CBModTune (dossier de CBModTune.exe), écrite en clair : CBModTune ne sait pas encore utiliser le coffre-fort de Windows.'
-    : 'Ta clé reste dans ce navigateur, sur cet ordinateur, écrite en clair.';
-  const safety = `<p class="note nx-safe" title="${esc(`${where} Elle n'est pas dans le fichier du profil, ni dans l'historique. « Se déconnecter » l'efface de cet ordinateur.`)}">Ta clé reste sur cet ordinateur, écrite en clair, et n'est envoyée qu'à Nexus (api.nexusmods.com).</p>`;
+    ? tr('Ta clé reste sur cet ordinateur, dans les données de CBModTune (dossier de CBModTune.exe), écrite en clair : CBModTune ne sait pas encore utiliser le coffre-fort de Windows.',
+      'Your key stays on this computer, in CBModTune\'s data (the CBModTune.exe folder), stored in plain text: CBModTune can\'t use the Windows credential vault yet.')
+    : tr('Ta clé reste dans ce navigateur, sur cet ordinateur, écrite en clair.', 'Your key stays in this browser, on this computer, stored in plain text.');
+  const more = tr('Elle n\'est pas dans le fichier du profil, ni dans l\'historique. « Se déconnecter » l\'efface de cet ordinateur.',
+    'It\'s not in the profile file or the history. "Log out" erases it from this computer.');
+  const safety = `<p class="note nx-safe" title="${esc(`${where} ${more}`)}">${tr('Ta clé reste sur cet ordinateur, écrite en clair, et n\'est envoyée qu\'à Nexus (api.nexusmods.com).',
+    'Your key stays on this computer, stored in plain text, and is only sent to Nexus (api.nexusmods.com).')}</p>`;
+  const checking = tr('Vérification…', 'Checking…');
   const account_ = acc.connected
     ? `<dl class="kv big">
-        <dt>Compte</dt><dd><b data-nx-name>${esc(acc.name)}</b></dd>
-        <dt>Type</dt><dd data-nx-type>${acc.premium ? '<span class="tag ok">Premium</span>' : '<span class="tag plain">Compte gratuit</span>'}</dd>
-        <dt>Ce que ça change</dt><dd>${esc(acc.premium ? TXT.premium : TXT.free)}</dd>
-        <dt>Clé</dt><dd>enregistrée, finit par <code>${esc(a.key.slice(-4))}</code> <span class="faint">(vérifiée le ${esc(fmtDate(a.checkedAt))})</span></dd>
+        <dt>${tr('Compte', 'Account')}</dt><dd><b data-nx-name>${esc(acc.name)}</b></dd>
+        <dt>${tr('Type', 'Type')}</dt><dd data-nx-type>${acc.premium ? '<span class="tag ok">Premium</span>' : `<span class="tag plain">${tr('Compte gratuit', 'Free account')}</span>`}</dd>
+        <dt>${tr('Ce que ça change', 'What it means')}</dt><dd>${esc(acc.premium ? TXT.premium : TXT.free)}</dd>
+        <dt>${tr('Clé', 'Key')}</dt><dd>${tr('enregistrée, finit par', 'saved, ends in')} <code>${esc(a.key.slice(-4))}</code> <span class="faint">(${esc(tr(`vérifiée le ${fmtDate(a.checkedAt)}`, `checked ${fmtDate(a.checkedAt)}`))})</span></dd>
       </dl>
       <div class="actions-group nx-actions">
-        <button class="btn small" data-nx-action="recheck" ${busy ? 'disabled' : ''}>${busy ? 'Vérification…' : 'Vérifier à nouveau'}</button>
-        <button class="btn small" data-nx-action="logout" ${busy ? 'disabled' : ''}>Se déconnecter</button>
+        <button class="btn small" data-nx-action="recheck" ${busy ? 'disabled' : ''}>${busy ? checking : tr('Vérifier à nouveau', 'Check again')}</button>
+        <button class="btn small" data-nx-action="logout" ${busy ? 'disabled' : ''}>${tr('Se déconnecter', 'Log out')}</button>
       </div>`
-    : `<ol class="nx-steps">
+    : tr(`<ol class="nx-steps">
         <li>Ouvre <a href="${KEY_PAGE}" target="_blank" rel="noopener noreferrer">la page « API Keys » de Nexus Mods</a>. Connecte-toi si Nexus le demande.</li>
         <li>Descends <b>tout en bas</b> de la page, jusqu'au cadre <b>« Personal API Key »</b>.</li>
         <li>Si tu n'as pas encore de clé, clique <b>« Request Api Key »</b> dans ce cadre. Ta clé apparaît : une longue suite de lettres et de chiffres.</li>
@@ -439,12 +479,23 @@ export function settingsView(extra = '') {
       <div class="nx-key">
         <label for="nx-key">Ta clé Nexus</label>
         <input type="password" id="nx-key" autocomplete="off" spellcheck="false" placeholder="Colle ta clé ici">
-        <button class="btn small" data-nx-action="verify" ${busy ? 'disabled' : ''}>${busy ? 'Vérification…' : 'Vérifier'}</button>
-      </div>`;
+        <button class="btn small" data-nx-action="verify" ${busy ? 'disabled' : ''}>${busy ? checking : 'Vérifier'}</button>
+      </div>`, `<ol class="nx-steps">
+        <li>Open <a href="${KEY_PAGE}" target="_blank" rel="noopener noreferrer">the Nexus Mods "API Keys" page</a>. Log in if Nexus asks.</li>
+        <li>Scroll <b>all the way down</b> the page, to the <b>"Personal API Key"</b> box.</li>
+        <li>If you don't have a key yet, click <b>"Request Api Key"</b> in that box. Your key appears: a long string of letters and numbers.</li>
+        <li>Copy the whole key, paste it below, then click <b>"Check"</b>. Your name and account type appear.</li>
+      </ol>
+      <p class="note nx-warn">Only use the key from the "Personal API Key" box. The other keys on the page (Vortex, Mod Organizer 2…) belong to other apps and don't work in CBModTune.</p>
+      <div class="nx-key">
+        <label for="nx-key">Your Nexus key</label>
+        <input type="password" id="nx-key" autocomplete="off" spellcheck="false" placeholder="Paste your key here">
+        <button class="btn small" data-nx-action="verify" ${busy ? 'disabled' : ''}>${busy ? checking : 'Check'}</button>
+      </div>`);
   return `<div class="page nx-page">
-    <header class="mhead"><div><h1>Réglages</h1></div></header>
+    <header class="mhead"><div><h1>${tr('Réglages', 'Settings')}</h1></div></header>
     <section class="sec nx-sec">
-      <h2>Compte Nexus Mods <span>${acc.connected ? 'connecté' : 'pas connecté'}</span></h2>
+      <h2>${tr('Compte Nexus Mods', 'Nexus Mods account')} <span>${acc.connected ? tr('connecté', 'connected') : tr('pas connecté', 'not connected')}</span></h2>
       ${msgHtml}
       ${account_}
       ${safety}
@@ -467,12 +518,15 @@ export function initSettings({ rerender }) {
     const act = b.dataset.nxAction;
     if (act === 'verify') {
       const key = document.getElementById('nx-key')?.value ?? '';
-      run(async () => { const info = await verifyKey(key); msg = { tone: 'ok', text: `Clé vérifiée : bonjour ${info.name} !` }; });
+      run(async () => { const info = await verifyKey(key); msg = { tone: 'ok', text: () => tr(`Clé vérifiée : bonjour ${info.name} !`, `Key verified: hi ${info.name}!`) }; });
     } else if (act === 'recheck') {
-      run(async () => { const info = await recheckKey(); msg = { tone: 'ok', text: `Clé toujours bonne : ${info.premium ? 'Premium' : 'compte gratuit'}.` }; });
+      run(async () => {
+        const info = await recheckKey();
+        msg = { tone: 'ok', text: () => tr(`Clé toujours bonne : ${info.premium ? 'Premium' : 'compte gratuit'}.`, `Key still valid: ${info.premium ? 'Premium' : 'free account'}.`) };
+      });
     } else if (act === 'logout') {
       forgetAccount();
-      msg = { tone: 'ok', text: 'Clé effacée de cet ordinateur.' };
+      msg = { tone: 'ok', text: () => tr('Clé effacée de cet ordinateur.', 'Key erased from this computer.') };
       rerender();
     }
   });

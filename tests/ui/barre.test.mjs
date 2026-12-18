@@ -253,4 +253,75 @@ describe('interface : barre d\'action (Installer, Jouer)', { skip: skip ?? false
     assert.ok(f.doc <= 390 && f.bar <= 0, JSON.stringify(f));
     assert.deepEqual(page.errors, []);
   });
+
+  test('en anglais : « Install more (N) », « Play without changes », « Install then Play » ; « ✓ Installed » et « Play » ; le sélecteur change la barre tout de suite', async () => {
+    const page = await bench.open(undefined, { lang: 'en' });
+    let b = await bar(page);
+    assert.equal(b.state, 'more');
+    assert.match(b.label, /^Install more \d+$/);
+    assert.deepEqual(b.playLabels, ['Play without changes', 'Install then Play']);
+    await page.selectOption('#lang-select', 'fr');
+    b = await bar(page);
+    assert.match(b.label, /^Installer en \+ \d+$/);
+    assert.deepEqual(b.playLabels, ['Jouer sans les modifications', 'Installer puis Jouer']);
+    await page.selectOption('#lang-select', 'en');
+    await withProfile(page, vanilla);
+    b = await bar(page);
+    assert.match(b.label, /^✓ Installed$/);
+    assert.deepEqual(b.playLabels, ['Play']);
+    await goModule(page, 'population');
+    await setMod(page, ALIVE, true);
+    b = await bar(page);
+    assert.match(b.label, /^Install \d+$/);
+    await withProfile(page, { ...vanilla, preset: null, selection: [], installed: [AIC] });
+    b = await bar(page);
+    assert.match(b.label, /^Reinstall 1$/);
+    assert.deepEqual(page.errors, []);
+  });
+
+  test('en anglais : problème bloquant → infobulle en anglais', async () => {
+    const page = await bench.open(undefined, { lang: 'en' });
+    await goModule(page, 'population');
+    await setMod(page, GANGS, true);
+    await setMod(page, STREET, true);
+    assert.equal((await bar(page)).installTitle, 'Fix the problems in red first.');
+    assert.deepEqual(page.errors, []);
+  });
+
+  test('en anglais : la section Nexus de Réglages n\'a plus un mot de français (pas connecté, puis connecté)', async () => {
+    const FR = /\b(ta|ton|tes|clé|cl[ée]s|compte|connecté|Vérifier|Réglages|ordinateur|Colle|Ouvre|Descends|cadre|page « |gratuit|écrite|enregistrée|vérifiée|envoyée|Se déconnecter|Ce que ça change)\b|[«»éèàç]/i;
+    const page = await bench.open(undefined, { lang: 'en' });
+    await page.click('[data-tab="reglages"]');
+    assert.equal((await page.innerText('.nx-page h1')).trim(), 'Settings');
+    const sec = page.locator('.nx-sec:not(.game-sec)');
+    let text = await sec.innerText();
+    assert.match(text, /Nexus Mods account/);
+    assert.match(text, /"Personal API Key"/);
+    assert.match(text, /"Request Api Key"/);
+    assert.match(text, /"API Keys" page/);
+    assert.doesNotMatch(text, FR, text);
+    assert.doesNotMatch(await sec.locator('.nx-safe').getAttribute('title'), FR);
+    assert.equal(await page.getAttribute('#nx-key', 'placeholder'), 'Paste your key here');
+    // Clé vide : l'erreur est en anglais.
+    await page.click('[data-nx-action="verify"]');
+    await page.waitForSelector('[data-nx-msg] b.bad');
+    assert.equal((await page.innerText('[data-nx-msg]')).trim(), 'Paste your key first.');
+    // Compte enregistré (gratuit).
+    await page.evaluate(() => localStorage.setItem('mem.nexus.v1', JSON.stringify({ key: 'cle-de-test-abcd', name: 'Testeur', premium: false, checkedAt: '2026-12-18T10:00:00Z' })));
+    await page.reload(); await page.waitForSelector('[data-nav-domain]');
+    await page.click('[data-tab="reglages"]');
+    text = await sec.innerText();
+    assert.match(text, /Free account/);
+    assert.match(text, /ends in abcd/);
+    assert.match(text, /Check again/);
+    assert.match(text, /Log out/);
+    assert.doesNotMatch(text, FR, text);
+    await page.click('[data-nx-action="logout"]');
+    assert.equal((await page.innerText('[data-nx-msg]')).trim(), 'Key erased from this computer.');
+    // Le message déjà affiché suit le changement de langue.
+    await page.selectOption('#lang-select', 'fr');
+    assert.equal((await page.innerText('[data-nx-msg]')).trim(), 'Clé effacée de cet ordinateur.');
+    assert.equal((await page.innerText('.nx-page h1')).trim(), 'Réglages');
+    assert.deepEqual(page.errors, []);
+  });
 });

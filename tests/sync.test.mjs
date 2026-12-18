@@ -3,6 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pendingChanges, actionState, syncPlan, keepFailedReinstalls, playCommand, PLAY_TXT } from '../site/js/sync-core.js';
 import { pickMainFile, defaultFileChoice, reapplyHints } from '../site/js/nexus.js';
+import { useLang } from '../site/js/i18n.js';
+
+// Les libellés vérifiés ci-dessous sont en français ; l'anglais (langue par défaut) a son test plus bas.
+useLang('fr');
 
 const inst = (key, fileId, extra = {}) => ({ key, fileId, ...extra });
 
@@ -120,6 +124,33 @@ test('actionState : installation en cours, ou manifestes pas encore lus → tout
   assert.equal(l.install.state, 'loading');
   assert.equal(l.install.count, null);
   assert.ok(l.install.disabled && l.play.every((p) => p.disabled));
+});
+
+test('actionState en anglais : Install / Install more / Reinstall / Installed, Play, infobulles', () => {
+  useLang('en');
+  try {
+    const first = actionState(ch({ total: 5, adds: 5, nothingInstalled: true }));
+    assert.equal(first.install.label, 'Install');
+    assert.deepEqual(first.play.map((p) => p.label), ['Play without changes', 'Install then Play']);
+    assert.equal(actionState(ch({ total: 2, adds: 2 })).install.label, 'Install more');
+    assert.equal(actionState(ch({ total: 1, swaps: 1 })).install.label, 'Reinstall');
+    const done = actionState(ch({ total: 0 }), { hasRecap: true });
+    assert.equal(done.install.label, 'Installed');
+    assert.equal(done.install.title, 'See the summary of the last install');
+    assert.deepEqual(done.play.map((p) => p.label), ['Play']);
+    assert.equal(actionState(ch({ total: 0 }), { running: true }).play[0].title, 'The game is already running.');
+    assert.equal(actionState(ch({ total: 2, adds: 2 }), { blocking: 1 }).install.title, 'Fix the problems in red first.');
+    assert.equal(actionState(ch({ total: 2, adds: 2 }), { running: true }).install.title, 'Close the game to install.');
+    const busy = actionState(ch({ total: 2, adds: 2 }), { busy: true });
+    assert.equal(busy.install.label, 'Installing…');
+    assert.equal(busy.install.title, 'Installation in progress.');
+    assert.equal(actionState(ch({ total: 2, adds: 2 }), { loading: true }).install.label, 'Install');
+    assert.equal(PLAY_TXT.running, 'The game is already running.');
+    // La langue se lit à chaque appel, pas au chargement du module.
+    useLang('fr');
+    assert.equal(PLAY_TXT.running, 'Le jeu est déjà ouvert.');
+    assert.equal(actionState(ch({ total: 0 })).install.label, 'Installé');
+  } finally { useLang('fr'); }
 });
 
 // ---------------------------------------------------------------- syncPlan
