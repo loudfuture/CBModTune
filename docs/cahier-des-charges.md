@@ -728,6 +728,34 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
       deux noms et installe toujours sous `CBModTune.exe` ; `commandAllowList` : `*CBModTune.exe` et `*MEM.exe`.
     Détails : `docs/launcher.md` « Renommage en CBModTune ».
 
+36. **Chaque loadout garde sa version** (18/12/2026, demande de l'utilisateur : « quand on part sur un loadout custom
+    ou non et on change le loadout et ensuite revient dessus, le user devrait pouvoir choisir quand il revient sur des
+    mods dont il était déjà parti »). Avant : revenir sur un preset recalculait sa sélection automatique, les mods
+    cochés ou décochés à la main y étaient perdus (graphismes, variantes, épinglés, exclus et choix d'installation,
+    communs, ne bougeaient pas).
+    - **Ce qui est gardé** : par loadout (Vanilla, chaque preset, Custom), les mods cochés (graphismes compris), les
+      variantes et le mode graphique. Restent communs à tous les loadouts, parce qu'ils disent « toujours » ou
+      « jamais » quel que soit le loadout : épinglés (« Toujours gardé »), exclus (« Mis de côté »), choix d'installation
+      et cases des fichiers (ils suivent le mod). Une version reprise les respecte (un mod exclu depuis n'y revient pas,
+      un épinglé y est ajouté, hors de la liste du preset = écarté).
+    - **Quand** : en quittant un loadout, si son état diffère de celui qu'il avait juste après avoir été choisi. Rien
+      changé = rien de gardé : changer le mode graphique dans un autre loadout ne fait pas apparaître de « version ».
+    - **Au retour**, sur la carte du loadout dans Presets, deux boutons au lieu de « Choisir » : « Reprendre ma version
+      (N changements) » et « Version d'origine » (= l'ancien « Choisir »). N = mods cochés ou décochés et variantes
+      différentes par rapport à la version d'origine actuelle. Sans version gardée, ou si elle est identique à
+      l'origine : « Choisir », comme avant. Pas de fenêtre ni de phrase d'explication (point 34).
+    - **« Version d'origine » n'efface pas la version gardée** : elle reste proposée tant qu'elle n'est pas remplacée
+      par de nouveaux changements dans ce loadout (le plus simple et le moins surprenant : un clic ne perd rien).
+      « Reprendre » remet la version et la garde de nouveau au départ suivant.
+    - Cliquer la carte du loadout actif ne fait plus rien (avant : la sélection était recalculée, changements perdus).
+      Cocher un mod en Vanilla passe toujours en Custom (point 24) ; ce Custom part de zéro et écrasera, au départ,
+      l'ancienne version de Custom.
+    - **Données** : `profile.loadoutSaves` (`{ clé: { mine, base } }`, clé = id du preset ou `custom`) et
+      `profile.loadoutBase` (état du loadout actif juste après l'avoir choisi), dans `mem.profile.v1` comme le reste,
+      donc recopiés par `persist.js` et présents dans l'export JSON ; un ancien profil sans ces champs n'a aucune
+      version gardée. Logique pure et testée : `site/js/loadout-core.js` (`tests/loadout.test.mjs`) ; parcours :
+      `tests/ui/loadouts.test.mjs`. La barre d'action suit la sélection reprise comme toute autre sélection.
+
 ### Non fait / en attente
 
 - NightCoop et SPARKY Protocol : non ajoutés, rôle à confirmer par l'utilisateur.
