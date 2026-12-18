@@ -1,126 +1,68 @@
-# MEM — Mod Experience Manager (launcher Windows)
+<p align="center"><b>CBModTune</b> · Cyberpunk 2077</p>
 
-Application Windows (`MEM.exe`, interface dans `site/`) de l'écran de décision décrit dans `docs/cahier-des-charges.md`
-(Cyberpunk 2077). On choisit des **modules d'expérience** ; le moteur compose,
-note et explique un combo de mods, montre le **Delta Stats** et les
-**associations** (complément, recoupement, remplacement, conflit) avec leur niveau de preuve.
+# Le launcher qui choisit pour toi le meilleur combo de mods Cyberpunk 2077
 
-**Pas d'installation, pas de téléchargement, aucune écriture dans le jeu.**
-Le catalogue est un jeu de **données de démonstration fictives** (`fixture: true`) :
-niveaux, versions, coûts et statuts techniques ne décrivent pas les mods réels.
+Tu dis ce que tu veux changer dans le jeu. CBModTune garde les mods qui vont bien ensemble, et il t'explique pourquoi il met les autres de côté.
 
-En ligne : http://100.117.232.60:8328/ (accueil et téléchargement de `MEM.exe`). Plus de version navigateur publiée
-(18/12/2026) : `npm run serve` ne sert qu'au développement et aux tests.
+**[Télécharger le launcher](https://github.com/loudfuture/CBModTune/releases/latest)** · Windows 10 et 11, 64 bits · un seul fichier, rien à dézipper · [premier lancement](#premier-lancement--passer-les-avertissements)
 
-## Lancer
+## Trop de mods, et on ne sait pas lesquels garder
 
-```sh
-npm run serve          # http://localhost:8000  (python3 -m http.server sur site/)
-npm test               # tests d'acceptation du moteur (node ≥ 18, aucune dépendance)
-npm run test:ui        # tests d'interface (Playwright)
-scripts/build-web.sh   # assemble dist/www/ (accueil, téléchargement, mise à jour), sans réseau
-scripts/publish.sh     # build-launcher.sh s'il existe, build-web.sh, puis publier-site.sh CYBERLAUNCHER1 dist/www
-```
+Il existe des milliers de mods pour Cyberpunk 2077. Certains font la même chose, d'autres se disputent et peuvent casser le jeu. Difficile de savoir lesquels choisir.
 
-Aucune étape de build : HTML, CSS et modules ES servis tels quels.
+## CBModTune t'aide en 3 étapes
 
-## Site publié et launcher Windows
+1. **Choisis ce que tu veux changer.** Plus de vie dans les rues, des combats plus durs, une plus belle image.
+2. **CBModTune active le combo parfait.** Il garde les meilleurs mods et met les autres sur OFF, en disant pourquoi : moins bon, doublon, remplacé ou ne marche pas.
+3. **Installe.** Un seul bouton montre tout ce qu'il faut installer, et ce qui bloque.
 
-`scripts/publish.sh` publie `dist/www/` (assemblé par `scripts/build-web.sh`, non versionné) :
+## Ce que tu vois à l'écran
 
-- `/` : accueil, un bouton « Télécharger le launcher » (sources dans `landing/`) ;
-- `/download/` : présentation du launcher (le problème, les 3 étapes, captures, confiance, mise à jour) et téléchargement
-  de l'exe unique `MEM.exe` (rien à dézipper, aide au premier lancement face aux avertissements de Windows) et du code
-  source (`MEM-sources.zip`), « Pas encore disponible » si l'exe n'a pas été construit. Les captures
-  (`landing/img/`) sont produites par `npm run screens` (`scripts/screens.mjs`, sert `site/` en local) ;
-- `/update/` : `manifest.json`, `MEM.exe.b64`, `resources.neu` et `resources.neu.b64`, lus par le bouton Mettre à jour du launcher.
+**Une page pour chaque partie du jeu.** Gens et gangs, personnages, combat, véhicules… Chaque page montre ses mods, cochés ou non, et combien de points chacun fait gagner. À droite, « Ce qui change dans le jeu » compare avec le jeu de base, sur quatre niveaux : Rien, Basique, Boosté, Max.
 
-Le launcher (Windows 10/11 64 bits, WebView2) est construit par `scripts/build-launcher.sh` dans `dist/launcher/`. Détails : `docs/launcher.md`.
-Une fois installé, il se met à jour lui-même : pas besoin de revenir sur la page de téléchargement.
+![Une page de module](landing/img/launcher-module.png)
 
-## Ce qui est utilisable
+**Des listes toutes prêtes.** ESSENTIALS pour bien commencer, COMPLETE pour aller plus loin, Custom pour tout permettre. Dans chaque liste, CBModTune n'allume que le meilleur combo. Le reste est visible, sur OFF, avec la raison.
 
-- **Modules** : une page par module, en deux colonnes. À gauche, l'action : la liste des mods à cocher
-  (apport en points, statut), la recommandation en une phrase au-dessus, les relations utiles en phrases dessous.
-  À droite, le résultat : le Delta Stats, toujours comparé au **jeu vanilla**, avec une phrase grise sous chaque barre.
-  En haut à droite, la note de **votre** sélection (et celle du combo recommandé si elle diffère).
-  Cliquer une ligne affiche la raison et le lien vers la fiche.
-- **Composition** : pas de cartes, d'icônes décoratives ni de pastilles ; hiérarchie par la typographie et les filets,
-  statut en mot coloré.
-- **Fiche d'un mod** : inspecteur d'associations à deux portées (avec la sélection, toutes les relations), partenaires
-  exacts, statut technique, réserve sur les ensembles de 3 mods ou plus ; épingler, exclure, lien Nexus si l'identifiant est connu.
-- **Alternatives** (lien sous la recommandation) : comparées au combo retenu, applicables à la sélection.
-- **Presets** (sélecteur en haut) : un preset **impose la liste des mods disponibles** ; la sélection reste
-  **automatique** (combos retenus par le moteur parmi ces mods). ESSENTIALS = 12 mods ; COMPLETE = les 18 mods
-  étudiés (§11). Les mods hors preset sont masqués des modules ; les graphismes ne sont pas restreints.
-- **Votre étude** (innovation, valeur ajoutée) est affichée sur les 18 mods étudiés. Elle n'entre pas dans la note du moteur.
-- **Version du jeu cible** (2.5 / 2.1) : bloque les mods déclarés non pris en charge.
-- **Barre d'action** (spec §20 point 32), la même sur tous les écrans : un seul bouton **Installer**, dont le libellé et
-  le nombre disent l'écart entre tes choix et le jeu (« Installer (N) », « Installer en + (N) », « Réinstaller (N) »),
-  plus « Jouer sans les modifications » et « Installer puis Jouer » ; tout conforme → « ✓ Installé » et un gros « Jouer »
-  vert. Dans l'application, un clic télécharge, prépare, retire et copie ; dans le navigateur, rien n'est installé.
-- **Vue d'ensemble** (impact global et charge technique), **Profil** (presets, journal, import/export JSON). Le profil est stocké dans le navigateur (localStorage).
+![Les presets](landing/img/launcher-presets.png)
 
-## Structure
+**Une belle image, selon ta carte graphique.** Trois modes : Beau, Superbe et Spectaculaire. CBModTune regarde ta carte graphique et te conseille le bon. Pour chaque mod, tu vois ce qu'il rend plus beau et ce qu'il coûte en fluidité.
 
-```
-site/
-  index.html, css/app.css
-  js/main.js              interface : affiche, ne calcule pas
-  engine/engine.js        moteur pur (couverture, score, Pareto, explications, plan)
-  data/catalog.demo.json  catalogue fictif — fixture: true
-tests/engine.test.mjs     tests d'acceptation (§17)
-docs/                     cahier des charges, modèle de données
-```
+![Les graphismes](landing/img/launcher-graphismes.png)
 
-## Écarts assumés par rapport au cahier des charges
+## Il dit quand il ne sait pas
 
-Les décisions d'interface prises en cours de route sont consignées au §20 du cahier des charges.
+- Quand une information manque, CBModTune l'écrit au lieu de deviner.
+- Il ne dit jamais que deux mods marchent ensemble sans preuve.
+- Il te prévient quand deux mods se disputent, et il dit lequel passe avant l'autre.
 
-- **Web au lieu de Qt/PySide6** : demande explicite (visuel + utilisable sans installation).
-  Le moteur reste séparé de l'interface pour pouvoir être porté.
-- **JSON au lieu de SQLite** : suffisant en phase 0 ; le schéma est décrit dans `docs/modele-donnees.md`.
-- **Solidité des preuves E** calculée sur le combo seul (paires internes + versions). Sinon la moyenne
-  se dilue quand le profil grossit et la recommandation d'un module dépend de l'ordre de calcul des autres.
-  Les paires avec le reste du profil restent affichées et listées dans les réserves du plan.
-- **Marge d'indécision ±2 points** : à note quasi égale, le combo le plus court est retenu ; à taille égale,
-  celui aux preuves les plus solides, puis à l'incertitude la plus faible.
+## Les mises à jour en un clic
 
-## Limites
+Pas besoin de revenir ici pour les mises à jour : le bouton Mettre à jour du launcher s'en occupe.
 
-- Données fictives ; aucune relation, version ni coût n'est vérifié. Aucune source Nexus n'est interrogée
-  (voir §12 : pas de scraping, pas d'analyse automatisée sans autorisation).
-- Versions du jeu prises en charge et dépendances souvent non renseignées : elles apparaissent en réserves.
-- 9 mods réels sans identifiant Nexus connu (`nexus_id: null`, id `demo:…`) en Caméra, Survie, Mobilité, Économie,
-  Combat et Carrière : niveaux de démonstration, hors presets, pas de lien. L'identifiant n'est pas cherché sur Nexus.
-- Variantes modélisées pour les mods graphiques seulement. Edgerunner Expanded : ses 9 modules ne sont pas modélisés ;
-  niveaux de démonstration pour la configuration par défaut.
-- Pas d'écran Évolution, pas de détection de l'installation, pas de déploiement ni de restauration.
+## Installer CBModTune en 3 étapes
 
-## Statut d'un mod par rapport au combo retenu
+1. Télécharge l'exe. C'est un seul fichier, il n'y a rien à dézipper.
+2. Range-le dans un dossier à toi, par exemple `Documents\CBModTune`. Garde son nom : les mises à jour le remplacent.
+3. Double-clique dessus. La première fois, Windows peut te bloquer : voir juste en dessous.
 
-Chaque mod non retenu d'un module est classé par rapport au combo actuel :
+Ce qu'il faut : Windows 10 ou Windows 11, en 64 bits ; WebView2, déjà présent sur presque tous les PC Windows.
 
-- **Ajoutable** (optionnel) : apport propre, aucun conflit connu avec le combo ; technique à vérifier.
-- **À éviter** : **Incompatible** (version non prise en charge, conflit confirmé), **Conflit suspecté**,
-  **Redondant** (son apport principal est déjà couvert), **Remplacé**.
+## Premier lancement : passer les avertissements
 
-Un mod coché qui empêche l'installation est marqué **Conflit** ou **Incompatible**.
+CBModTune n'est pas encore signé par un éditeur connu de Microsoft. Ton navigateur et Windows te demandent donc de confirmer, une seule fois.
 
-## Navigation
+1. **Dans le navigateur** : si Edge ou Chrome dit que le fichier n'est pas souvent téléchargé, ouvre la liste des téléchargements, clique sur les trois points, puis sur **Conserver** (et **Conserver quand même** si on te le redemande).
+2. **Dans Windows** : si une fenêtre bleue dit *Windows a protégé votre ordinateur*, clique sur **Informations complémentaires**, puis **Exécuter quand même**.
 
-Barre latérale : **Vue d'ensemble** (impact global), la liste des **modules**. Le **profil** et les **combinaisons** (tableau détaillé de la frontière de Pareto) sont des liens discrets
-en bas de la barre. Le magenta n'habille que la navigation et les boutons d'action ; la sémantique des couleurs du §3
-(vert, ambre, rouge, gris, bleu = sélection active) est inchangée.
+Si rien ne s'ouvre : clic droit sur l'exe, **Propriétés**, coche **Débloquer**, puis **OK**.
 
-## Graphismes : trois modes
+Pour revoir CBModTune comme la toute première fois : pose `Reinitialiser-MEM.cmd` (dans la release) à côté de l'exe, ferme l'application, double-clique dessus.
 
-Un seul écran de décision : en haut, **Beau** (GPU normal, sans path tracing obligatoire), **Superbe**
-et **Spectaculaire** (GPU premium) ; à gauche les mods retenus (impact visuel /10, ce qu'ils améliorent, FPS/VRAM,
-apport en points et dans le combo), les non retenus repliés dessous, puis les priorités (Nova Rain > Nova City 2,
-ETO > HD Reworked, Ultra Plus X > Render Tweaks et LODs) ; à droite le Delta Stats par rapport au jeu de base ;
-en bas, la même barre d'action que partout (Installer, Jouer).
-Les variantes (HD Reworked Balanced/Ultra, Nova City 2 No Custom Rain…) changent les niveaux. Impact /10 = estimation
-de l'utilisateur ; FPS/VRAM et niveaux = estimations de démonstration ; aucune compatibilité n'est présentée comme confirmée.
-Le GPU est lu via WebGL quand le navigateur le permet, sinon choisi à la main ; le mode recommandé en dépend.
-Un preset ne restreint pas les graphismes.
+## À savoir
+
+Les notes et les compatibilités sont calculées par CBModTune et ne sont pas encore vérifiées sur chaque version du jeu. Avant d'installer, CBModTune te montre ce qui sera copié, et où.
+
+---
+
+Développer : [docs/developpement.md](docs/developpement.md) · cahier des charges : [docs/cahier-des-charges.md](docs/cahier-des-charges.md)
