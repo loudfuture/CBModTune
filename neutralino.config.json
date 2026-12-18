@@ -20,14 +20,18 @@
     "os.execCommand",
     "net.request",
     "filesystem.writeBinaryFile",
-    "filesystem.move"
+    "filesystem.move",
+    "filesystem.remove"
   ],
   "commandAllowList": [
     "*MEM.exe"
   ],
   "filesystemScopes": {
     "${NL_PATH}/resources.neu": "write",
-    "${NL_PATH}/resources.neu.new": "write"
+    "${NL_PATH}/resources.neu.new": "write",
+    "${NL_PATH}/MEM.exe": "write",
+    "${NL_PATH}/MEM.exe.new": "write",
+    "${NL_PATH}/MEM.exe.old": "write"
   },
   "modes": {
     "window": {

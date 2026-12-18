@@ -95,12 +95,16 @@ Commandes : `npm test` (moteur, obligatoire avant chaque commit), `npm run test:
 C'est **le même `site/`** affiché dans une fenêtre native WebView2, plus la mise à jour en un clic. Il
 **n'installe aucun mod**. Détails complets : `docs/launcher.md`. Résumé :
 
-- `MEM-launcher-win-x64.zip` = `MEM/MEM.exe` (~2,5 Mo) + `MEM/resources.neu` (l'application).
+- Un seul fichier `MEM.exe` (~3,1 Mo, ressources intégrées), téléchargé directement, rien à dézipper.
+  (Les premières versions étaient un zip `MEM.exe` + `resources.neu` ; elles se mettent encore à jour.)
 - Serveur local `127.0.0.1:47328` (port fixe), fenêtre 1440×900 (min 900×600), liens externes dans le navigateur.
 - Droits natifs minimaux : `app.exit`, `os.execCommand` (seulement `*MEM.exe`), `net.request`,
-  écriture **uniquement** de `resources.neu` et `resources.neu.new`. `tokenSecurity: one-time`.
+  `filesystem.remove`, écriture **uniquement** de `MEM.exe`, `MEM.exe.new`, `MEM.exe.old`, `resources.neu`,
+  `resources.neu.new` dans le dossier de l'exe. `tokenSecurity: one-time`.
 - Mise à jour : lit `http://100.117.232.60:8328/update/manifest.json`, compare à `NL_APPVERSION`, télécharge
-  `resources.neu.b64`, vérifie **taille + SHA-256**, écrit `.new`, renomme, relance `MEM.exe`.
+  `MEM.exe.b64`, vérifie **taille + SHA-256**, écrit `MEM.exe.new`, renomme l'exe en cours en `MEM.exe.old`
+  (Windows permet de renommer un programme qui tourne), met le nouveau à sa place, relance ; `.old` est effacé
+  au lancement suivant. Le fichier doit s'appeler `MEM.exe`.
 - Version = `<package.json version>+<commit court>` (ex. `0.1.0+5a24341`).
 - **Jamais testé sur un vrai Windows** (construit et vérifié depuis Linux avec le binaire Linux de la même
   version). Premier lancement réel, WebView2, relance par `cmd.exe` et reprise du port : à vérifier.
@@ -112,7 +116,8 @@ C'est **le même `site/`** affiché dans une fenêtre native WebView2, plus la m
 | `/` | accueil : « Essayer dans le navigateur » / « Télécharger le launcher » |
 | `/prototype/` | copie de `site/` + `version.json` |
 | `/download/` | page de présentation et de téléchargement (captures réelles) |
-| `/update/` | `manifest.json`, `resources.neu`, `resources.neu.b64` |
+| `/download/` (fichiers) | `MEM.exe`, `MEM-sources.zip` (code source du commit publié) |
+| `/update/` | `manifest.json`, `MEM.exe.b64`, `resources.neu`, `resources.neu.b64` |
 
 Piège connu : nginx a `try_files … /index.html` → une adresse absente renvoie **l'accueil en HTML avec un
 code 200**, jamais un 404. Tout client doit traiter « pas du JSON / pas de `version` » comme « vérification

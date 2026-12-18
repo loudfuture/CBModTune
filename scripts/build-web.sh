@@ -5,9 +5,9 @@
 #   /                      accueil (landing/index.html) : deux boutons
 #   /prototype/            copie de site/ + version.json {"version": "..."}
 #   /download/             page de téléchargement (landing/download/index.html)
-#   /download/MEM-launcher-win-x64.zip      si dist/launcher/ le contient
+#   /download/MEM.exe                       l'exe autonome, si dist/launcher/ le contient
 #   /download/MEM-sources.zip               le code source du commit publié (git archive HEAD)
-#   /update/manifest.json, /update/resources.neu(.b64)  si dist/launcher/ les contient
+#   /update/manifest.json, MEM.exe.b64, resources.neu(.b64)  si dist/launcher/ les contient
 #   /fonts/                Inter, copiée depuis site/fonts/ (pas dupliquée dans le dépôt)
 #   /img/                  captures du launcher (landing/img/, produites par scripts/screens.mjs)
 #
@@ -20,7 +20,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 OUT="$ROOT/dist/www"
 LAUNCHER="$ROOT/dist/launcher"
-ZIP_NAME="MEM-launcher-win-x64.zip"
+EXE_NAME="MEM.exe"
 
 command -v node >/dev/null || { echo "build-web: node est requis." >&2; exit 1; }
 
@@ -50,17 +50,18 @@ node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({ version: 
 ZIP=""
 MANIFEST=""
 if [ -d "$LAUNCHER" ]; then
-  if [ -f "$LAUNCHER/$ZIP_NAME" ]; then
-    cp "$LAUNCHER/$ZIP_NAME" "$OUT/download/$ZIP_NAME"
-    ZIP="$OUT/download/$ZIP_NAME"
+  if [ -f "$LAUNCHER/$EXE_NAME" ]; then
+    cp "$LAUNCHER/$EXE_NAME" "$OUT/download/$EXE_NAME"
+    ZIP="$OUT/download/$EXE_NAME"
   else
-    echo "build-web: avertissement: $LAUNCHER/$ZIP_NAME absent, page « Pas encore disponible »." >&2
+    echo "build-web: avertissement: $LAUNCHER/$EXE_NAME absent, page « Pas encore disponible »." >&2
   fi
   if [ -f "$LAUNCHER/manifest.json" ] && [ -f "$LAUNCHER/resources.neu" ]; then
     mkdir -p "$OUT/update"
     # ressources d'abord, manifeste en dernier (son empreinte doit correspondre à ce qui est déjà en place)
     cp "$LAUNCHER/resources.neu" "$OUT/update/"
     [ -f "$LAUNCHER/resources.neu.b64" ] && cp "$LAUNCHER/resources.neu.b64" "$OUT/update/"
+    [ -f "$LAUNCHER/MEM.exe.b64" ] && cp "$LAUNCHER/MEM.exe.b64" "$OUT/update/"
     cp "$LAUNCHER/manifest.json" "$OUT/update/"
     MANIFEST="$OUT/update/manifest.json"
   else

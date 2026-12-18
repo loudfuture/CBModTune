@@ -6,7 +6,7 @@
 <title>Télécharger MEM · Cyberpunk 2077</title>
 <meta name="description" content="Le launcher qui choisit pour toi le meilleur combo de mods Cyberpunk 2077. Pour Windows 10 et 11.">
 <!-- Gabarit : scripts/build-web.sh garde les blocs « disponible » ou « absent »
-     selon que le zip existe, le bloc « sources » si l'archive des sources existe,
+     selon que MEM.exe existe, le bloc « sources » si l'archive des sources existe,
      et remplace @VERSION@, @TAILLE@ et @SOURCES_TAILLE@.
      Les captures (../img/) sont produites par scripts/screens.mjs. -->
 <link rel="stylesheet" href="../landing.css">
@@ -25,8 +25,8 @@
 
       <!-- @disponible -->
       <div class="download" id="download" data-state="disponible">
-        <a class="btn" id="download-zip" href="MEM-launcher-win-x64.zip" download>Télécharger MEM (zip, @TAILLE@)</a>
-        <p class="version">Version <strong id="version">@VERSION@</strong> · Windows 10 et 11, 64&nbsp;bits</p>
+        <a class="btn" id="download-exe" href="MEM.exe" download="MEM.exe">Télécharger MEM.exe (@TAILLE@)</a>
+        <p class="version">Version <strong id="version">@VERSION@</strong> · Windows 10 et 11, 64&nbsp;bits · un seul fichier, rien à dézipper · <a href="#premier-lancement">premier lancement</a></p>
       </div>
       <!-- /@disponible -->
       <!-- @absent -->
@@ -105,9 +105,9 @@
       <h2>Installer MEM en 3 étapes</h2>
       <div class="cols">
         <ol class="steps">
-          <li>Télécharge le fichier zip.</li>
-          <li>Dézippe-le&nbsp;: clic droit sur le fichier, puis «&nbsp;Extraire tout&nbsp;».</li>
-          <li>Ouvre le dossier et lance MEM.</li>
+          <li>Télécharge <strong>MEM.exe</strong>. C'est un seul fichier, il n'y a rien à dézipper.</li>
+          <li>Range-le dans un dossier à toi, par exemple <em>Documents\MEM</em>. Garde le nom <strong>MEM.exe</strong>&nbsp;: les mises à jour le remplacent.</li>
+          <li>Double-clique dessus. La première fois, Windows peut te bloquer&nbsp;: voir juste en dessous.</li>
         </ol>
         <div>
           <h3>Ce qu'il faut</h3>
@@ -118,7 +118,7 @@
         </div>
       </div>
       <!-- @disponible -->
-      <p class="again"><a class="btn" href="MEM-launcher-win-x64.zip" download>Télécharger MEM (zip, @TAILLE@)</a></p>
+      <p class="again"><a class="btn" href="MEM.exe" download="MEM.exe">Télécharger MEM.exe (@TAILLE@)</a></p>
       <!-- /@disponible -->
       <!-- @sources -->
       <p class="again"><a class="btn ghost" href="MEM-sources.zip" download>Code source (zip, @SOURCES_TAILLE@)</a></p>
@@ -126,6 +126,30 @@
       <!-- @absent -->
       <p class="again absent">Pas encore disponible</p>
       <!-- /@absent -->
+    </section>
+
+    <section class="block" id="premier-lancement">
+      <h2>Premier lancement&nbsp;: passer les avertissements</h2>
+      <p class="say">MEM n'est pas encore signé par un éditeur connu de Microsoft. Ton navigateur et Windows te demandent donc de confirmer, <strong>une seule fois</strong>. Ensuite, MEM s'ouvre normalement.</p>
+      <div class="cols">
+        <div>
+          <h3>1. Dans le navigateur</h3>
+          <ol class="steps">
+            <li>Si Edge ou Chrome dit que <em>MEM.exe n'est pas souvent téléchargé</em>, ouvre la liste des téléchargements.</li>
+            <li>Clique sur les trois points à côté de MEM.exe, puis sur <strong>Conserver</strong>.</li>
+            <li>Si on te le redemande, clique sur <strong>Conserver quand même</strong>.</li>
+          </ol>
+        </div>
+        <div>
+          <h3>2. Dans Windows</h3>
+          <ol class="steps">
+            <li>Si une fenêtre bleue dit <em>Windows a protégé votre ordinateur</em>, clique sur <strong>Informations complémentaires</strong>.</li>
+            <li>Clique sur <strong>Exécuter quand même</strong>.</li>
+            <li>C'est fait. Les fois suivantes, MEM s'ouvre directement.</li>
+          </ol>
+        </div>
+      </div>
+      <p class="say note">Si rien ne s'ouvre, Windows a peut-être bloqué le fichier&nbsp;: clic droit sur MEM.exe, <strong>Propriétés</strong>, coche <strong>Débloquer</strong> en bas, puis <strong>OK</strong>.</p>
     </section>
 
     <section class="block honest">

@@ -5,7 +5,7 @@
 #
 #   /            accueil : « Essayer dans le navigateur » ou « Télécharger le launcher »
 #   /prototype/  le prototype web (site/)
-#   /download/   page de téléchargement du .exe (zip)
+#   /download/   page de présentation : MEM.exe (exe unique) et code source
 #   /update/     manifest.json + resources.neu, lus par le bouton Mettre à jour du launcher
 #
 # À lancer depuis le dépôt principal (~/DEV/CYBERLAUNCHER1) : publier-site.sh refuse

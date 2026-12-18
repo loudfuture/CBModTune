@@ -3,10 +3,10 @@
 # build-launcher.sh : construit le launcher Windows de MEM (Neutralinojs), voir docs/launcher.md.
 #
 # Produit dans dist/launcher/ :
-#   MEM-launcher-win-x64.zip  MEM/MEM.exe + MEM/resources.neu, à dézipper et lancer (Windows 10/11 x64)
-#   resources.neu             les ressources seules (mise à jour)
-#   resources.neu.b64         les mêmes en base64 (téléchargées par le launcher, voir docs/launcher.md)
-#   manifest.json             manifeste de mise à jour Neutralino (+ empreinte SHA-256 dans data)
+#   MEM.exe                   l'application en UN SEUL fichier (ressources intégrées), Windows 10/11 x64
+#   MEM.exe.b64               le même en base64 (téléchargé par le bouton Mettre à jour de MEM.exe)
+#   resources.neu(.b64)       les ressources seules : mise à jour des anciennes installations en zip
+#   manifest.json             manifeste de mise à jour (+ tailles et empreintes SHA-256 dans data)
 #
 # Version : <version de package.json>+<git rev-parse --short HEAD>, inscrite dans la configuration
 # Neutralino (NL_APPVERSION) et dans version.json des ressources construites. site/ n'est pas modifié :
@@ -27,7 +27,6 @@ NEU_BIN_VERSION="$(node -e 'console.log(JSON.parse(require("fs").readFileSync("n
 UPDATE_BASE="${MEM_UPDATE_BASE:-http://100.117.232.60:8328/update}"
 OUT="${MEM_OUT:-$ROOT/dist/launcher}"
 STAGE="$ROOT/build/launcher"
-ZIP_NAME="MEM-launcher-win-x64.zip"
 
 pkg_version="$(node -e 'console.log(JSON.parse(require("fs").readFileSync("package.json","utf8")).version)')"
 VERSION="${MEM_VERSION:-${pkg_version}+$(git rev-parse --short HEAD)}"
@@ -64,25 +63,25 @@ conf.globalVariables = { ...(conf.globalVariables || {}), UPDATE_MANIFEST_URL: `
 fs.writeFileSync(`${stage}/neutralino.config.json`, JSON.stringify(conf, null, 2) + '\n');
 JS
 
-# 3. Construction Neutralino (resources.neu + binaires de toutes les plateformes).
-echo "== neu build"
-( cd "$STAGE" && neu build )
+# 3. Construction Neutralino, deux fois :
+#    a) normale : resources.neu seul, pour mettre à jour les anciennes installations (zip MEM.exe + resources.neu) ;
+#    b) --embed-resources : MEM.exe autonome, ressources intégrées dans l'exe (Neutralino lit alors
+#       uniquement ses ressources intégrées : sa mise à jour remplace l'exe entier, voir docs/launcher.md).
 BUILT="$STAGE/dist/MEM"
-[ -f "$BUILT/resources.neu" ] && [ -f "$BUILT/MEM-win_x64.exe" ] || { echo "neu build n'a pas produit les fichiers attendus" >&2; exit 1; }
-
-# 4. Sorties.
 rm -rf "$OUT"
 mkdir -p "$OUT"
+echo "== neu build (ressources seules)"
+( cd "$STAGE" && neu build )
+[ -f "$BUILT/resources.neu" ] || { echo "neu build n'a pas produit resources.neu" >&2; exit 1; }
 cp "$BUILT/resources.neu" "$OUT/resources.neu"
+echo "== neu build --embed-resources (exe unique)"
+( cd "$STAGE" && neu build --embed-resources )
+[ -f "$BUILT/MEM-win_x64.exe" ] || { echo "neu build --embed-resources n'a pas produit MEM-win_x64.exe" >&2; exit 1; }
+cp "$BUILT/MEM-win_x64.exe" "$OUT/MEM.exe"
+# Binaire Linux de la même construction : sert seulement aux essais (mêmes ressources intégrées).
+[ -f "$BUILT/MEM-linux_x64" ] && cp "$BUILT/MEM-linux_x64" "$STAGE/MEM-linux_x64-embedded"
 base64 -w0 "$OUT/resources.neu" > "$OUT/resources.neu.b64"
-
-PKG="$STAGE/zip/MEM"
-mkdir -p "$PKG"
-cp "$BUILT/MEM-win_x64.exe" "$PKG/MEM.exe"
-cp "$BUILT/resources.neu" "$PKG/resources.neu"
-stamp="$(git log -1 --format=%ct)"
-touch -d "@$stamp" "$PKG" "$PKG"/*
-( cd "$STAGE/zip" && rm -f "$OUT/$ZIP_NAME" && zip -q -X -r "$OUT/$ZIP_NAME" MEM )
+base64 -w0 "$OUT/MEM.exe" > "$OUT/MEM.exe.b64"
 
 node - "$OUT" "$VERSION" "$UPDATE_BASE" <<'JS'
 const fs = require('fs');
@@ -90,15 +89,20 @@ const crypto = require('crypto');
 const [out, version, base] = process.argv.slice(2);
 const conf = JSON.parse(fs.readFileSync('neutralino.config.json', 'utf8'));
 const res = fs.readFileSync(`${out}/resources.neu`);
+const exe = fs.readFileSync(`${out}/MEM.exe`);
+const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
+// sha256 / size / resourcesBase64URL : ressources seules (anciennes installations en zip, mode bundle).
+// exe : l'exe autonome (mode embedded), remplacé en entier par le bouton Mettre à jour.
 const manifest = {
   applicationId: conf.applicationId,
   version,
   resourcesURL: `${base}/resources.neu`,
   data: {
-    sha256: crypto.createHash('sha256').update(res).digest('hex'),
+    sha256: sha(res),
     size: res.length,
     resourcesBase64URL: `${base}/resources.neu.b64`,
-    download: 'MEM-launcher-win-x64.zip',
+    exe: { name: 'MEM.exe', sha256: sha(exe), size: exe.length, base64URL: `${base}/MEM.exe.b64` },
+    download: 'MEM.exe',
   },
 };
 fs.writeFileSync(`${out}/manifest.json`, JSON.stringify(manifest, null, 2) + '\n');

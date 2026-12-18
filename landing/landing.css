@@ -116,3 +116,8 @@ footer .demo { margin-right: auto; }
   .say { font-size: 17px; }
   footer { flex-direction: column; }
 }
+
+/* Premier lancement : avertissements du navigateur et de Windows (exe non signé). */
+#premier-lancement > .say:first-of-type { margin-bottom: 28px; }
+.say.note { margin: 28px 0 0; font-size: 16px; }
+.version a { color: var(--muted); }

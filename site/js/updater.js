@@ -2,8 +2,8 @@
 //
 // Deux cas :
 // - dans l'application Windows (Neutralino, reconnue à son user agent) : lit le manifeste de mise à jour,
-//   télécharge les nouvelles ressources, vérifie leur empreinte SHA-256, remplace resources.neu
-//   dans le dossier de l'application puis redémarre ;
+//   télécharge la nouvelle version, vérifie son empreinte SHA-256, remplace MEM.exe (exe autonome)
+//   ou resources.neu (ancienne installation en zip) dans le dossier de l'application, puis redémarre ;
 // - dans le navigateur (prototype web) : compare ../update/manifest.json au version.json du site
 //   et recharge la page sans cache si la version diffère.
 // Rien n'est écrit ailleurs que dans le dossier de l'application, et rien dans le jeu.
@@ -30,6 +30,7 @@ const MSG = {
   failed: 'La mise à jour n\'a pas pu s\'installer. Réessaie plus tard.',
   devMode: 'Mise à jour impossible dans ce mode de lancement.',
   installedRestartByHand: 'Mise à jour installée. Ferme MEM et rouvre-le pour la voir.',
+  badName: 'Pour se mettre à jour, le fichier doit s\'appeler MEM.exe. Renomme-le puis réessaie.',
 };
 
 // Lit un document de version : un objet JSON avec un champ « version » texte non vide, sinon null.
@@ -97,8 +98,9 @@ async function checkInLauncher(ui) {
   }
   if (manifest.version === current) return ui.done(MSG.upToDate(current));
 
-  if (window.NL_RESMODE !== 'bundle') throw new UpdateError(MSG.devMode);
   const data = manifest.data && typeof manifest.data === 'object' ? manifest.data : {};
+  if (window.NL_RESMODE === 'embedded') return updateExe(N, ui, manifest, data, manifestURL);
+  if (window.NL_RESMODE !== 'bundle') throw new UpdateError(MSG.devMode);
   if (!isHex64(data.sha256) || !Number.isInteger(data.size)) throw new UpdateError(MSG.unchecked);
 
   ui.busy(MSG.download);
@@ -138,6 +140,57 @@ async function checkInLauncher(ui) {
   ui.busy(MSG.restart);
   ui.setVersion(manifest.version);
   try { await restart(N); } catch { throw new UpdateError(MSG.installedRestartByHand); }
+}
+
+// Exe autonome (ressources intégrées, NL_RESMODE « embedded ») : Neutralino ne lit que ce qu'il a
+// intégré, un resources.neu posé à côté serait ignoré. On remplace donc l'exe entier :
+// MEM.exe.new est écrit et vérifié, l'exe en cours est renommé MEM.exe.old (Windows autorise à renommer
+// un programme qui tourne, pas à l'écraser), MEM.exe.new prend sa place, puis relance.
+// MEM.exe.old est supprimé au lancement suivant (cleanupOldExe). filesystemScopes n'autorise que ces chemins.
+const EXE = 'MEM.exe';
+const baseName = (p) => String(p).split(/[\\/]/).pop();
+
+async function updateExe(N, ui, manifest, data, manifestURL) {
+  const exe = data.exe && typeof data.exe === 'object' ? data.exe : null;
+  if (!exe || !isHex64(exe.sha256) || !Number.isInteger(exe.size) || typeof exe.base64URL !== 'string' || !sameOrigin(exe.base64URL, manifestURL)) {
+    throw new UpdateError(MSG.unchecked);
+  }
+  // Le fichier lancé doit être NL_PATH/MEM.exe (un navigateur peut l'avoir enregistré en « MEM (1).exe »).
+  if (baseName(window.NL_ARGS[0]).toLowerCase() !== EXE.toLowerCase()) throw new UpdateError(MSG.badName);
+
+  ui.busy(MSG.download);
+  let bytes;
+  try {
+    const r = await N.net.get(exe.base64URL);
+    if (r.status !== 200) throw new Error(`HTTP ${r.status}`);
+    bytes = b64ToBytes(r.body);
+  } catch (e) {
+    throw new UpdateError(e instanceof DOMException ? MSG.damaged : MSG.offline);
+  }
+  if (bytes.length !== exe.size || (await sha256hex(bytes)) !== exe.sha256) throw new UpdateError(MSG.damaged);
+
+  const target = `${window.NL_PATH}/${EXE}`;
+  try { await N.filesystem.writeBinaryFile(`${target}.new`, bytes.buffer); } catch { throw new UpdateError(MSG.failed); }
+  try { await N.filesystem.remove(`${target}.old`); } catch { /* absent : normal */ }
+  try {
+    await N.filesystem.move(target, `${target}.old`);
+  } catch { throw new UpdateError(MSG.failed); }
+  try {
+    await N.filesystem.move(`${target}.new`, target);
+  } catch {
+    // remettre l'exe en place : MEM doit toujours pouvoir redémarrer
+    try { await N.filesystem.move(`${target}.old`, target); } catch { /* rien de plus à tenter */ }
+    throw new UpdateError(MSG.failed);
+  }
+  ui.busy(MSG.restart);
+  ui.setVersion(manifest.version);
+  try { await restart(N); } catch { throw new UpdateError(MSG.installedRestartByHand); }
+}
+
+// Au lancement : l'ancien exe laissé par la dernière mise à jour ne tourne plus, on peut l'effacer.
+async function cleanupOldExe(N) {
+  if (window.NL_RESMODE !== 'embedded') return;
+  try { await N.filesystem.remove(`${window.NL_PATH}/${EXE}.old`); } catch { /* absent : normal */ }
 }
 
 // Même principe que Neutralino.app.restartProcess (relancer NL_ARGS en arrière-plan, puis quitter), mais
@@ -205,7 +258,7 @@ export function initUpdater(root) {
   btn.title = 'Clique pour chercher une version plus récente.';
 
   if (launcher) {
-    loadClient().then(() => ui.setVersion(window.NL_APPVERSION)).catch(() => {});
+    loadClient().then((N) => { ui.setVersion(window.NL_APPVERSION); return cleanupOldExe(N); }).catch(() => {});
   }
 
   btn.addEventListener('click', async () => {

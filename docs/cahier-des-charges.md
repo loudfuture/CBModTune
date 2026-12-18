@@ -525,7 +525,7 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     Assemblage par `scripts/build-web.sh` dans `dist/www/`, publication par `scripts/publish.sh`.
 
 23. **Launcher Windows et bouton « Mettre à jour »** (13/12/2026) : le prototype est aussi livré en application Windows
-    (Neutralinojs, zip `MEM-launcher-win-x64.zip`). Un bouton « Mettre à jour » en haut à droite vérifie
+    (Neutralinojs ; depuis le point 25, un seul fichier `MEM.exe`). Un bouton « Mettre à jour » en haut à droite vérifie
     `/update/manifest.json` : dans l'application, il télécharge les nouvelles ressources, contrôle taille et empreinte
     SHA-256 avant de remplacer quoi que ce soit, puis relance le launcher ; dans le navigateur, il recharge la page.
     Version = version de `package.json` + commit court. Pas de signature : l'empreinte détecte un fichier abîmé, pas un
@@ -540,6 +540,16 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     REDmod (`-modded`) ; les archives de `archive/pc/mod`, CET, RED4ext, redscript, TweakXL/ArchiveXL, ReShade et les
     réglages modifiés se chargent quand même. Le vrai Vanilla devra donc retirer de façon réversible tous les fichiers
     que le launcher gère (staging et manifeste, point 21), puis les remettre.
+
+25. **Un seul fichier `MEM.exe`, pas de zip** (18/12/2026) : la page de téléchargement donne directement l'exe autonome
+    (ressources intégrées, `neu build --embed-resources`) et le code source à jour (`MEM-sources.zip`, `git archive`
+    du commit publié). Une section « Premier lancement » explique comment passer, une seule fois, l'avertissement du
+    navigateur (« Conserver ») et celui de Windows SmartScreen (« Informations complémentaires » puis « Exécuter
+    quand même »), et « Débloquer » dans les propriétés si rien ne s'ouvre. La mise à jour remplace l'exe entier
+    (Neutralino ignore un `resources.neu` externe quand les ressources sont intégrées) : `MEM.exe.new` vérifié,
+    l'exe en cours renommé `MEM.exe.old`, le nouveau mis en place, relance, `.old` effacé au lancement suivant.
+    Le fichier doit s'appeler `MEM.exe` pour se mettre à jour. Les anciennes installations en zip se mettent
+    toujours à jour par `resources.neu`.
 
 ### Non fait / en attente
 
