@@ -4,12 +4,14 @@
 
 ### Des loadouts de mods Cyberpunk 2077, prêts à jouer.
 
-Choisis un loadout, choisis ton image, clique **Installer**.<br>
+**Pensé pour le jeu en version 2.5.**
+
+Choisis un loadout, choisis tes graphismes, clique **Installer**.<br>
 CBModTune télécharge les mods depuis Nexus, les installe et lance le jeu.
 
 **[⬇ Télécharger CBModTune.exe](https://github.com/loudfuture/CBModTune/releases/latest/download/CBModTune.exe)**
 
-Windows 10 et 11 · un seul fichier · rien à installer
+Cyberpunk 2077 2.5 · Windows 10 et 11 · un seul fichier · rien à installer
 
 </div>
 
@@ -22,9 +24,9 @@ Chaque loadout est un combo qui marche ensemble : les doublons et les mods qui s
 
 ![Le loadout ESSENTIALS](landing/img/loadout-essentials.png)
 
-## 2. Choisis ton image
+## 2. Choisis tes graphismes
 
-**Beau**, **Superbe** ou **Spectaculaire**. CBModTune regarde ta carte graphique et te conseille le bon.
+**Beau**, **Superbe** ou **Spectaculaire** : trois niveaux de graphismes. CBModTune regarde ta carte graphique et te conseille le bon.
 
 ![Les modes graphiques](landing/img/loadout-graphismes.png)
 
@@ -61,6 +63,7 @@ Seulement l'API officielle de Nexus. Ta clé reste sur ton PC et n'est envoyée 
 ## Sans risque
 
 - **Tout est réversible.** Chaque fichier remplacé est sauvegardé ; « Tout annuler » remet le jeu comme avant.
+- **2.5 d'abord.** Les loadouts sont pensés pour la 2.5. Ton jeu est plus ancien ? Choisis sa version en haut du launcher : il écarte les mods qui n'y marchent pas.
 - **Il dit quand il ne sait pas.** Les notes et compatibilités ne sont pas encore vérifiées sur chaque version du jeu : il le dit, et montre ce qui sera copié, et où.
 - **Mises à jour en un clic**, depuis le bouton « Mettre à jour » du launcher.
 
