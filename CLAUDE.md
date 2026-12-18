@@ -1,12 +1,14 @@
-# CYBERLAUNCHER1 — MEM (Mod Experience Manager), prototype web
+# CYBERLAUNCHER1 — MEM (Mod Experience Manager), launcher Windows
 
 - **Spec** : `docs/cahier-des-charges.md` (source de vérité). Les invariants UX du §3 ne se négocient pas.
+- **Desktop uniquement** (choix de l'utilisateur, 18/12/2026) : plus de version navigateur publiée. `site/` est
+  l'interface embarquée dans `MEM.exe` ; le mode navigateur ne sert plus qu'aux tests Playwright et aux captures.
 - **Code** : `site/` (statique, sans build). Moteur pur dans `site/engine/engine.js` ; l'UI (`site/js/main.js`) ne recalcule rien elle-même.
 - **Tests** : `npm test` doit passer avant chaque commit.
 - **Publier** : `scripts/publish.sh` (depuis le dépôt principal) → http://100.117.232.60:8328/
   Construit le launcher si `scripts/build-launcher.sh` existe, assemble `dist/www/` (`scripts/build-web.sh`), puis
-  `publier-site.sh CYBERLAUNCHER1 dist/www`. Site publié : `/` accueil à deux boutons (sources dans `landing/`),
-  `/prototype/` copie de `site/` + `version.json`, `/download/` présentation, `MEM.exe` (exe unique) et `MEM-sources.zip` (
+  `publier-site.sh CYBERLAUNCHER1 dist/www`. Site publié : `/` accueil à un bouton (sources dans `landing/`),
+  `/download/` présentation, `MEM.exe` (exe unique) et `MEM-sources.zip` (
   captures dans `landing/img/`, à refaire avec `npm run screens` quand l'interface change),
   `/update/` `manifest.json` + `MEM.exe.b64` + `resources.neu` (+ `.b64`) lus par le bouton Mettre à jour du launcher. `dist/` n'est pas versionné.
 - **Launcher Windows** : Neutralinojs ; `bash scripts/build-launcher.sh` produit `dist/launcher/` (`MEM.exe` autonome,

@@ -69,7 +69,6 @@ Le champ `version` reste au premier niveau (lu aussi par la page de télécharge
 | `/update/manifest.json` | `dist/launcher/manifest.json` |
 | `/update/resources.neu` | `dist/launcher/resources.neu` |
 | `/update/resources.neu.b64` | `dist/launcher/resources.neu.b64` (anciennes installations en zip) |
-| `/prototype/version.json` | `version.json` de la même construction (pour le bouton côté navigateur) |
 
 Les fichiers de mise à jour viennent **de la même construction** (l'empreinte du manifeste doit
 correspondre). Le manifeste est publié en dernier.

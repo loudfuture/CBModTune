@@ -47,6 +47,7 @@ p { margin: 0 0 12px; }
 
 /* Accueil : deux boutons de même poids, même style, même largeur. */
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.choices.single { grid-template-columns: minmax(0, 360px); }
 .choice { display: flex; flex-direction: column; gap: 8px; }
 .btn { display: block; text-align: center; text-decoration: none; font-weight: 600; font-size: 17px; padding: 16px 20px; border-radius: 6px; background: var(--accent-2); border: 1px solid var(--accent-2); color: #fff; }
 .btn:hover { background: var(--accent); border-color: var(--accent); }

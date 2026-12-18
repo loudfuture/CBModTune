@@ -3,7 +3,7 @@
 # build-web.sh : assemble le site publié dans dist/www/ (sans réseau, idempotent).
 #
 #   /                      accueil (landing/index.html) : deux boutons
-#   /prototype/            copie de site/ + version.json {"version": "..."}
+#   (plus de /prototype/ : MEM n'existe qu'en application Windows, choix de l'utilisateur du 18/12/2026)
 #   /download/             page de téléchargement (landing/download/index.html)
 #   /download/MEM.exe                       l'exe autonome, si dist/launcher/ le contient
 #   /download/MEM-sources.zip               le code source du commit publié (git archive HEAD)
@@ -43,11 +43,7 @@ cp -a "$ROOT/landing/." "$OUT/"
 mkdir -p "$OUT/fonts"
 cp -a "$ROOT/site/fonts/." "$OUT/fonts/"
 
-# 3. Prototype sous /prototype/ (site/ n'utilise que des chemins relatifs).
-mkdir -p "$OUT/prototype"
-cp -a "$ROOT/site/." "$OUT/prototype/"
-node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({ version: process.argv[2] }) + "\n")' \
-  "$OUT/prototype/version.json" "$VERSION"
+# 3. Plus de version navigateur publiée (/prototype/ retiré le 18/12/2026) : site/ ne sert plus qu'à l'exe et aux tests.
 
 # 4. Launcher, s'il a été construit.
 ZIP=""
@@ -135,4 +131,4 @@ if (/@(VERSION|TAILLE|SOURCES_TAILLE|disponible|absent|sources)@?/.test(html)) t
 fs.writeFileSync(page, html);
 JS
 
-echo "build-web: $OUT assemblé (prototype $VERSION, launcher: $([ -n "$ZIP" ] && echo disponible || echo "pas encore disponible"), sources: $([ -n "$SOURCES" ] && echo oui || echo non))"
+echo "build-web: $OUT assemblé (version $VERSION, launcher: $([ -n "$ZIP" ] && echo disponible || echo "pas encore disponible"), sources: $([ -n "$SOURCES" ] && echo oui || echo non))"

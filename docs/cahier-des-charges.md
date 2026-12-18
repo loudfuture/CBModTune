@@ -605,6 +605,12 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     fictives dans le catalogue (`fixture: true`, `demo: true`), seule la page de téléchargement garde une phrase :
     notes et compatibilités « pas encore vérifiées sur chaque version du jeu ».
 
+31. **Desktop uniquement** (18/12/2026, demande de l'utilisateur : « Essayer dans le navigateur, oublie ça
+    complètement, on reste uniquement sur le desktop ») : `/prototype/` n'est plus publié, l'accueil n'a plus qu'un
+    bouton (télécharger), la page de téléchargement ne renvoie plus au navigateur. Rien de perdu : `MEM.exe` affiche
+    la même interface (`site/`), avec en plus ce que le navigateur ne peut pas faire (téléchargements Nexus, mise à
+    jour automatique, installation). Le mode navigateur reste dans le code pour les tests et les captures.
+
 ### Non fait / en attente
 
 - NightCoop et SPARKY Protocol : non ajoutés, rôle à confirmer par l'utilisateur.

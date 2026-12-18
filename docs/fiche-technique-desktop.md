@@ -54,7 +54,7 @@ site/                     l'application (statique, sans build) : c'est l'UI du l
 landing/                  pages publiées : accueil (2 boutons) et /download/ (présentation + téléchargement)
 scripts/
   build-launcher.sh       construit l'exe Neutralino → dist/launcher/
-  build-web.sh            assemble dist/www/ (accueil, /prototype/, /download/, /update/)
+  build-web.sh            assemble dist/www/ (accueil, /download/, /update/)
   publish.sh              build-launcher + build-web + publier-site.sh → http://100.117.232.60:8328/
   screens.mjs             refait les captures de la page de présentation (Playwright)
 tests/engine.test.mjs     28 tests du moteur (node --test)
@@ -114,8 +114,7 @@ C'est **le même `site/`** affiché dans une fenêtre native WebView2, plus la m
 
 | Adresse | Contenu |
 |---|---|
-| `/` | accueil : « Essayer dans le navigateur » / « Télécharger le launcher » |
-| `/prototype/` | copie de `site/` + `version.json` |
+| `/` | accueil : « Télécharger le launcher » (plus de version navigateur depuis le 18/12/2026) |
 | `/download/` | page de présentation et de téléchargement (captures réelles) |
 | `/download/` (fichiers) | `MEM.exe`, `MEM-sources.zip` (code source du commit publié) |
 | `/update/` | `manifest.json`, `MEM.exe.b64`, `resources.neu`, `resources.neu.b64` |
@@ -189,8 +188,9 @@ Ordre conseillé = ordre des sections. Chaque étape se termine par des tests et
   d'interface). Ne pas réécrire l'UI dans un autre toolkit sans accord explicite de l'utilisateur.
 - Garder le moteur pur. Le côté natif (fichiers, réseau, processus) ne fait **aucun calcul de décision** :
   il exécute un plan produit par le moteur.
-- Le prototype web publié doit continuer de marcher sans la partie native (détection `inLauncher()`, comme
-  `updater.js` aujourd'hui). Toute fonction native a un repli « simulation » dans le navigateur.
+- Plus de version navigateur publiée (18/12/2026, « on reste uniquement sur le desktop »). `site/` doit
+  toutefois continuer de s'ouvrir sans la partie native (détection `inLauncher()`) : les tests Playwright et les
+  captures s'en servent.
 
 ### 4.2 Détecter le jeu (lecture seule)
 

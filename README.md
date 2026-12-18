@@ -1,6 +1,6 @@
-# MEM — Mod Experience Manager (prototype web, phase 0)
+# MEM — Mod Experience Manager (launcher Windows)
 
-Version **web** de l'écran de décision décrit dans `docs/cahier-des-charges.md`
+Application Windows (`MEM.exe`, interface dans `site/`) de l'écran de décision décrit dans `docs/cahier-des-charges.md`
 (Cyberpunk 2077). On choisit des **modules d'expérience** ; le moteur compose,
 note et explique un combo de mods, montre le **Delta Stats** et les
 **associations** (complément, recoupement, remplacement, conflit) avec leur niveau de preuve.
@@ -9,7 +9,8 @@ note et explique un combo de mods, montre le **Delta Stats** et les
 Le catalogue est un jeu de **données de démonstration fictives** (`fixture: true`) :
 niveaux, versions, coûts et statuts techniques ne décrivent pas les mods réels.
 
-En ligne : http://100.117.232.60:8328/ (accueil ; le prototype est sous `/prototype/`)
+En ligne : http://100.117.232.60:8328/ (accueil et téléchargement de `MEM.exe`). Plus de version navigateur publiée
+(18/12/2026) : `npm run serve` ne sert qu'au développement et aux tests.
 
 ## Lancer
 
@@ -17,7 +18,7 @@ En ligne : http://100.117.232.60:8328/ (accueil ; le prototype est sous `/protot
 npm run serve          # http://localhost:8000  (python3 -m http.server sur site/)
 npm test               # tests d'acceptation du moteur (node ≥ 18, aucune dépendance)
 npm run test:ui        # tests d'interface (Playwright)
-scripts/build-web.sh   # assemble dist/www/ (accueil, prototype, téléchargement), sans réseau
+scripts/build-web.sh   # assemble dist/www/ (accueil, téléchargement, mise à jour), sans réseau
 scripts/publish.sh     # build-launcher.sh s'il existe, build-web.sh, puis publier-site.sh CYBERLAUNCHER1 dist/www
 ```
 
@@ -27,8 +28,7 @@ Aucune étape de build : HTML, CSS et modules ES servis tels quels.
 
 `scripts/publish.sh` publie `dist/www/` (assemblé par `scripts/build-web.sh`, non versionné) :
 
-- `/` : accueil à deux boutons, « Essayer dans le navigateur » ou « Télécharger le launcher » (sources dans `landing/`) ;
-- `/prototype/` : copie de `site/`, plus `version.json` (`<version de package.json>+<commit court>`) ;
+- `/` : accueil, un bouton « Télécharger le launcher » (sources dans `landing/`) ;
 - `/download/` : présentation du launcher (le problème, les 3 étapes, captures, confiance, mise à jour) et téléchargement
   de l'exe unique `MEM.exe` (rien à dézipper, aide au premier lancement face aux avertissements de Windows) et du code
   source (`MEM-sources.zip`), « Pas encore disponible » si l'exe n'a pas été construit. Les captures

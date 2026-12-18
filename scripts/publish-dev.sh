@@ -3,7 +3,7 @@
 # publish-dev.sh : met en ligne l'état ACTUEL du dossier de développement (même non commité) sur le
 # canal dev, pour le bouton « Mettre à jour (dev) » du launcher (visible seulement sur le PC du
 # développeur, voir docs/launcher.md). Ne touche ni au canal normal (/update/), ni à la page de
-# téléchargement, ni au prototype : seul /update/dev/ change.
+# téléchargement, ni au reste : seul /update/dev/ change.
 #
 #   bash scripts/publish-dev.sh
 #
