@@ -1,5 +1,6 @@
-// Fenêtre « Installer la sélection » : choix d'AI Companions, outils nécessaires, récap par dossier,
-// essai d'installation et récap gardé dans le profil. Rien n'est écrit dans le jeu.
+// Fenêtre « Installer la sélection » dans le navigateur : choix d'AI Companions, outils nécessaires, ce qui sera
+// copié ; « Installer » demande un compte Nexus puis dit que l'installation se fait dans l'application MEM.exe.
+// L'installation réelle (application) est vérifiée de bout en bout avec le binaire Linux (docs/launcher.md).
 import { describe, test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { skipReason, startBench, waitModal, closeModal } from './harness.mjs';
@@ -35,7 +36,9 @@ describe('interface : installation', { skip: skip ?? false }, () => {
     assert.equal(await voice(page, 'pocket').isChecked(), true);
     assert.match(txt, /voices\/pocket/);
     assert.ok(!txt.includes('omni-voices'), 'pas d\'outil Omni Voices avec Pocket');
-    assert.ok((await page.locator('#modal [data-commit-profile]').innerText()).includes('Installer (essai)'));
+    assert.equal((await page.locator('#modal [data-commit-profile]').innerText()).trim(), 'Installer');
+    assert.match(txt, /L'installation se fait dans l'application MEM\.exe/);
+    assert.ok(!/\(essai\)|C'est un essai/.test(txt), 'plus de mention « essai »');
     assert.deepEqual(page.errors, []);
   });
 
@@ -85,25 +88,38 @@ describe('interface : installation', { skip: skip ?? false }, () => {
     assert.deepEqual(page.errors, []);
   });
 
-  test('« Installer (essai) » ouvre le récap ; il se rouvre depuis le profil', async () => {
+  test('navigateur, avec un compte : « Installer » dit que l\'installation se fait dans MEM.exe, rien n\'est noté installé', async () => {
     const page = await bench.open();
     await openPlan(page);
     await withAccount(page);
+    const before = (await stored(page)).installed;
     await page.click('#modal [data-commit-profile]');
-    await page.waitForFunction(() => document.querySelector('#modal-title').textContent.includes('Récap'));
-    const txt = await modalText(page);
-    for (const s of ['Essai : rien n\'a été écrit dans le jeu', 'Copié où', 'Dépendances vérifiées', 'présent', 'RED4ext', 'Tes choix', 'AI Companions : Voix'])
-      assert.ok(txt.includes(s), `« ${s} » absent du récap`);
-    assert.match(txt, /archive\/pc\/mod|r6\/scripts/, 'des dossiers du jeu doivent être cités');
+    const msg = page.locator('#modal [data-install-msg="info"]');
+    await msg.waitFor();
+    assert.equal((await msg.innerText()).trim(), 'L\'installation se fait dans l\'application MEM.exe.');
+    assert.equal(await page.locator('#modal [data-install-msg="bad"]').count(), 0, 'pas une erreur rouge');
+    assert.ok(!(await page.innerText('#modal-title')).includes('Récap'), 'pas de récap dans le navigateur');
     const p = await stored(page);
-    assert.ok(p.installedDeps.includes('red4ext'), 'outils notés présents');
-    assert.ok(p.lastInstall?.byFolder.length > 0, 'récap gardé dans le profil');
-    await closeModal(page);
+    assert.deepEqual(p.installed, before, 'rien noté comme installé');
+    assert.equal(p.lastInstall, null);
+    // Réglages : le dossier du jeu se choisit dans l'application.
+    await page.click('#modal [data-close]');
+    await page.click('[data-tab="reglages"]');
+    assert.match(await page.innerText('.game-sec'), /Le dossier du jeu se choisit dans l'application MEM\.exe/);
     await page.click('[data-tab="profil"]');
-    assert.ok((await page.innerText('#view')).includes('Dernière installation'));
-    await page.click('[data-open-last-install]');
-    await waitModal(page, true);
-    assert.ok((await modalText(page)).includes('Dépendances vérifiées'));
+    assert.match(await page.innerText('#view'), /se choisit dans l'application MEM\.exe/);
+    assert.deepEqual(page.errors, []);
+  });
+
+  test('un ancien récap d\'essai (avant l\'installation réelle) est oublié sans erreur', async () => {
+    const page = await bench.open();
+    await page.evaluate((aic) => localStorage.setItem('mem.profile.v1', JSON.stringify({ schema: 1, name: 'Ancien', build: '2.5', installed: [aic], selection: [aic], pinned: [aic], excluded: [],
+      lastInstall: { date: '2026-12-18T10:00:00.000Z', build: '2.5', added: 1, removed: 0, demo: true, choices: [], deps: [], missing: [], reserves: [], byFolder: [] } })), AIC);
+    await page.reload();
+    await page.waitForSelector('[data-nav-domain]');
+    assert.equal((await stored(page)).lastInstall, null);
+    await page.click('[data-tab="profil"]');
+    assert.match(await page.innerText('#view'), /Aucune pour l'instant/);
     assert.deepEqual(page.errors, []);
   });
 
@@ -121,7 +137,7 @@ describe('interface : installation', { skip: skip ?? false }, () => {
     assert.deepEqual(page.errors, []);
   });
 
-  test('mobile 390 px : la fenêtre et le récap tiennent dans la largeur', async () => {
+  test('mobile 390 px : la fenêtre et son message tiennent dans la largeur', async () => {
     const page = await bench.open({ width: 390, height: 844 });
     await openPlan(page);
     const fits = () => page.evaluate(() => {
@@ -132,9 +148,9 @@ describe('interface : installation', { skip: skip ?? false }, () => {
     assert.ok(f.doc <= 390 && f.body <= 0, `fenêtre : ${JSON.stringify(f)}`);
     await withAccount(page);
     await page.click('#modal [data-commit-profile]');
-    await page.waitForFunction(() => document.querySelector('#modal-title').textContent.includes('Récap'));
+    await page.locator('#modal [data-install-msg]').waitFor();
     f = await fits();
-    assert.ok(f.doc <= 390 && f.body <= 0, `récap : ${JSON.stringify(f)}`);
+    assert.ok(f.doc <= 390 && f.body <= 0, `message : ${JSON.stringify(f)}`);
     assert.deepEqual(page.errors, []);
   });
 });

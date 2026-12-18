@@ -5,6 +5,8 @@ rem   .storage\  ton profil (choix, journal, compte Nexus)
 rem   .tmp\      cache de la fenêtre WebView2, taille et position de la fenêtre
 rem   %APPDATA%\MEM.exe  cache du navigateur intégré (WebView2) de MEM
 rem   MEM.exe.old, MEM.exe.new, resources.neu.new  restes d'une mise à jour
+rem   staging\  archives ouvertes pendant une installation (dossier de travail)
+rem Garde installs\ et backups\ : sans eux, MEM ne pourrait plus désinstaller les mods copiés dans le jeu.
 rem Ne touche ni au jeu, ni à MEM.exe, ni aux mods téléchargés, ni aux fichiers enregistrés ailleurs.
 rem   Reinitialiser-MEM.cmd        demande confirmation
 rem   Reinitialiser-MEM.cmd /oui   sans question (pour les scripts)
@@ -24,7 +26,8 @@ echo  Dossier : %DIR%
 echo  Ce fichier efface ce que MEM a enregistré dans ce dossier :
 echo    - ton profil MEM (tes choix, ton journal, ta clé Nexus) : .storage
 echo    - le cache de la fenêtre, sa taille et sa position : .tmp et %WV%
-echo    - les restes d'une mise à jour (MEM.exe.old, MEM.exe.new)
+echo    - les restes d'une mise à jour (MEM.exe.old, MEM.exe.new) et le dossier de travail staging
+echo  Il garde installs et backups : ils servent à désinstaller les mods copiés dans le jeu.
 echo  Il ne touche pas au jeu, ni à MEM.exe, ni aux mods téléchargés.
 echo  Pour garder ton profil : dans MEM, Profil, puis « Exporter », avant de continuer.
 echo.
@@ -57,6 +60,7 @@ if not defined AUTO (
 
 if exist "%DIR%.storage" rmdir /s /q "%DIR%.storage"
 if exist "%DIR%.tmp" rmdir /s /q "%DIR%.tmp"
+if exist "%DIR%staging" rmdir /s /q "%DIR%staging"
 if exist "%WV%" rmdir /s /q "%WV%"
 for %%F in (MEM.exe.old MEM.exe.new resources.neu.new) do if exist "%DIR%%%F" del /f /q "%DIR%%%F"
 if exist "%DIR%.storage" set "ECHEC=1"

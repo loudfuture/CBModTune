@@ -511,8 +511,8 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     (c) déploiement en staging, manifeste des fichiers gérés, journal et rollback (§14). Téléchargements Nexus
     uniquement par l'API officielle avec la clé de l'utilisateur et les liens « Mod Manager Download » (nxm://),
     jamais par scraping (§12). L'installation réelle demande une application locale (un navigateur ne peut pas écrire
-    dans le dossier du jeu) : elle reste hors du prototype, qui n'écrit rien (CLAUDE.md) et peut seulement simuler
-    le plan et ses choix.
+    dans le dossier du jeu) : le prototype web n'écrit rien et montre seulement le plan et ses choix ; l'application
+    MEM.exe installe pour de vrai depuis le point 30.
 
 22. **Site publié : accueil à deux boutons** (13/12/2026) : http://100.117.232.60:8328/ devient une page d'accueil avec
     deux boutons de même poids, « Essayer dans le navigateur » et « Télécharger le launcher ». Le prototype web quitte la
@@ -604,6 +604,29 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     « Données inventées pour la démo », « exemple inventé », « Exemples inventés », « Profil démo ». Les données restent
     fictives dans le catalogue (`fixture: true`, `demo: true`), seule la page de téléchargement garde une phrase :
     notes et compatibilités « pas encore vérifiées sur chaque version du jeu ».
+
+30. **Installation réelle dans MEM.exe, avec garde-fous** (18/12/2026, demande de l'utilisateur : « que les
+    téléchargements de mod, parties de mods et installation soient fonctionnels » ; « quand j'installe je veux un
+    recap de où a été copié quoi, d'avoir bien les dépendances installées, de quelles alternatives choisir »).
+    Remplace la règle « aucune installation, rien n'écrit dans le jeu » (CLAUDE.md) pour l'application seulement :
+    - **Parties de mods** : chaque ligne de Téléchargements liste les vrais fichiers du mod (API `files.json`) avec
+      une case chacun ; le MAIN le plus récent est coché, les fichiers dont le nom correspond à un choix
+      d'installation aussi ; rien n'est inventé ; un état par fichier.
+    - **Dossier du jeu** dans Réglages : sélecteur, emplacements GOG et Steam courants, vérification de
+      `bin\x64\Cyberpunk2077.exe`, gardé dans `mem.game.v1`.
+    - **Installation** : archives ouvertes par tar.exe (7-Zip en second choix), racine du mod détectée (fonction
+      pure testée), ordre outils → mods → parties ; confirmation qui liste les vrais fichiers et où ils vont ;
+      sauvegarde de tout fichier remplacé (`<MEM>/backups/<date>/`), manifeste (`<MEM>/installs/`) ;
+      « Désinstaller » par mod et « Tout annuler » rendent l'état exact d'avant ; jamais rien effacé hors du
+      manifeste, jamais d'écriture hors du dossier du jeu et de celui de MEM, jeu fermé exigé.
+    - **Récap** : vrais chemins, dépendances présentes ou manquantes (rouge), choix faits ; `profile.installed`
+      reflète ce qui est vraiment installé.
+    - Sans compte Nexus : l'erreur rouge du point 27 ; sans dossier du jeu : erreur rouge « Choisis le dossier du jeu
+      dans Réglages » avec un bouton ; dans le navigateur : « L'installation se fait dans l'application MEM.exe ».
+    - Lève, pour ces vrais fichiers, la ligne « Import de fixture → déploiement interdit » du §17 : le catalogue
+      fictif ne choisit que la liste des mods, et ses notes et compatibilités restent présentées comme non vérifiées.
+    - Non pris en charge : FOMOD, outils hors du jeu, variantes dans une même archive (refusés et dits).
+    Détails, droits natifs et limites : `docs/launcher.md` « Installation dans le jeu ».
 
 31. **Desktop uniquement** (18/12/2026, demande de l'utilisateur : « Essayer dans le navigateur, oublie ça
     complètement, on reste uniquement sur le desktop ») : `/prototype/` n'est plus publié, l'accueil n'a plus qu'un

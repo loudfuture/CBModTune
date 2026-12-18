@@ -2,7 +2,9 @@
 
 Le prototype de `site/` est aussi livré en application Windows : une fenêtre native (WebView2) qui affiche
 exactement les mêmes fichiers, avec un bouton **Mettre à jour** en haut à droite.
-Comme le prototype web, le launcher **n'écrit rien dans le jeu** et n'installe aucun mod.
+Depuis le 18/12/2026 (spec §20 point 30), le launcher **installe pour de vrai** les mods téléchargés dans le dossier
+du jeu choisi, avec des garde-fous (sauvegarde, manifeste, désinstallation exacte) : voir « Installation dans le jeu ».
+Le prototype web, lui, n'installe rien.
 
 Outil : [Neutralinojs](https://neutralino.js.org/) 6.11.0 (binaire ~2,5 Mo, pas de Chromium embarqué),
 CLI `@neutralinojs/neu` 11.8.0 via `npx`. Pas de compilation ni de wine : les binaires officiels sont
@@ -136,7 +138,8 @@ fichiers absents ou non JSON (tests locaux qui servent `site/`) → « Vérifica
 
 Code : `site/js/nexus.js` (compte, appels à l'API, fonctions pures), `site/js/downloads.js` (gestionnaire par mod),
 `site/css/downloads.css`. Deux pages, liens en bas de la barre latérale : **Réglages** (compte Nexus) et
-**Téléchargements** (une ligne par mod). Rien n'est installé, rien n'est extrait, rien n'est écrit dans le jeu.
+**Téléchargements** (une ligne par mod, avec ses fichiers). Télécharger n'écrit rien dans le jeu : c'est
+« Installer la sélection » qui copie (section « Installation dans le jeu »).
 
 ### Règles suivies (documentation Nexus lue le 18/12/2026)
 
@@ -173,15 +176,23 @@ client officiel `https://github.com/Nexus-Mods/node-nexus-api`, politique d'usag
 | `/v1/games/cyberpunk2077/mods/{mod}/files.json` | « Voir les fichiers » ou premier « Télécharger » | liste des fichiers |
 | `/v1/games/cyberpunk2077/mods/{mod}/files/{fichier}/download_link.json` | « Télécharger » (premium) ou lien nxm collé (gratuit, avec `key` et `expires`) | lien du CDN |
 
-- **Liste** : la liste générique `[{ key, label, nexusId|null, parent? }]` vient aujourd'hui de la sélection
-  (`itemsFromSelection` : les outils demandés par `requires`, puis les mods). Sans identifiant Nexus : « Sans lien
-  Nexus ». Fichier par défaut : le dernier fichier `MAIN` mis en ligne ; les anciennes versions, fichiers supprimés
-  et archivés sont cachés ; un autre fichier peut être choisi.
-- **Premium** : « Télécharger » → lien donné par l'API → téléchargement. « Tout télécharger » met toutes les lignes en file.
+- **Liste** : la liste générique `[{ key, label, nexusId|null, parent?, hints? }]` vient du plan d'installation
+  (`resolveInstall().items` : les outils dans l'ordre, puis les mods). Sans identifiant Nexus : « Sans lien Nexus ».
+- **Parties de mods (plusieurs fichiers par mod)** : après « Voir les fichiers » (ou le premier « Télécharger »), la
+  ligne liste les **vrais** fichiers du mod donnés par `files.json` (principal, optionnels, divers, mises à jour),
+  avec une case chacun. Coché par défaut : le dernier fichier `MAIN` mis en ligne, plus les fichiers non principaux
+  dont le nom contient un choix d'installation de l'utilisateur (`hints`, par ex. « Pocket », « Omni Voices »,
+  « Français » ; accents et casse ignorés, 3 lettres au moins ; `defaultFileChoice` dans `nexus.js`). Rien n'est
+  inventé : seuls les identifiants renvoyés par l'API sont utilisés. Anciennes versions, fichiers supprimés et
+  archivés cachés. Chaque fichier coché est téléchargé avec **son propre état** (file, lien, %, terminé, erreur) ;
+  l'état de la ligne résume ceux des fichiers cochés. Les cases sont gardées (`mem.downloads.v2`, qui reprend
+  `mem.downloads.v1`).
+- **Premium** : « Télécharger » → un lien par fichier coché, donné par l'API → téléchargement. « Tout télécharger »
+  met toutes les lignes en file ; un fichier déjà téléchargé n'est pas repris (« Télécharger à nouveau » le refait).
 - **Gratuit** : « Ouvrir sur Nexus » ouvre la page des fichiers du mod dans le navigateur ; l'utilisateur clique
-  « Mod Manager Download », copie le lien `nxm://…` et le colle dans le champ en haut de Téléchargements. MEM vérifie
-  le lien (jeu, mod, fichier, clé, expiration), le rattache à la ligne du mod (ou ajoute une ligne « Mod Nexus n°… »),
-  puis demande le lien de téléchargement avec `key` et `expires`. La vitesse reste celle que Nexus donne aux comptes gratuits.
+  « Mod Manager Download » (une fois par fichier voulu), copie le lien `nxm://…` et le colle dans le champ en haut de
+  Téléchargements. MEM vérifie le lien (jeu, mod, fichier, clé, expiration), coche ce fichier sur la ligne du mod (ou
+  ajoute une ligne « Mod Nexus n°… »), puis demande le lien de téléchargement avec `key` et `expires`. La vitesse reste celle que Nexus donne aux comptes gratuits.
 - **Lien accepté** : `https` et hôte `*.nexus-cdn.com` ou `*.nexusmods.com` seulement ; sinon rien n'est téléchargé.
 
 ### Dans l'exe : curl
@@ -197,7 +208,11 @@ client officiel `https://github.com/Nexus-Mods/node-nexus-api`, politique d'usag
   `max-filesize` (taille annoncée + 1 Mo), délais, `create-dirs`, `progress-bar` (lue pour la progression),
   `write-out` (code HTTP et octets reçus).
 - Fichiers : `<dossier de MEM.exe>/downloads/<nom nettoyé>.part`, renommé à la fin. Nom nettoyé : pas de chemin,
-  lettres, chiffres, espace, `. _ - ( ) +` seulement, pas de nom réservé Windows, 120 caractères au plus.
+  lettres, chiffres, espace, `. _ - ( ) +` seulement, pas de nom réservé Windows, 120 caractères au plus ; préfixé
+  `<mod>-<fichier> ` si un autre téléchargement porte déjà ce nom.
+- Erreur : la phrase simple est suivie d'un **détail** (code de sortie de curl et dernière ligne utile de sa sortie
+  d'erreur, `processDetail`), pour comprendre un échec sous Windows. La clé n'y est jamais (elle n'est pas donnée à
+  curl) et toute suite `key=` / `expires=` / `md5=` d'une adresse est masquée.
 - Vérification : code HTTP 2xx et **taille** égale à celle annoncée par Nexus (`size_in_bytes` exacte si fournie,
   sinon `size_kb` à 1 Ko près). La liste des fichiers ne donne pas d'empreinte : pas de vérification d'empreinte.
   Taille différente, erreur, ou « Annuler » : le `.part` est effacé.
@@ -212,7 +227,7 @@ client officiel `https://github.com/Nexus-Mods/node-nexus-api`, politique d'usag
 | `os.spawnProcess` | lancer curl et suivre sa sortie (progression, fin) |
 | `os.updateSpawnedProcess` | envoyer la demande sur l'entrée standard de curl, l'arrêter (« Annuler ») |
 | `commandAllowList` : `C:\Windows\System32\curl.exe` | seul ce programme, à ce chemin exact, en plus de `*MEM.exe` |
-| `filesystemScopes` : `${NL_PATH}/downloads` en écriture | renommer `.part` en fichier final, effacer un `.part` ; aucune lecture |
+| (écriture dans `${NL_PATH}/downloads`) | renommer `.part` en fichier final, effacer un `.part` ; depuis l'installation réelle, plus de `filesystemScopes` (voir « Installation dans le jeu ») |
 
 `net.request` (déjà présent pour la mise à jour) sert aux appels à l'API : requête native, en-têtes de quota lisibles.
 
@@ -290,17 +305,181 @@ inspecte le HTTPS, certificat illisible…). Donc :
 Vérifié avec le binaire Linux : requête native forcée en échec → la seconde voie répond (clé refusée, message
 normal) ; les deux en échec → détail affiché. Pas encore vérifié sous Windows.
 
+## Installation dans le jeu (18/12/2026, spec §20 point 30)
+
+Demande de l'utilisateur : « que les téléchargements de mod, parties de mods et installation soient fonctionnels »,
+« un récap de où a été copié quoi, d'avoir bien les dépendances installées, de quelles alternatives choisir ».
+Code : `site/js/install-core.js` (tout ce qui décide, **pur**, `tests/install.test.mjs`), `site/js/install.js` (disque,
+processus, fenêtres), branché dans `main.js` (bouton « Installer ») et `downloads.js` (fichiers téléchargés).
+
+### Le parcours
+
+1. **Réglages → Dossier du jeu** : « Choisir le dossier… » (`os.showFolderDialog`), « Chercher le jeu » (essaie
+   `C:\GOG Games\Cyberpunk 2077`, `C:\Program Files (x86)\GOG Galaxy\Games\Cyberpunk 2077`,
+   `C:\Program Files (x86)\Steam\steamapps\common\Cyberpunk 2077`, `C:\Program Files\Epic Games\Cyberpunk2077` et ne
+   propose que ceux qui contiennent le jeu), ou coller le chemin. Accepté seulement s'il contient
+   `bin\x64\Cyberpunk2077.exe`, sinon message rouge. Gardé dans `mem.game.v1` (recopié par `persist.js`).
+2. **Installer la sélection → Installer** : vérifie dans l'ordre le compte Nexus (erreur rouge existante), le
+   dossier du jeu (rouge « Choisis le dossier du jeu dans Réglages. » + bouton), qu'aucun téléchargement ne tourne,
+   que le jeu est fermé (rouge sinon), qu'il y a des fichiers téléchargés (rouge + bouton Téléchargements).
+3. **Préparation** (rien n'est écrit dans le jeu) : chaque fichier téléchargé et coché est ouvert dans
+   `<MEM>/staging/<date>/<n°>/` ; la racine du mod est détectée (`detectLayout`) ; chaque fichier cible est comparé
+   au jeu (déjà là ou pas).
+4. **Confirmation** : la liste **exacte** des fichiers qui seront copiés, élément par élément, dans l'ordre, avec
+   pour chacun « remplace un fichier du jeu (sauvegardé) », « remplace un fichier installé avant par MEM » ou
+   « remplace un fichier copié juste avant : <autre mod> » ; ce qui ne sera pas installé et pourquoi (forme
+   d'archive non reconnue, variantes, FOMOD) ; les outils manquants en rouge ; les garde-fous en clair. Remplace,
+   dans l'application, la section « Ce qui sera copié, et où » faite des fichiers inventés du catalogue (le
+   navigateur la garde, présentée comme « prévu par la liste de MEM »). « Annuler » efface le dossier de travail.
+5. **Copie** (« Copier dans le jeu ») : outils d'abord (dans l'ordre du moteur), puis le fichier principal de
+   chaque mod, puis leurs parties (optionnels, correctifs : ils peuvent remplacer des fichiers du principal)
+   (`installOrder`). À la première erreur, l'élément en cours est remis comme avant et la copie s'arrête.
+6. **Récap** : « Installé : N fichiers copiés », fichiers du jeu remplacés (sauvegardés), ce qui a échoué et
+   pourquoi, **copié où** (vrais chemins, par élément), **dépendances** « présent » ou **« manque » en rouge**
+   (présent = installé par MEM, maintenant ou avant), ce qui n'a pas été installé (pas téléchargé, pas de lien),
+   **tes choix**. Gardé dans `profile.lastInstall` (forme `real: true` ; un ancien récap d'essai est oublié),
+   rouvrable depuis Profil. `profile.installed` et `installedDeps` suivent désormais les manifestes : ce que MEM a
+   vraiment installé (AI Companions « noté installé » par défaut disparaît donc à la première vraie installation).
+7. **Téléchargements → « Installé dans le jeu par MEM »** : une ligne par mod ou outil installé, « Désinstaller »
+   par ligne (toutes ses parties), « Tout annuler » (tout, du plus récent au plus ancien, avec confirmation).
+
+### Racine du mod dans l'archive (`detectLayout`, sans règle par mod)
+
+- Dossiers connus du jeu : `archive/`, `bin/`, `r6/`, `red4ext/`, `engine/`, `mods/` (casse ignorée). Le premier
+  dossier connu de chaque chemin donne une racine possible : s'il n'y en a qu'une (`""` ou `Mon Mod 1.2/`), tout ce
+  qui est sous un dossier connu est copié tel quel dans le jeu, le reste (lisez-moi, images) est « laissé de côté ».
+- Sinon, des fichiers `.archive` (et `.xl` d'ArchiveXL) **dans un seul dossier** → `archive/pc/mod/`.
+- Rien n'est copié (et c'est dit) si : plusieurs racines (variantes « Version A / Version B »), installateur FOMOD
+  (`fomod/ModuleConfig.xml`, pas encore lu), forme inconnue, archive vide, chemin dangereux (absolu, `..`, `:`,
+  nom réservé Windows), lien symbolique ou fichier spécial dans l'archive. `__MACOSX`, `Thumbs.db`… ignorés.
+
+### Extraction
+
+- Windows : `"C:\Windows\System32\tar.exe" -x -f "downloads/<nom>" -C "staging/<date>/<n°>"` (tar de Windows 10
+  1803+ et 11 = libarchive : zip, 7z, rar le plus souvent ; refuse `..` et les chemins absolus par défaut). Si tar
+  échoue et que `C:\Program Files\7-Zip\7z.exe` existe : `"…7z.exe" x -y -o"staging/…" -- "downloads/<nom>"`.
+  Sinon : « Format non pris en charge : installe 7-Zip (7-zip.org), puis réessaie. » suivi du détail (code, sortie).
+- Les chemins variables sont **relatifs** au dossier de MEM, passé en `cwd` à `os.spawnProcess` (donné directement
+  au système, pas à `cmd.exe`), et faits seulement de lettres, chiffres, espace et `. _ - ( ) + /` (noms nettoyés par
+  `sanitizeFileName`) : rien que `cmd.exe /c` puisse interpréter (`% & ^ ! "`). `extractCommand` refuse tout le reste.
+- Jeu ouvert : `"C:\Windows\System32\tasklist.exe" /FI "IMAGENAME eq Cyberpunk2077.exe" /FO CSV /NH`, commande
+  entièrement fixe ; une ligne `"Cyberpunk2077.exe",…` = ouvert (refus) ; réponse illisible = avertissement dans la
+  confirmation. Revérifié juste avant la copie et avant une désinstallation.
+
+### Garde-fous
+
+- **Manifeste** `<MEM>/installs/NNNNNN.json`, un par fichier téléchargé installé, écrit **avant** toute copie
+  (statut « en cours » : chaque fichier qui sera écrit, et pour ceux déjà présents l'endroit de leur sauvegarde,
+  plus les dossiers du jeu qui seront créés), puis réécrit à la fin (statut « installé », taille et date de chaque
+  fichier relevées dans le jeu). Relu prudemment (`readManifest` : chemins sûrs, sauvegardes sous `backups/`).
+- **Sauvegarde** de tout fichier déjà présent dans le jeu (du jeu, d'un autre outil ou d'un mod installé avant) dans
+  `<MEM>/backups/<date>/<n°>/<chemin>`, taille vérifiée, **avant** de le remplacer.
+- **Désinstaller** (`uninstallPlan`) : fichier toujours celui de MEM (même taille, date à 2 s près) → sauvegarde
+  remise, ou fichier retiré s'il était nouveau ; fichier **changé depuis** (par l'utilisateur, le jeu ou un autre
+  outil) → laissé tel quel, dit, et sa sauvegarde reste dans MEM ; dossiers créés par MEM retirés s'ils sont vides.
+  Installation interrompue (« en cours ») : chaque sauvegarde faite est remise, chaque nouveau fichier présent retiré.
+  Désinstaller un mod dont un fichier a été remplacé **ensuite** par un autre mod est refusé (« Désinstalle d'abord
+  X ») : sinon l'état ne serait plus exact (`uninstallBlockers`). « Tout annuler » va du plus récent au plus ancien.
+- **Jamais rien effacé hors du manifeste** dans le jeu : `removeFile` n'efface qu'un fichier (jamais un dossier),
+  `removeEmptyDir` qu'un dossier vide ; un dossier entier n'est effacé que sous `<MEM>/staging/` ou `<MEM>/backups/`.
+- **Jamais d'écriture hors du dossier du jeu choisi et du dossier de MEM** : `guard()` vérifie le chemin (normalisé,
+  sans `..`, casse ignorée sous Windows) avant **chaque** écriture, copie, création ou effacement.
+- Avertissement affiché : une sauvegarde de partie modifiée par un mod n'est pas remise par la désinstallation.
+
+### Droits natifs (`neutralino.config.json`) : ce qui a été choisi, et pourquoi
+
+Le problème : `filesystemScopes` est lu **une fois au démarrage** (`permission::init`, `auth/permission.cpp` de la
+6.11) et n'accepte que des constantes (`${NL_PATH}`, `${NL_OSDATAPATH}`, `${NL_OSHOMEPATH}`… : `fs::applyPathConstants`).
+Le dossier du jeu, choisi à l'exécution, ne peut pas y figurer. Possibilités étudiées dans les sources 6.11 :
+
+| Piste | Verdict |
+|---|---|
+| Variable dans un scope | impossible : seules les constantes ci-dessus sont remplacées |
+| Changer la configuration au lancement (`--config-file`, arguments `--…`) | la configuration vient des ressources intégrées ; aucun argument ne touche aux scopes ; `--path` changerait `NL_PATH` pour tout MEM |
+| Scopes sur les emplacements courants (GOG, Steam, Epic) | le jeu peut être n'importe où (`D:\Jeux\…`) : installation impossible pour beaucoup |
+| Copier par un programme de Windows (robocopy avec fichier de travail, tar) | `commandAllowList` ne vérifie **que le nom du programme** (`hasCommandExecutionAccess` : premier mot), pas ses arguments : autoriser robocopy, c'est lui permettre d'écrire ou d'effacer partout (`/MIR`, `/PURGE`), donc pas plus sûr ; et intestable ici (pas de Windows) |
+| **Pas de `filesystemScopes`** (absence = tout permis, `hasFileSystemPathAccess`) et limite dans le code de MEM | **retenu** |
+
+Choix : `filesystemScopes` est **retiré** ; les méthodes de fichiers restent limitées par `nativeAllowList` à celles
+qui servent : `getStats`, `readDirectory`, `readFile` (manifestes), `writeFile` (manifestes), `createDirectory`,
+`copy`, `move`, `remove`, `writeBinaryFile` (mise à jour). La limite « dossier du jeu + dossier de MEM » est tenue par
+`guard()` dans `install.js`, vérifiée avant chaque écriture, testée (unitaires et bout en bout).
+
+Limites, écrites : la garantie vient désormais du code de MEM, plus du binaire Neutralino. Un script étranger qui
+tournerait dans la page aurait les mêmes droits que MEM. Ce n'était déjà guère mieux avant : `curl.exe`, autorisé
+pour les téléchargements, accepte des arguments libres (`-o` n'importe où). Protections : `tokenSecurity: one-time`
+(un autre client ne peut pas parler au binaire), toute donnée venue de Nexus est échappée avant affichage, et la page
+déclare `Content-Security-Policy: script-src 'self'; object-src 'none'; base-uri 'none'` (`index.html`) : seul le
+code de MEM peut s'exécuter, pas un texte injecté. La suite plus sûre : Tauri 2 (fiche technique §5.1), dont les
+droits de fichiers se règlent à l'exécution.
+
+| Droit ajouté | Pourquoi |
+|---|---|
+| `os.showFolderDialog` | « Choisir le dossier… » du jeu |
+| `filesystem.getStats`, `readDirectory`, `readFile`, `writeFile`, `createDirectory`, `copy` | vérifier le jeu, lister l'archive ouverte, manifestes, copier, sauvegarder, remettre |
+| `commandAllowList` : `C:\Windows\System32\tar.exe` | ouvrir les archives (programme de Windows) |
+| `commandAllowList` : `C:\Program Files\7-Zip\7z.exe` | second choix si tar n'y arrive pas (7-Zip déjà installé par l'utilisateur) |
+| `commandAllowList` : `C:\Windows\System32\tasklist.exe` | savoir si le jeu est ouvert (commande fixe) |
+| retrait de `filesystemScopes` | écrire dans le dossier du jeu choisi à l'exécution (voir ci-dessus) |
+
+Pas de `reg.exe`, pas de PowerShell, pas de `cmd.exe` autorisé en tant que programme.
+
+### Dossiers de MEM
+
+`downloads/` (fichiers téléchargés), `staging/` (archives ouvertes pendant une installation, effacé à la fin ou à
+« Annuler »), `installs/` (manifestes), `backups/` (fichiers du jeu remplacés ; une sauvegarde est effacée quand elle
+a été remise ; gardée si son fichier a changé depuis). `Reinitialiser-MEM.cmd` efface `staging\` mais **garde**
+`installs\` et `backups\` : sans eux, MEM ne pourrait plus désinstaller ce qu'il a copié dans le jeu (les manifestes
+sont relus du disque, même après une remise à zéro du profil ; la désinstallation utilise le dossier du jeu noté dans
+chaque manifeste).
+
+### Dans le navigateur
+
+« Installer » dit « L'installation se fait dans l'application MEM.exe. » (après l'erreur rouge du compte Nexus s'il
+manque). Réglages et Profil le disent aussi pour le dossier du jeu. Rien n'est noté installé.
+
+### Essais (sans Windows, sans vraie clé)
+
+- `npm test` : `tests/install.test.mjs` (chemins, racine d'archive, ordre, plan de copie, dossiers à créer,
+  manifeste, désinstallation exacte et interrompue, blocage, commandes, jeu lancé, fichiers cochés par défaut,
+  migration des téléchargements, état d'une ligne, détail d'erreur sans clé).
+- `npm run test:ui` : plusieurs fichiers par mod (cases, état par fichier, lien par fichier, liste lue une fois),
+  compte gratuit et nxm par fichier, « Installer » dans le navigateur, ancien récap d'essai oublié, 390 px.
+- Bout en bout (18/12/2026, script et captures dans `~/.claude/jobs/d72c6104/tmp/install-reel/`) : version d'essai
+  `MEM_NEXUS_API_BASE=http://127.0.0.1:8958 …` (binaire Linux, autorise aussi `/usr/bin/unzip` et `/usr/bin/pgrep`),
+  faux Nexus servant de **vraies archives zip** (outils, mods, partie optionnelle, archive à racine dans un
+  sous-dossier, `.archive` seul, archive sans forme reconnue, archive à variantes, deux mods écrivant le même
+  fichier), faux dossier de jeu. Vérifié : mauvais dossier refusé, jeu « ouvert » refusé, Tout télécharger avec
+  parties (principal + « Pocket voices » coché par le choix Pocket, « Omni Voices » non), rien écrit dans le jeu
+  avant confirmation, liste exacte affichée, fichiers au bon endroit, racine retirée, lisez-moi laissés, fichier du
+  jeu remplacé sauvegardé, un manifeste par fichier, staging nettoyé, récap (vrais chemins, échecs, dépendances,
+  choix), profil = réalité, désinstallation bloquée par un mod installé après, **Tout annuler → arborescence du jeu
+  identique octet par octet**, réinstallation puis fichier modifié par l'utilisateur laissé intact (le reste retiré,
+  dossiers vides compris), autre programme refusé, clé absente du journal et du CDN, 1440 et 390 px sans
+  débordement, aucune erreur JS.
+
+**Non vérifié** (aucun Windows, aucune vraie clé) : `tar.exe` et `7z.exe` réels (formats, codes de sortie, noms non
+ASCII), `tasklist.exe` (sortie réelle, localisée), `os.showFolderDialog` sous Windows, chemins Windows rendus par
+Neutralino (`C:/…`), casse des chemins NTFS, `filesystem.copy` sur un fichier en lecture seule ou ouvert, date
+`ChangeTime` lue par Neutralino sous Windows (`getStats`), vraies archives de Nexus (formes réelles des mods, FOMOD),
+vitesse sur de grosses archives (le serveur Neutralino traite une demande à la fois : la fenêtre reste utilisable,
+les autres appels natifs attendent).
+
 ## Ce que le launcher a le droit de faire (`neutralino.config.json`)
 
 - `nativeAllowList` : `app.exit`, `os.execCommand`, `net.request`, `filesystem.writeBinaryFile`, `filesystem.move`,
-  `filesystem.remove`, et pour les téléchargements Nexus `os.spawnProcess`, `os.updateSpawnedProcess` (voir « Téléchargements Nexus »).
-  Tout le reste de l'API native est refusé.
-- `filesystemScopes` : écriture autorisée sur **cinq chemins seulement** du dossier de l'exe, plus le dossier
-  `downloads/` des téléchargements Nexus : `MEM.exe`,
-  `MEM.exe.new`, `MEM.exe.old`, `resources.neu`, `resources.neu.new` ; aucune lecture de fichier.
+  `filesystem.remove`, pour les téléchargements Nexus `os.spawnProcess`, `os.updateSpawnedProcess`, et pour
+  l'installation `os.showFolderDialog`, `filesystem.getStats`, `readDirectory`, `readFile`, `writeFile`,
+  `createDirectory`, `copy` (voir « Installation dans le jeu »). Tout le reste de l'API native est refusé.
+- **Plus de `filesystemScopes`** depuis l'installation réelle : le dossier du jeu est choisi à l'exécution et
+  Neutralino ne sait pas l'ajouter ; la limite (dossier du jeu + dossier de MEM) est tenue par le code de MEM
+  (`guard()`), raisons et limites dans « Installation dans le jeu ». Avant : écriture sur cinq chemins du dossier de
+  l'exe (`MEM.exe`, `MEM.exe.new`, `MEM.exe.old`, `resources.neu`, `resources.neu.new`) et `downloads/`.
 - `commandAllowList` : seul un programme dont le nom finit par `MEM.exe`, ou exactement `C:\Windows\System32\curl.exe`
-  (téléchargements Nexus), peut être lancé ; les commandes avec
-  `;`, `|`, `&`, `>`, `$`… sont refusées.
+  (téléchargements), `C:\Windows\System32\tar.exe`, `C:\Program Files\7-Zip\7z.exe` (ouvrir les archives),
+  `C:\Windows\System32\tasklist.exe` (jeu ouvert ?) peut être lancé ; les commandes avec
+  `;`, `|`, `&`, `>`, `$`… hors guillemets sont refusées. Neutralino ne vérifie que le nom du programme, pas ses
+  arguments : MEM n'envoie que des commandes fixes ou des chemins relatifs nettoyés.
 - `tokenSecurity: one-time` : un autre client (navigateur) ne peut pas utiliser l'API native.
 - `nativeAllowList` comprend aussi `storage.getData` et `storage.setData` (profil gardé, voir ci-dessous) et
   `os.getEnv` (nom du PC, pour le canal dev).
@@ -328,8 +507,11 @@ reconnaissance du nom, installation du canal dev, relance, nouvelle version affi
 `scripts/Reinitialiser-MEM.cmd` (fins de ligne CRLF, `.gitattributes`), publié sur `/download/` à côté de `MEM.exe`.
 Posé à côté de l'exe et lancé : il montre ce qu'il va effacer, demande O / N (`/oui` pour ne rien demander), refuse si
 MEM est ouvert, puis efface `.storage\` (profil, clé Nexus), `.tmp\` (profil WebView2 `chromedata`, état de la
-fenêtre), `%APPDATA%\MEM.exe` (cache WebView2) et les restes d'une mise à jour (`MEM.exe.old`, `MEM.exe.new`, `resources.neu.new`). Ne touche ni au jeu,
-ni à `MEM.exe`, ni aux mods téléchargés. Repris de la session locale du 18/12/2026, où il visait l'exe Tauri
+fenêtre), `%APPDATA%\MEM.exe` (cache WebView2), les restes d'une mise à jour (`MEM.exe.old`, `MEM.exe.new`, `resources.neu.new`)
+et le dossier de travail `staging\`. Ne touche ni au jeu, ni à `MEM.exe`, ni aux mods téléchargés, et **garde
+`installs\` et `backups\`** (décision du 18/12/2026) : les effacer rendrait impossible de désinstaller ce que MEM a
+copié dans le jeu. Le profil effacé (dont le dossier du jeu et la liste des téléchargements) n'empêche pas la
+désinstallation : les manifestes sont relus du disque et portent le dossier du jeu. Repris de la session locale du 18/12/2026, où il visait l'exe Tauri
 (dossiers sous `%LOCALAPPDATA%`) ; adapté ici à Neutralino, qui range tout à côté de l'exe (`dataLocation: app`).
 
 ## Port et données (correctif NE_CL_IVCTOKN, 18/12/2026)
@@ -383,7 +565,8 @@ d'exécution (comportement documenté de Windows, utilisé par d'autres outils q
   ressources : pour passer à l'exe unique, il faut télécharger `MEM.exe` une fois.
 - Chaque mise à jour télécharge l'exe entier (~3 Mo, ~4 Mo en base64).
 - WebView2 garde son cache dans `%APPDATA%\MEM.exe` ; Neutralino garde la taille de la fenêtre dans `.tmp/` et le
-  profil de MEM dans `.storage/`, à côté de l'exe. Les mods téléchargés vont dans `downloads/` à côté de l'exe.
-  Rien d'autre n'est écrit, et rien dans le jeu.
+  profil de MEM dans `.storage/`, à côté de l'exe. Les mods téléchargés vont dans `downloads/`, les manifestes dans
+  `installs/`, les sauvegardes dans `backups/`, le travail d'installation dans `staging/`, à côté de l'exe. Dans le
+  jeu, seulement ce que la fenêtre de confirmation a montré, après clic sur « Copier dans le jeu ».
 - Exe non signé (SmartScreen au premier lancement) ; pas d'installeur ni de raccourci créé ; Windows x64 seulement
   (les autres binaires construits ne sont pas livrés).

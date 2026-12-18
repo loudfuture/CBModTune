@@ -44,3 +44,32 @@
   .dl-pick select { flex: 1; }
   .nx-key input { max-width: none; }
 }
+
+/* Plusieurs fichiers par mod : une ligne par fichier, case à cocher, état du fichier. */
+.dl-flist { list-style: none; margin: 4px 0 0; padding: 0; }
+.dl-f { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 3px 0; font-size: 12.5px; min-width: 0; }
+.dl-fl { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; min-width: 0; max-width: 100%; cursor: pointer; }
+.dl-fl input { margin: 0; align-self: center; }
+.dl-fn { color: var(--text); overflow-wrap: anywhere; }
+.dl-fs { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.dl-fs .dl-bar { max-width: 180px; }
+
+/* Installation réelle : confirmation (liste exacte des fichiers), récap, « Installé dans le jeu », dossier du jeu. */
+#modal-body code, .inst-sec code, .game-sec code { overflow-wrap: anywhere; word-break: break-word; }
+.cunits { margin: 4px 0 8px; }
+.cunit { padding: 8px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.chead { line-height: 1.4; overflow-wrap: anywhere; }
+.chead .cnum { color: var(--faint); }
+.cfiles { margin: 4px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.5; }
+.cfiles li { overflow-wrap: anywhere; }
+.cfiles code { font-size: 12px; }
+.cskip { margin: 4px 0 0; font-size: 12.5px; overflow-wrap: anywhere; }
+.inst-sec { margin-top: 22px; padding-top: 12px; border-top: 1px solid var(--line); max-width: 900px; }
+.inst-list { list-style: none; margin: 0 0 10px; padding: 0; }
+.inst-row { display: flex; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 8px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.inst-row > div { min-width: 0; flex: 1 1 260px; overflow-wrap: anywhere; }
+.inst-sec .actions-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.game-sec { margin-top: 18px; }
+.game-found { list-style: none; margin: 0 0 12px; padding: 0; }
+.game-found li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 0; }
+.notice.warn { border-left-color: var(--warn); }

@@ -171,7 +171,8 @@ Démo : les six frameworks ont `place: "game"` et des fichiers de démonstration
 ## Installation (`mods[].install`)
 
 Principe (spec §20 point 21) : aucune logique écrite pour un mod. Tout est donné par les données et résolu par
-`resolveInstall`. Le prototype n'écrit rien : ces données servent au plan et au récap.
+`resolveInstall`. Ces données servent au plan affiché dans le navigateur ; l'installation réelle de MEM.exe (spec §20
+point 30) ne s'en sert pas pour copier : elle lit les vrais fichiers des archives téléchargées et détecte leur racine.
 
 | Champ | Type | Oblig. | Sens | Validation |
 |---|---|---|---|---|
