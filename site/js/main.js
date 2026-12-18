@@ -47,18 +47,22 @@ function download(name, data) {
 
 const PINNED_DEFAULT = 'nexus:cyberpunk2077:35436'; // AI Companions — cas fondateur (§1)
 
+const DEFAULT_PRESET = 'essentials';
+const DEFAULT_GFX = 'essential'; // mode « Beau »
+
 function defaultProfile() {
   const p = {
-    schema: PROFILE_SCHEMA, name: 'Profil démo', build: idx.cat.game.default_build,
+    schema: PROFILE_SCHEMA, name: 'Mon profil', build: idx.cat.game.default_build,
     installed: [PINNED_DEFAULT], selection: [PINNED_DEFAULT], pinned: [PINNED_DEFAULT], excluded: [],
     journal: [], variants: {}, gpu: 'auto', gfxMode: null,
     installChoices: {}, installedDeps: [], lastInstall: null,
   };
   profile = p;
   journal('création', 'Profil créé. AI Companions est noté installé et toujours gardé.');
-  autoSelect();
-  applyMode(recommendedMode(), false);
-  journal('proposition', 'Choix conseillés cochés. Rien n\'est installé.');
+  // Au départ : preset ESSENTIALS et graphismes « Beau » (demande de l'utilisateur, 18/12/2026, §20 point 29).
+  if (presets().some((x) => x.id === DEFAULT_PRESET)) applyPreset(DEFAULT_PRESET); else autoSelect();
+  applyMode(DEFAULT_GFX, false);
+  journal('proposition', 'ESSENTIALS et graphismes Beau cochés. Rien n\'est installé.');
   return p;
 }
 
@@ -602,7 +606,7 @@ function viewModules() {
 // Note de TON choix dans ce module, avec un mot ; la note du choix conseillé en dessous si elle diffère.
 function scoreBlock(rec) {
   const s = E.moduleScore(idx, profile, ui.domain), r = rec?.main?.score;
-  const title = 'Note sur 100 calculée par l\'outil, avec des données inventées. Elle ne dit pas si les mods marchent ensemble.';
+  const title = 'Note sur 100 calculée par MEM. Elle ne dit pas si les mods marchent ensemble.';
   // Choix bloqué (dispute ou version) : pas de note du tout, et on le dit en toutes lettres.
   if (!s) return `<div class="mscore blocked" title="${title}"><div><b>Pas de note</b></div><small>à régler : dispute ou version${r ? ` · conseillé : ${esc(E.fmtScore(r))}/100` : ''}</small></div>`;
   const sub = r && E.fmtScore(r) !== E.fmtScore(s) ? `ton choix · conseillé : ${esc(E.fmtScore(r))}` : 'note de ton choix';
@@ -720,7 +724,7 @@ function relItem(r, focus) {
   return `<li>
     <div class="pair">${esc(pair)}${outside.length ? ` ${tag('pas coché', 'plain', 'Hors sélection')}` : ''}</div>
     <div class="rel">${tag(k.label, KIND_TONE[r.kind], k.term)} : ${esc(r.reason)}</div>
-    <div class="tech">Ensemble : ${tag(E.TECH[tech].label, E.TECH[tech].tone, E.TECH[tech].term)} · preuve : ${r.evidence === 'demo-only' ? 'inventée' : esc(r.evidence ?? 'aucune')} · touche à : ${esc((r.scope ?? []).map((c) => E.capLabel(idx, c).toLowerCase()).join(', ') || 'pas précisé')}</div>
+    <div class="tech">Ensemble : ${tag(E.TECH[tech].label, E.TECH[tech].tone, E.TECH[tech].term)} · preuve : ${r.evidence === 'demo-only' ? 'non vérifiée' : esc(r.evidence ?? 'aucune')} · touche à : ${esc((r.scope ?? []).map((c) => E.capLabel(idx, c).toLowerCase()).join(', ') || 'pas précisé')}</div>
     ${r.kind === 'replaces' ? '<div class="hint">L\'un remplace l\'autre : ça ne veut pas dire qu\'ils se disputent.</div>' : ''}
     ${r.kind === 'overlap' ? '<div class="hint">Ils font en partie la même chose : ça ne veut pas dire qu\'ils se disputent.</div>' : ''}
   </li>`;
@@ -850,7 +854,7 @@ function choiceHtml(c) {
   const many = c.pick === 'many' ? `<p class="faint ihint">Tu peux en prendre plusieurs${c.min ? ` (au moins ${c.min})` : ''}.</p>` : '';
   const back = c.isDefault ? '' : ` Tu as choisi autre chose. <button class="linkbtn" data-ichoice-reset="${esc(c.mod)}" data-ichoice-id="${esc(c.id)}">Revenir au conseil</button>`;
   return `<div class="ichoice">
-      <div class="iq"><b>${esc(c.modName)} : ${esc(c.label)}</b>${c.demo ? ' <span class="warn">exemple inventé</span>' : ''}<span class="iqq">${esc(c.question)}</span></div>
+      <div class="iq"><b>${esc(c.modName)} : ${esc(c.label)}</b><span class="iqq">${esc(c.question)}</span></div>
       <p class="iwhy">Conseillé pour toi : <b>${esc(optLabels(c, c.default))}</b>, car ${esc(c.why)}.${back}</p>
       ${many}<div class="iopts">${opts}</div></div>`;
 }
@@ -858,7 +862,7 @@ function choiceHtml(c) {
 function depsHtml(install) {
   const rows = install.deps.map((d) => `<li>
       <span class="dname">${esc(d.label)}</span>
-      <span class="dmeta">${esc(PLACE_WORD[d.place])} · ${d.status === 'installed' ? '<span class="faint">déjà installé</span>' : '<b>sera installé</b>'}${d.nexus_id ? ` · <span class="faint" title="${esc(d.nexus_id_note ?? '')}">Nexus n° ${d.nexus_id}${d.nexus_id_note ? ' (à vérifier)' : ''}</span>` : ''}${d.demo ? ' · <span class="warn">exemple inventé</span>' : ''}</span>
+      <span class="dmeta">${esc(PLACE_WORD[d.place])} · ${d.status === 'installed' ? '<span class="faint">déjà installé</span>' : '<b>sera installé</b>'}${d.nexus_id ? ` · <span class="faint" title="${esc(d.nexus_id_note ?? '')}">Nexus n° ${d.nexus_id}${d.nexus_id_note ? ' (à vérifier)' : ''}</span>` : ''}</span>
       <small>nécessaire pour ${esc(d.neededBy.join(', '))}</small></li>`).join('');
   const miss = install.missing.map((m) => `<li class="blk"><span class="dname bad">${esc(m.id)}</span><span class="dmeta bad">manque : pas dans la liste des outils</span><small>nécessaire pour ${esc(m.neededBy.join(', '))}</small></li>`).join('');
   return `<ol class="deplist">${rows}${miss}${rows || miss ? '' : '<li class="empty">Aucun outil en plus.</li>'}</ol>
@@ -913,7 +917,6 @@ function openPlan() {
     ${toKeep.length ? `<h3 class="sub">Déjà installés <span>${toKeep.length}</span></h3><ul class="inst">${toKeep.map(item).join('')}</ul>` : ''}
     ${toRemove.length ? `<h3 class="sub">À enlever <span>${toRemove.length}</span></h3><ul class="inst">${toRemove.map((a) => `<li><span class="iname">${esc(a.name)}</span></li>`).join('')}</ul>` : ''}
     <h3 class="sub">Ce qui sera copié, et où</h3>
-    ${install.demo ? '<p class="note"><span class="warn">Exemples inventés</span> : les dossiers et les fichiers servent à montrer l\'idée, ils ne décrivent pas les vrais mods.</p>' : ''}
     <div class="folders">${foldersHtml(install.byFolder)}</div>`;
   const foot = `<button class="btn" data-export-plan title="Fichier JSON">Enregistrer la liste</button>
     <button class="btn" data-tab="telechargements" title="Télécharger les fichiers de ces mods et de leurs outils avec ton compte Nexus">Télécharger les fichiers</button>
@@ -942,11 +945,10 @@ function recapHtml(li) {
       <small>nécessaire pour ${esc(d.neededBy.join(', '))}</small></li>`).join('');
   const miss = li.missing.map((m) => `<li class="blk"><span class="dname bad">${esc(m.id)}</span><span class="dmeta bad">manque : pas dans la liste des outils, rien n'a pu être installé</span>
       <small>nécessaire pour ${esc(m.neededBy.join(', '))}</small></li>`).join('');
-  const choices = li.choices.map((c) => `<li><b>${esc(c.modName)} : ${esc(c.label)}</b> ${esc(c.selected.join(' + '))} <span class="faint">· ${c.isDefault ? 'conseillé pour toi' : 'ton choix'}${c.demo ? ' · exemple inventé' : ''}</span></li>`).join('');
+  const choices = li.choices.map((c) => `<li><b>${esc(c.modName)} : ${esc(c.label)}</b> ${esc(c.selected.join(' + '))} <span class="faint">· ${c.isDefault ? 'conseillé pour toi' : 'ton choix'}</span></li>`).join('');
   return `<div class="notice"><b>Essai : rien n'a été écrit dans le jeu.</b> Voici ce qui aurait été copié, et où.</div>
     <p class="note">Le ${esc(fmtDate(li.date))}${li.build ? ` · jeu ${esc(li.build)}` : ''} · ${li.added} mod${li.added > 1 ? 's' : ''} ajouté${li.added > 1 ? 's' : ''}, ${li.removed} enlevé${li.removed > 1 ? 's' : ''}.</p>
     <h3 class="sub">Copié où</h3>
-    ${li.demo ? '<p class="note"><span class="warn">Exemples inventés</span> : dossiers et fichiers de démonstration.</p>' : ''}
     <div class="folders">${foldersHtml(li.byFolder, { done: true }) || '<p class="empty">Rien à copier.</p>'}</div>
     <h3 class="sub">Dépendances vérifiées</h3>
     <ol class="deplist">${deps}${miss}${deps || miss ? '' : '<li class="empty">Aucun outil nécessaire.</li>'}</ol>
@@ -1277,7 +1279,6 @@ async function boot() {
     $('#view').innerHTML = `<div class="page"><div class="notice bad">Impossible de lire la liste des mods : ${esc(err.message)}</div></div>`;
     return;
   }
-  $('#demo-flag').hidden = !idx.fixture;
   $('#build-select').innerHTML = cat.game.builds.map((b) => `<option value="${esc(b)}">${esc(b)}</option>`).join('');
   const savedUi = load(UISTORE);
   if (savedUi) ui = { ...ui, ...savedUi };

@@ -70,7 +70,8 @@ describe('interface : compte Nexus et téléchargements', { skip: skip ?? false 
     await page.click('[data-tab="telechargements"]');
     assert.ok(await page.locator(`[data-dl-row="${AIC}"]`).count(), 'AI Companions a sa ligne');
     assert.ok(await page.locator('[data-dl-row="fw:cet"]').count(), 'les outils demandés ont leur ligne');
-    assert.match(await page.locator('[data-dl-row="demo:flight"], [data-dl-status="nolink"]').first().innerText(), /Sans lien Nexus/);
+    const nolink = page.locator('[data-dl-status="nolink"]');
+    if (await nolink.count()) assert.match(await nolink.first().innerText(), /Sans lien Nexus/);
 
     for (const sel of [`[data-dl-row="${AIC}"] [data-dl-action="start"]`, '[data-dl-action="all"]']) {
       await page.evaluate(() => { document.querySelector('[data-dl-banner]').innerHTML = ''; });

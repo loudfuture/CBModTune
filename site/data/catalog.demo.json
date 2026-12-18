@@ -136,7 +136,6 @@
       "place": "outside",
       "nexus_id": null,
       "demo": true,
-      "note": "Exemple inventé pour la démo : ni le nom, ni les fichiers ne sont réels.",
       "requires": [],
       "install": {
         "demo": true,
@@ -158,7 +157,6 @@
       "place": "outside",
       "nexus_id": null,
       "demo": true,
-      "note": "Exemple inventé pour la démo : ni les fichiers ni le fonctionnement ne sont réels.",
       "requires": [],
       "install": {
         "demo": true,
@@ -1302,7 +1300,6 @@
       },
       "install": {
         "demo": true,
-        "note": "Exemple inventé pour la démo : seuls les noms Omni Voices et Pocket viennent de toi. Dépendances, fichiers, dossiers et langues sont inventés.",
         "files": [
           {
             "to": "bin/x64/plugins/cyber_engine_tweaks/mods/AICompanions",
@@ -2238,7 +2235,7 @@
         "improves": "lumière et ambiance, ciel, météo",
         "fps": "faible",
         "vram": "faible",
-        "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
+        "source": "estimation utilisateur (impact) · FPS/VRAM estimés"
       },
       "variants": [
         {
@@ -2292,7 +2289,7 @@
         "improves": "couleurs, et écart entre le clair et le sombre (contraste)",
         "fps": "nul",
         "vram": "nul",
-        "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
+        "source": "estimation utilisateur (impact) · FPS/VRAM estimés"
       },
       "install": {
         "demo": true,
@@ -2348,7 +2345,7 @@
         "improves": "lumière réaliste, reflets, ombres",
         "fps": "élevé",
         "vram": "moyen",
-        "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
+        "source": "estimation utilisateur (impact) · FPS/VRAM estimés"
       },
       "variants": [
         {
@@ -2398,7 +2395,7 @@
         "improves": "lampes, néons, phares",
         "fps": "faible",
         "vram": "faible",
-        "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
+        "source": "estimation utilisateur (impact) · FPS/VRAM estimés"
       }
     },
     {
@@ -2429,7 +2426,7 @@
         "improves": "netteté des décors et des personnages",
         "fps": "faible",
         "vram": "moyen",
-        "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
+        "source": "estimation utilisateur (impact) · FPS/VRAM estimés"
       },
       "variants": [
         {
@@ -2484,7 +2481,7 @@
         "improves": "sols, murs et matériaux",
         "fps": "faible",
         "vram": "élevé",
-        "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
+        "source": "estimation utilisateur (impact) · FPS/VRAM estimés"
       },
       "variants": [
         {
@@ -2520,7 +2517,7 @@
         "improves": "détails au loin, moins d'objets qui apparaissent d'un coup",
         "fps": "moyen",
         "vram": "moyen",
-        "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
+        "source": "estimation utilisateur (impact) · FPS/VRAM estimés"
       }
     },
     {
@@ -2551,7 +2548,7 @@
         "improves": "précision de l'image, petits défauts d'affichage (artefacts)",
         "fps": "faible",
         "vram": "faible",
-        "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
+        "source": "estimation utilisateur (impact) · FPS/VRAM estimés"
       }
     },
     {
@@ -2582,7 +2579,7 @@
         "improves": "gouttes, flaques, ronds dans l'eau",
         "fps": "faible",
         "vram": "faible",
-        "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
+        "source": "estimation utilisateur (impact) · FPS/VRAM estimés"
       }
     },
     {
@@ -2613,7 +2610,7 @@
         "improves": "vitres et tout ce qui est transparent",
         "fps": "nul",
         "vram": "nul",
-        "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
+        "source": "estimation utilisateur (impact) · FPS/VRAM estimés"
       }
     },
     {

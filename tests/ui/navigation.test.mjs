@@ -75,6 +75,9 @@ describe('interface : navigation', { skip: skip ?? false }, () => {
       await page.click(`[data-preset="${v}"]`);
       assert.equal(await page.getAttribute(`[data-preset="${v}"]`, 'aria-pressed'), 'true', `offre ${v || 'Custom'} active`);
     };
+    // Au départ : ESSENTIALS (et graphismes Beau). On part de Custom pour avoir toute la liste.
+    assert.equal(await page.getAttribute('[data-preset="essentials"]', 'aria-pressed'), 'true', 'ESSENTIALS choisi au départ');
+    await choose('');
     const full = await visibleRows();
     assert.ok(full > 0, 'aucune ligne de mod sans preset');
     // Vanilla montre tous les mods (sur OFF, voir vanilla.test.mjs) : il ne réduit pas la liste.

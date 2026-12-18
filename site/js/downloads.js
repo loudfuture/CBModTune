@@ -178,7 +178,7 @@ function fileControl(r) {
 function stateHtml(r) {
   const t = (tone, word, more = '') => `<span class="tag ${tone}">${esc(word)}</span>${more ? `<span class="dl-more"> · ${more}</span>` : ''}`;
   switch (r.status) {
-    case 'nolink': return t('plain', 'Sans lien Nexus', 'pas d\'adresse Nexus dans la liste de démo');
+    case 'nolink': return t('plain', 'Sans lien Nexus', 'pas d\'adresse Nexus connue pour ce mod');
     case 'idle': return t('plain', 'En attente');
     case 'queued': return t('plain', 'Dans la file');
     case 'listing': return t('plain', 'Lecture des fichiers…');

@@ -33,6 +33,16 @@ describe('interface : vanilla', { skip: skip ?? false }, () => {
     assert.deepEqual(page.errors, []);
   });
 
+  test('au départ : preset ESSENTIALS et graphismes Beau', async () => {
+    const page = await bench.open();
+    await page.click('[data-tab="presets"]');
+    assert.equal(await page.getAttribute('[data-preset="essentials"]', 'aria-pressed'), 'true', 'ESSENTIALS choisi');
+    await goModule(page, 'graphismes');
+    assert.equal(await page.getAttribute('[data-mode="essential"][aria-pressed]', 'aria-pressed'), 'true', 'mode Beau choisi');
+    assert.equal(await sideLabel(page, '[data-nav-domain="graphismes"]'), 'Beau');
+    assert.deepEqual(page.errors, []);
+  });
+
   test('Graphismes : Vanilla en premier, aucun mod graphique', async () => {
     const page = await bench.open();
     await goModule(page, 'graphismes');

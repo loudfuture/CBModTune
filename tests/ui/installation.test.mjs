@@ -28,7 +28,7 @@ describe('interface : installation', { skip: skip ?? false }, () => {
     const page = await bench.open();
     await openPlan(page);
     const txt = await modalText(page);
-    for (const s of ['Tes choix', 'AI Companions : Voix', 'Omni Voices', 'Pocket', 'Packs de langue', 'Cerveau de l\'IA', 'conseillé pour toi', 'exemple inventé',
+    for (const s of ['Tes choix', 'AI Companions : Voix', 'Omni Voices', 'Pocket', 'Packs de langue', 'Cerveau de l\'IA', 'conseillé pour toi',
       'Les outils nécessaires', 'RED4ext', 'Ce qui sera copié, et où', 'Dans le dossier du jeu', 'Dossiers trouvés à l\'installation'])
       assert.ok(txt.includes(s), `« ${s} » absent de la fenêtre`);
     // Navigateur de test : carte graphique non trouvée, donc Pocket et le service en ligne sont conseillés.

@@ -598,6 +598,13 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     module (frontière de Pareto) et son bouton « Choisir » disparaissent ; les alternatives restent consultables dans
     chaque module (lien Alternatives, §20 point 6). Le moteur garde `recommend().front`.
 
+29. **Départ ESSENTIALS + Beau, plus de mentions « démo »** (18/12/2026, demande de l'utilisateur : « ESSENTIALS et
+    BEAU choisis de base ! et enlève les mentions de démo ! »). Un nouveau profil part du preset ESSENTIALS et du mode
+    graphique Beau (même sur une carte premium ; « conseillé » reste calculé). Retirés de l'interface et des pages :
+    « Données inventées pour la démo », « exemple inventé », « Exemples inventés », « Profil démo ». Les données restent
+    fictives dans le catalogue (`fixture: true`, `demo: true`), seule la page de téléchargement garde une phrase :
+    notes et compatibilités « pas encore vérifiées sur chaque version du jeu ».
+
 ### Non fait / en attente
 
 - NightCoop et SPARKY Protocol : non ajoutés, rôle à confirmer par l'utilisateur.

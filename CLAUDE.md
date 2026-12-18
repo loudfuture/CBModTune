@@ -14,7 +14,8 @@
   Canal dev : `bash scripts/publish-dev.sh` met l'état actuel du dossier sous `/update/dev/` ; sur le PC
   `DESKTOP-IV1TLLB`, le bouton « Mettre à jour » installe ce canal (ailleurs : la version publiée).
 - **Exe de bureau (reprise par un autre LLM)** : `docs/fiche-technique-desktop.md` (état, choix et raisons, cahier de l'exe).
-- **Données** : catalogue fictif (`fixture: true`). Ne jamais présenter de compatibilité, de version ou de score comme réels.
+- **Données** : catalogue fictif (`fixture: true`). Plus de mention « démo » dans l'interface (choix de l'utilisateur, 18/12/2026) ;
+  ne jamais affirmer qu'une compatibilité, une version ou un score est vérifié (la page de téléchargement dit « pas encore vérifiées »).
   Pas de scraping Nexus ni d'analyse automatisée de leurs données (§12).
 - **Aucune installation** : rien n'écrit dans le jeu ; le plan est en lecture seule.
 - **Commits** : toute passe (auto ou manuelle) se termine par un commit dont le message dit le type de passe.
