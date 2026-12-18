@@ -62,6 +62,9 @@ Une fois installé, il se met à jour lui-même : pas besoin de revenir sur la p
   plus « Jouer sans les modifications » et « Installer puis Jouer » ; tout conforme → « ✓ Installé » et un gros « Jouer »
   vert. Dans l'application, un clic télécharge, prépare, retire et copie ; dans le navigateur, rien n'est installé.
 - **Vue d'ensemble** (impact global et charge technique), **Profil** (presets, journal, import/export JSON). Le profil est stocké dans le navigateur (localStorage).
+- **Versions des loadouts** (spec §20 point 36) : un loadout (preset ou Custom) modifié puis quitté garde sa version ;
+  au retour, sa carte dans Presets propose « Reprendre ma version (N changements) » ou « Version d'origine ». Logique pure
+  dans `site/js/loadout-core.js` (comparaison, départ, reprise, relecture du profil) ; `main.js` ne fait que l'appeler.
 
 ## Structure
 
@@ -69,6 +72,8 @@ Une fois installé, il se met à jour lui-même : pas besoin de revenir sur la p
 site/
   index.html, css/app.css
   js/main.js              interface : affiche, ne calcule pas
+  js/sync-core.js         barre d'action : écart entre les choix et le jeu (pur)
+  js/loadout-core.js      versions gardées des loadouts (pur)
   engine/engine.js        moteur pur (couverture, score, Pareto, explications, plan)
   data/catalog.demo.json  catalogue fictif — fixture: true
 tests/engine.test.mjs     tests d'acceptation (§17)

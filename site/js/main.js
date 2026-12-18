@@ -8,6 +8,7 @@ import { settingsView, initSettings } from './nexus.js';
 import { downloadsView, initDownloads, desiredFiles } from './downloads.js';
 import { initInstall, startSync, launchGame, gameFolderSection, installedSectionHtml, recapHtml, installedKeys, installedFiles, installBusy, gameIsRunning, gameItems, gameDir, freshGameView } from './install.js';
 import { pendingChanges, actionState } from './sync-core.js';
+import { loadoutKey, takeState, leaveLoadout, resumeChanges, popSave, sanitizeSaves, sanitizeState } from './loadout-core.js';
 import { lang, setLang, tr } from './i18n.js';
 
 const STORE = 'mem.profile.v1';
@@ -60,12 +61,14 @@ function defaultProfile() {
     installed: [PINNED_DEFAULT], selection: [PINNED_DEFAULT], pinned: [PINNED_DEFAULT], excluded: [],
     journal: [], variants: {}, gpu: 'auto', gfxMode: null,
     installChoices: {}, installedDeps: [], lastInstall: null,
+    loadoutSaves: {}, loadoutBase: null,
   };
   profile = p;
   journal('création', 'Profil créé. AI Companions est noté installé et toujours gardé.');
   // Au départ : preset ESSENTIALS et graphismes « Beau » (demande de l'utilisateur, 18/12/2026, §20 point 29).
   if (presets().some((x) => x.id === DEFAULT_PRESET)) applyPreset(DEFAULT_PRESET); else autoSelect();
   applyMode(DEFAULT_GFX, false);
+  p.loadoutBase = takeState(p);
   journal('proposition', 'ESSENTIALS et graphismes Beau cochés. Rien n\'est installé.');
   return p;
 }
@@ -87,6 +90,17 @@ function sanitizeProfile(p) {
     installChoices: sanitizeChoices(p.installChoices),
     installedDeps: Array.isArray(p.installedDeps) ? uniq(p.installedDeps.filter((id) => idx.deps.has(id))) : [],
     lastInstall: sanitizeLastInstall(p.lastInstall),
+    // Saves des loadouts (§20 point 36) : champ absent (ancien profil) = aucune save.
+    loadoutSaves: sanitizeSaves(p.loadoutSaves, loadoutKnown()),
+    loadoutBase: sanitizeState(p.loadoutBase, loadoutKnown()),
+  };
+}
+function loadoutKnown() {
+  return {
+    keys: [VANILLA.id, ...presets().map((x) => x.id), loadoutKey(null)],
+    isMod: (id) => idx.mods.has(id),
+    isVariant: (id, v) => (idx.mods.get(id)?.variants ?? []).some((x) => x.name === v),
+    isMode: (m) => m === VANILLA.id || gfxModes().some((x) => x.id === m),
   };
 }
 
@@ -134,6 +148,7 @@ function sanitizeLastInstall(x) {
 function leaveVanilla() {
   if (!isVanilla() || !profile.selection.some((x) => !gfxIds().includes(x))) return;
   profile.preset = null;
+  profile.loadoutBase = null; // Custom commence ici : au départ, comparé à sa version d'origine
   journal('preset', 'Un mod coché : tu quittes Vanilla, passage en Custom.');
 }
 
@@ -182,23 +197,60 @@ function autoSelection(p) {
 }
 function autoSelect() { profile.selection = autoSelection(profile); }
 
+// Version d'origine d'un loadout pour un profil donné (sans le modifier) : ce que donne « Choisir ».
+// Vanilla : rien de coché ; un preset ou Custom : la sélection automatique ; en sortant de Vanilla, les graphismes
+// reprennent le mode conseillé (sinon ils restent tels quels). id : 'vanilla', un id de preset, '' ou null = Custom.
+function originState(p, id) {
+  if (id === VANILLA.id) return takeState({ selection: [], variants: withoutGfx(p.variants), gfxMode: VANILLA.id });
+  const preset = presets().find((x) => x.id === id)?.id ?? null;
+  let st = { selection: autoSelection({ ...p, preset }), variants: { ...p.variants }, gfxMode: p.gfxMode };
+  if (isVanilla(p) && !st.selection.some((x) => gfxIds().includes(x))) st = withMode(st, recommendedMode());
+  return takeState(st);
+}
+
 function applyPreset(id) {
-  if (id === VANILLA.id) {
-    profile.preset = VANILLA.id;
-    profile.selection = [];
-    profile.gfxMode = VANILLA.id;
-    for (const g of gfxIds()) delete profile.variants[g];
-    return journal('preset', 'Vanilla : le jeu de base, aucun mod coché (graphismes compris).');
-  }
-  const wasVanilla = isVanilla();
-  const pr = presets().find((x) => x.id === id) ?? null;
-  profile.preset = pr?.id ?? null;
-  autoSelect();
-  // en sortant de Vanilla, les graphismes reprennent le mode conseillé (sinon ils restent tels quels)
-  if (wasVanilla && !profile.selection.some((x) => gfxIds().includes(x))) applyMode(recommendedMode(), false);
-  journal('preset', pr
+  const st = originState(profile, id);
+  const pr = id === VANILLA.id ? VANILLA : presets().find((x) => x.id === id) ?? null;
+  Object.assign(profile, { preset: pr?.id ?? null, selection: st.selection, variants: st.variants, gfxMode: st.gfxMode });
+  profile.loadoutBase = takeState(profile);
+  journal('preset', pr === VANILLA ? 'Vanilla : le jeu de base, aucun mod coché (graphismes compris).' : pr
     ? `Preset ${pr.name} : ${pr.mods.length} mods au choix. Choix conseillés cochés (${profile.selection.length} mods).`
     : `Custom : tous les mods au choix. Choix conseillés cochés (${profile.selection.length} mods).`);
+}
+
+// ------------------------------------------------------------ saves des loadouts (§20 point 36, loadout-core.js)
+// En quittant un loadout modifié, sa version est gardée ; au retour, l'utilisateur choisit sa version ou l'origine.
+// Épinglés, exclus et choix d'installation restent communs : une save reprise les respecte (fitState).
+const presetIdOf = (key) => (key === loadoutKey(null) ? null : key);
+const offerName = (id) => (id === VANILLA.id ? VANILLA.name : presets().find((x) => x.id === id)?.name ?? 'Custom');
+
+function leaveCurrent() {
+  const base = profile.loadoutBase ?? originState(profile, profile.preset);
+  profile.loadoutSaves = leaveLoadout(profile.loadoutSaves, loadoutKey(profile.preset), takeState(profile), base, defaultVariant);
+}
+
+// Une save remise dans le loadout `id` : mods inconnus, exclus ou hors de la liste écartés, épinglés ajoutés (sauf Vanilla).
+function fitState(st, id) {
+  const p = { ...profile, preset: id };
+  const pl = poolOf(p);
+  let selection = st.selection.filter((m) => idx.mods.has(m) && !profile.excluded.includes(m) && (!pl || pl.includes(m)));
+  if (!isVanilla(p)) selection = uniq([...selection, ...profile.pinned]);
+  return takeState({ ...st, selection });
+}
+
+// Changements qu'apporterait « Reprendre ma version » par rapport à la version d'origine (0 : un seul bouton).
+const resumeCount = (id, origin) => resumeChanges(profile.loadoutSaves, loadoutKey(id), origin, defaultVariant, (s) => fitState(s, id));
+
+function resumePreset(id) {
+  const key = loadoutKey(id), n = resumeCount(presetIdOf(key), originState(profile, presetIdOf(key)));
+  const { save, saves } = popSave(profile.loadoutSaves, key);
+  if (!save) return;
+  const st = fitState(save.mine, presetIdOf(key));
+  profile.loadoutSaves = saves;
+  Object.assign(profile, { preset: presetIdOf(key), selection: st.selection, variants: st.variants, gfxMode: st.gfxMode });
+  profile.loadoutBase = save.base;
+  journal('preset', tr(`${offerName(presetIdOf(key))} : ta version reprise (${n} changement${n > 1 ? 's' : ''}).`,
+    `${offerName(presetIdOf(key))}: your version resumed (${n} change${n > 1 ? 's' : ''}).`));
 }
 
 // ------------------------------------------------------------ graphismes : trois modes prédéfinis
@@ -227,22 +279,24 @@ const gpuTier = () => (profile.gpu === 'normal' || profile.gpu === 'premium' ? p
 const recommendedMode = () => (gpuTier() === 'premium' ? 'premium' : 'essential');
 const defaultVariant = (id) => idx.mods.get(id)?.variants?.[0]?.name ?? null;
 
-function applyMode(id, log = true) {
-  if (id === VANILLA.id) {
-    profile.selection = profile.selection.filter((x) => !gfxIds().includes(x));
-    for (const g of gfxIds()) delete profile.variants[g];
-    profile.gfxMode = VANILLA.id;
-    if (log) journal('graphismes', 'Graphismes Vanilla : aucun mod graphique, l\'image du jeu de base.');
-    return;
-  }
+const withoutGfx = (v) => Object.fromEntries(Object.entries(v ?? {}).filter(([id]) => !gfxIds().includes(id)));
+// Un état (sélection, variantes, mode) avec le mode graphique `id` : renvoie un nouvel état, ou null si mode inconnu.
+function withMode(st, id) {
+  const rest = st.selection.filter((x) => !gfxIds().includes(x));
+  if (id === VANILLA.id) return { selection: rest, variants: withoutGfx(st.variants), gfxMode: VANILLA.id };
   const md = gfxModes().find((x) => x.id === id);
-  if (!md) return;
-  const ids = md.mods.map((x) => x.mod);
-  profile.selection = uniq([...profile.selection.filter((x) => !gfxIds().includes(x)), ...ids]);
-  for (const g of gfxIds()) delete profile.variants[g];
-  for (const x of md.mods) if (x.variant) profile.variants[x.mod] = x.variant;
-  profile.gfxMode = md.id;
-  if (log) journal('graphismes', `Mode ${md.name} appliqué : ${names(ids)}.`);
+  if (!md) return null;
+  const variants = withoutGfx(st.variants);
+  for (const x of md.mods) if (x.variant) variants[x.mod] = x.variant;
+  return { selection: uniq([...rest, ...md.mods.map((x) => x.mod)]), variants, gfxMode: md.id };
+}
+function applyMode(id, log = true) {
+  const st = withMode(profile, id);
+  if (!st) return;
+  Object.assign(profile, st);
+  if (!log) return;
+  if (id === VANILLA.id) journal('graphismes', 'Graphismes Vanilla : aucun mod graphique, l\'image du jeu de base.');
+  else journal('graphismes', `Mode ${modeName(id)} appliqué : ${names(gfxModes().find((x) => x.id === id).mods.map((x) => x.mod))}.`);
 }
 function currentMode() {
   const sel = profile.selection.filter((x) => gfxIds().includes(x));
@@ -539,12 +593,20 @@ function gfxRelations(sel) {
 
 // Une « offre » à choisir : même composant pour les presets et les modes graphiques.
 // Toute la carte est un bouton ; « Choisir » est visible tant qu'elle n'est pas active.
-function offer({ attr, on, name, pitch, big, bigLabel, meta = '', title = '' }) {
-  return `<button class="offer${on ? ' on' : ''}" ${attr} aria-pressed="${on}"${title ? ` title="${esc(title)}"` : ''}>
-      <span class="oname">${esc(name)}</span>
+// resume (loadout gardé, §20 point 36) : la carte n'est plus un bouton mais porte deux boutons,
+// « Reprendre ma version (N changements) » et « Version d'origine » (qui garde l'attribut de « Choisir »).
+function offer({ attr, on, name, pitch, big, bigLabel, meta = '', title = '', resume = null }) {
+  const body = `<span class="oname">${esc(name)}</span>
       <span class="opitch">${esc(pitch)}</span>
       <span class="obig">${big}<small>${esc(bigLabel)}</small></span>
-      ${meta ? `<span class="ometa">${meta}</span>` : ''}
+      ${meta ? `<span class="ometa">${meta}</span>` : ''}`;
+  if (resume && !on) {
+    return `<div class="offer saved"${title ? ` title="${esc(title)}"` : ''}>${body}
+      <span class="ochoices"><button class="ochoose resume" ${resume.attr}>${tr('Reprendre ma version', 'Resume my version')} <small>(${resume.n} ${tr(`changement${resume.n > 1 ? 's' : ''}`, `change${resume.n > 1 ? 's' : ''}`)})</small></button>
+      <button class="ochoose" ${attr} aria-pressed="false">${tr('Version d\'origine', 'Original version')}</button></span>
+    </div>`;
+  }
+  return `<button class="offer${on ? ' on' : ''}" ${attr} aria-pressed="${on}"${title ? ` title="${esc(title)}"` : ''}>${body}
       <span class="${on ? 'onow' : 'ochoose'}">${on ? '✓ ton choix actuel' : 'Choisir'}</span>
     </button>`;
 }
@@ -1004,9 +1066,12 @@ function viewPresets() {
   const PITCH = { vanilla: 'Le jeu de base : aucun mod, tout sur OFF.', '': 'Tous les mods sont permis. L\'outil garde les meilleurs.', essentials: 'Pour bien commencer : l\'essentiel, sans prise de tête.', complete: 'Pour aller plus loin : plus de mods à départager.' };
   const cards = offers.map((o) => {
     const on = (profile.preset ?? '') === o.id;
-    const sel = on ? profile.selection : autoSelection({ ...profile, preset: o.id || null });
+    const origin = on ? null : originState(profile, o.id);
+    const sel = on ? profile.selection : origin.selection;
     const nOn = o.mods.filter((m) => sel.includes(m)).length;
-    return offer({ attr: `data-preset="${esc(o.id)}"`, on, name: o.name, pitch: PITCH[o.id] ?? '', big: nOn, bigLabel: 'mods activés', title: o.description ?? '' });
+    const n = on ? 0 : resumeCount(o.id, origin);
+    return offer({ attr: `data-preset="${esc(o.id)}"`, on, name: o.name, pitch: PITCH[o.id] ?? '', big: nOn, bigLabel: 'mods activés', title: o.description ?? '',
+      resume: n ? { attr: `data-preset-resume="${esc(o.id)}"`, n } : null });
   }).join('');
 
   // La formule active : chaque mod de la liste, ON s'il fait partie du combo parfait, OFF sinon, avec la raison.
@@ -1147,7 +1212,11 @@ function onClick(e) {
     if ('closeAfter' in ds) $('#modal').close();
     return update();
   }
-  if (ds.preset !== undefined) { applyPreset(ds.preset); return update(); }
+  if (ds.presetResume !== undefined) { leaveCurrent(); resumePreset(ds.presetResume); return update(); }
+  if (ds.preset !== undefined) {
+    if (loadoutKey(ds.preset) === loadoutKey(profile.preset)) return; // déjà le loadout actif : rien à perdre ni à refaire
+    leaveCurrent(); applyPreset(ds.preset); return update();
+  }
   if ('exportPlan' in ds) return download(`cbmodtune-plan-${profile.build}.json`, { ...E.preparePlan(idx, profile, installCtx()), variants: profile.variants, installChoices: profile.installChoices });
   if ('openLastInstall' in ds) return profile.lastInstall && openRecap(profile.lastInstall);
   if (ds.ichoiceReset) {
