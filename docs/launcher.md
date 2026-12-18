@@ -144,27 +144,25 @@ fichiers absents ou non JSON (tests locaux qui servent `site/`) → « Vérifica
   `;`, `|`, `&`, `>`, `$`… sont refusées.
 - `tokenSecurity: one-time` : un autre client (navigateur) ne peut pas utiliser l'API native.
 - `nativeAllowList` comprend aussi `storage.getData` et `storage.setData` (profil gardé, voir ci-dessous) et
-  `os.getEnv` (nom du PC, pour le bouton dev).
+  `os.getEnv` (nom du PC, pour le canal dev).
 
-## Bouton « Mettre à jour (dev) » (PC du développeur seulement)
+## Canal dev : le même bouton, sur le PC du développeur
 
-À côté de « Mettre à jour », un second bouton (bordure en tirets) installe la **dernière construction du dossier
-de développement**, même non commitée ni publiée. Il n'apparaît que dans l'application, et seulement si le nom
-Windows du PC (`COMPUTERNAME`, lu par `os.getEnv`, droit ajouté pour cela) est dans `DEV_PCS` de
-`site/js/updater.js` (aujourd'hui `DESKTOP-IV1TLLB`, comparé sans casse en confondant 1 / I / l, le nom ayant
-été relevé sur une capture). Ce n'est pas une protection : c'est seulement pour ne pas l'afficher aux autres.
+Il n'y a qu'un bouton « Mettre à jour ». Dans l'application, si le nom Windows du PC (`COMPUTERNAME`, lu par
+`os.getEnv`, droit ajouté pour cela) est dans `DEV_PCS` de `site/js/updater.js` (aujourd'hui `DESKTOP-IV1TLLB`,
+comparé sans casse en confondant 1 / I / l, le nom ayant été relevé sur une capture), ce bouton installe la
+**dernière construction du dossier de développement** (canal dev, `/update/dev/manifest.json`), même non commitée
+ni publiée. Sur tout autre PC, il installe la version publiée (`/update/manifest.json`). L'infobulle du bouton le
+dit sur le PC de dev. Ce n'est pas une protection, seulement un aiguillage.
 
 - Côté serveur : `bash scripts/publish-dev.sh` construit l'état actuel du dossier (`MEM_CHANNEL=dev`, version
   `<version>+<commit>-dev.<horodatage UTC>`) dans `dist/launcher-dev/` et le met en ligne sous `/update/dev/`
   (`MEM.exe.b64` puis `manifest.json`), sans toucher au canal normal ni au reste du site.
-- Côté launcher : même parcours que le bouton normal (empreinte et taille vérifiées, remplacement de l'exe,
-  relance), avec `/update/dev/manifest.json`. L'exe dev garde le manifeste normal pour son bouton « Mettre à
-  jour » : cliquer dessus revient à la version publiée.
+- Même parcours que la mise à jour normale : empreinte et taille vérifiées, remplacement de l'exe, relance.
 - `scripts/publish.sh` efface `dist/launcher-dev/` : après une publication normale, le canal dev = le canal normal.
 
-Vérifié avec le binaire Linux (COMPUTERNAME simulé) : bouton caché pour un autre nom, visible pour
-`DESKTOP-IV1TLLB`, bouton normal « Déjà à jour », bouton dev → exe remplacé par la construction dev, nouvelle
-version affichée après relance, ancien exe effacé.
+Vérifié avec le binaire Linux (COMPUTERNAME simulé, version précédente à deux boutons ; l'aiguillage est le même) :
+reconnaissance du nom, installation du canal dev, relance, nouvelle version affichée, ancien exe effacé.
 
 ## Port et données (correctif NE_CL_IVCTOKN, 18/12/2026)
 

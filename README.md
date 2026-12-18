@@ -57,8 +57,7 @@ Une fois installé, il se met à jour lui-même : pas besoin de revenir sur la p
 - **Version du jeu cible** (2.5 / 2.1) : bloque les mods déclarés non pris en charge.
 - **Installer la sélection** : un seul bouton. Liste ce qui serait installé (mods choisis, variantes, dépendances) et ce qui
   bloque ; export JSON ; « Marquer comme installé » est une simulation. Rien n'est téléchargé ni écrit dans le jeu.
-- **Vue d'ensemble** (impact global et charge technique), **Combinaisons** (frontière de Pareto du module),
-  **Profil** (presets, journal, import/export JSON). Le profil est stocké dans le navigateur (localStorage).
+- **Vue d'ensemble** (impact global et charge technique), **Profil** (presets, journal, import/export JSON). Le profil est stocké dans le navigateur (localStorage).
 
 ## Structure
 

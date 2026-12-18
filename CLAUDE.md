@@ -11,6 +11,8 @@
   `/update/` `manifest.json` + `MEM.exe.b64` + `resources.neu` (+ `.b64`) lus par le bouton Mettre à jour du launcher. `dist/` n'est pas versionné.
 - **Launcher Windows** : Neutralinojs ; `bash scripts/build-launcher.sh` produit `dist/launcher/` (`MEM.exe` autonome,
   `MEM.exe.b64`, `resources.neu(.b64)` pour les anciennes installations en zip, `manifest.json`) ; construction, mise à jour et limites dans `docs/launcher.md`.
+  Canal dev : `bash scripts/publish-dev.sh` met l'état actuel du dossier sous `/update/dev/` ; sur le PC
+  `DESKTOP-IV1TLLB`, le bouton « Mettre à jour » installe ce canal (ailleurs : la version publiée).
 - **Exe de bureau (reprise par un autre LLM)** : `docs/fiche-technique-desktop.md` (état, choix et raisons, cahier de l'exe).
 - **Données** : catalogue fictif (`fixture: true`). Ne jamais présenter de compatibilité, de version ou de score comme réels.
   Pas de scraping Nexus ni d'analyse automatisée de leurs données (§12).

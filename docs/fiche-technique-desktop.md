@@ -71,7 +71,7 @@ Commandes : `npm test` (moteur, obligatoire avant chaque commit), `npm run test:
 - **Navigation** (barre latérale gauche) : Vue d'ensemble, Presets (affiche le preset actif), Graphismes
   (affiche le mode actif, « Perso » si mélange), puis section Modules (Gens et gangs, Personnages, Groupes
   rivaux, Surprises, Crimes et police, Métier, Combat, Caméra, Survie, Véhicules, Argent), puis liens discrets
-  Profil et Combinaisons.
+  Profil (Combinaisons retiré le 18/12/2026, §20 point 28).
 - **Barre du haut** : drapeau « Données inventées pour la démo », version du jeu (2.5 / 2.1), bouton
   « Mettre à jour » (+ version en texte faible).
 - **Module** : deux colonnes. À gauche les mods (case à cocher, nom complet, rôle, statut en mot coloré,

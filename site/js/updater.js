@@ -90,8 +90,9 @@ const releaseManifestURL = () => window.NL_UPDATE_MANIFEST_URL || DEFAULT_MANIFE
 // Canal dev : même serveur, /update/dev/manifest.json (scripts/publish-dev.sh).
 const devManifestURL = () => releaseManifestURL().replace(/\/manifest\.json$/, '/dev/manifest.json');
 
-// Bouton « Mettre à jour (dev) » : seulement sur le PC du développeur, reconnu à son nom Windows
-// (COMPUTERNAME). Comparaison sans casse, en confondant 1 / I / l (nom relevé sur une capture d'écran).
+// PC du développeur, reconnu à son nom Windows (COMPUTERNAME) : le même bouton « Mettre à jour » y prend
+// le canal dev (dernière construction du dossier de développement) au lieu de la version publiée.
+// Comparaison sans casse, en confondant 1 / I / l (nom relevé sur une capture d'écran).
 export const DEV_PCS = ['DESKTOP-IV1TLLB'];
 const pcKey = (s) => String(s || '').trim().toUpperCase().replace(/[1IL]/g, 'I');
 export const isDevPc = (name) => DEV_PCS.some((p) => pcKey(p) === pcKey(name));
@@ -253,7 +254,7 @@ async function checkInBrowser(ui) {
 export function initUpdater(root) {
   if (!root) return;
   const btn = root.querySelector('[data-update]');
-  const devBtn = root.querySelector('[data-update-dev]');
+  let devPc = false;
   const msg = root.querySelector('[data-update-msg]');
   const ver = root.querySelector('[data-update-version]');
   const launcher = inLauncher();
@@ -276,28 +277,24 @@ export function initUpdater(root) {
     loadClient().then(async (N) => {
       ui.setVersion(window.NL_APPVERSION);
       await cleanupOldExe(N);
-      if (devBtn) {
-        let pc = '';
-        try { pc = await N.os.getEnv('COMPUTERNAME'); } catch { /* droit absent : pas de bouton dev */ }
-        devBtn.hidden = !isDevPc(pc);
-      }
+      let pc = '';
+      try { pc = await N.os.getEnv('COMPUTERNAME'); } catch { /* droit absent : version publiée */ }
+      devPc = isDevPc(pc);
+      if (devPc) btn.title += ' PC de développement : la mise à jour vient du dossier de dev.';
     }).catch(() => {});
   }
 
-  const run = async (b, check) => {
+  btn.addEventListener('click', async () => {
     if (running) return;
     running = true;
-    const label = b.textContent;
     try {
-      await check();
+      // PC du développeur : canal dev (scripts/publish-dev.sh) ; ailleurs : version publiée.
+      if (launcher) await checkInLauncher(ui, devPc ? devManifestURL() : releaseManifestURL());
+      else await checkInBrowser(ui);
     } catch (e) {
       ui.done(e instanceof UpdateError ? e.userMessage : (launcher ? MSG.failed : MSG.unavailable));
     } finally {
       running = false;
-      if (b !== btn) { b.textContent = label; b.disabled = false; }
     }
-  };
-  btn.addEventListener('click', () => run(btn, () => (launcher ? checkInLauncher(ui) : checkInBrowser(ui))));
-  // Canal dev : installe la dernière construction du dossier de développement (scripts/publish-dev.sh).
-  devBtn?.addEventListener('click', () => run(devBtn, () => checkInLauncher(ui, devManifestURL())));
+  });
 }

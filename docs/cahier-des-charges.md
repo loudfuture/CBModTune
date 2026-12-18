@@ -569,6 +569,10 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     « exemple inventé ». Numéros Nexus des six frameworks donnés de mémoire, « à vérifier ». Toujours rien d'écrit
     dans le jeu (CLAUDE.md).
 
+28. **Menu Combinaisons retiré** (18/12/2026) : on ne doit plus pouvoir agir par là. La liste des combinaisons d'un
+    module (frontière de Pareto) et son bouton « Choisir » disparaissent ; les alternatives restent consultables dans
+    chaque module (lien Alternatives, §20 point 6). Le moteur garde `recommend().front`.
+
 ### Non fait / en attente
 
 - NightCoop et SPARKY Protocol : non ajoutés, rôle à confirmer par l'utilisateur.

@@ -255,7 +255,7 @@ function render() {
   const scrolls = {};
   document.querySelectorAll('[data-scroll]').forEach((el) => { scrolls[el.dataset.scroll] = el.scrollTop; });
   $('#side').innerHTML = sidebar();
-  const views = { profil: viewProfil, modules: viewModules, combinaisons: viewCombos, impact: viewImpact, presets: viewPresets };
+  const views = { profil: viewProfil, modules: viewModules, impact: viewImpact, presets: viewPresets };
   $('#view').innerHTML = views[ui.tab]();
   $('#statusbar').innerHTML = statusbar();
   $('#build-select').value = profile.build;
@@ -265,7 +265,7 @@ function render() {
 
 // ------------------------------------------------------------ barre latérale
 // En haut, hors modules : Vue d'ensemble, Presets, Graphismes. Puis les modules.
-// Profil et Combinaisons en liens discrets en bas.
+// Profil en lien discret en bas (Combinaisons retiré : on n'agit plus par là, §20 point 28).
 function sidebar() {
   const cur = (on) => `aria-current="${on ? 'page' : 'false'}"`;
   const navDom = (d) => `<button class="snav-i" data-nav-domain="${d.id}" ${cur(ui.tab === 'modules' && ui.domain === d.id)}><span class="lbl">${esc(d.label)}</span>${domainState(d)}</button>`;
@@ -282,7 +282,6 @@ function sidebar() {
     </nav>
     <div class="side-foot">
       <button class="slink" data-tab="profil" ${cur(ui.tab === 'profil')} title="Ton profil">${esc(profile.name)}</button>
-      <button class="slink" data-tab="combinaisons" ${cur(ui.tab === 'combinaisons')}>Combinaisons</button>
       ${ui.help === false ? '<button class="slink" data-help="show">Comment ça marche</button>' : ''}
     </div>`;
 }
@@ -1063,38 +1062,6 @@ function viewPresets() {
   </div></div>`;
 }
 
-function viewCombos() {
-  if (!recs[ui.domain]) ui.domain = intentDomains().find((d) => recs[d.id]).id;
-  const rec = recs[ui.domain], dom = idx.domains.get(ui.domain);
-  const sel = profile.selection.filter((id) => moduleIds(ui.domain).includes(id));
-  const excl = [...rec.excluded].map(([id, x]) => `${nm(id)} (${x.text})`);
-  const picker = `<label class="msel">Module <select id="combo-domain" aria-label="Module">${intentDomains().filter((d) => recs[d.id]).map((d) => `<option value="${d.id}" ${d.id === ui.domain ? 'selected' : ''}>${esc(d.module)}</option>`).join('')}</select></label>`;
-  const status = (e) => [e === rec.main ? '<span class="ok">conseillé</span>' : rec.alternatives.includes(e) ? 'autre choix' : '', sameSet(sel, e.mods) ? '<span class="active">ton choix</span>' : ''].filter(Boolean).join(', ');
-  const rows = rec.front.map((e, i) => {
-    const cur = sameSet(sel, e.mods);
-    return `<tr class="${cur ? 'cur' : ''}">
-      <td class="c-combo">${esc(names(e.mods) || 'aucun mod : jeu de base')}</td>
-      <td class="num strong">${esc(E.fmtScore(e.score))}</td>
-      <td class="num">${esc(range(e.C.low, e.C.high, dec2))}</td>
-      <td class="num axis">${esc(range(e.D.low, e.D.high, dec2))}</td><td class="num axis">${dec2(e.E)}</td><td class="num axis">${dec2(e.R)}</td><td class="num axis">${dec2(e.M)}</td><td class="num axis">${esc(range(e.P.low, e.P.high, dec2))}</td>
-      <td class="c-status">${status(e)}</td>
-      <td class="c-act">${cur ? '' : `<button class="linkbtn" data-apply-front="${i}">Choisir</button>`}</td></tr>`;
-  }).join('');
-  const axisTh = AXES.map(([k, name, term], i) => `<th class="num${i ? ' axis' : ''}" title="${esc(`${k} : ${term}`)}">${esc(name)}<small>${k}</small></th>`).join('');
-  return `<div class="page">
-    <header class="mhead"><div><h1>Combinaisons</h1><p>${esc(dom.module)} : les meilleurs groupes de mods.</p></div>${picker}</header>
-    <p class="intro">Chaque ligne est un groupe de mods. Aucun autre groupe ne fait mieux sur tous les points à la fois.</p>
-    <p class="note">L'outil a testé ${rec.evaluated} groupes. ${rec.optimal ? 'Il a essayé tous les mélanges possibles.' : 'Trop de mods : il n\'a pas essayé tous les mélanges.'}${rec.skippedConflicts.length ? ` ${rec.skippedConflicts.length} écartés car deux mods s'y disputent.` : ''} <button class="linkbtn" data-open-module="${ui.domain}">Ouvrir le module ${esc(dom.module)}</button></p>
-    <div class="tscroll"><table class="t combos"><thead><tr>
-      <th>Groupe de mods</th><th class="num" title="Note sur 100, données inventées">Note</th>
-      ${axisTh}
-      <th></th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-    ${excl.length ? `<p class="note">Pas pris en compte : ${esc(excl.join(' ; '))}.</p>` : ''}
-    <p class="legend">Chaque colonne va de 0 à 1. Objectif atteint, Se voit souvent et Preuves : plus c'est haut, mieux c'est. Doublons, Entretien et Poids : plus c'est bas, mieux c'est.<br>
-      Note = 100 × (0,65·C + 0,20·D + 0,15·E − 0,15·R − 0,10·M − 0,10·P), entre 0 et 100. Les poids ne sont pas encore réglés. Fourchette quand une donnée manque.</p>
-  </div>`;
-}
-
 function viewImpact() {
   const groups = idx.cat.domains.map((d) => ({ title: d.label, caps: idx.cat.capabilities.filter((c) => c.domain === d.id).map((c) => c.id), hideSame: true }));
   groups.push({ title: '', caps: ['story.main'] });
@@ -1167,7 +1134,6 @@ function onClick(e) {
     if ('closeAfter' in ds) $('#modal').close();
     return update();
   }
-  if (ds.applyFront !== undefined) { applyCombo(ui.domain, recs[ui.domain].front[+ds.applyFront].mods); ui.tab = 'modules'; return update(); }
   if (ds.preset !== undefined) { applyPreset(ds.preset); return update(); }
   if ('plan' in ds) return openPlan();
   if ('exportPlan' in ds) return download(`mem-plan-${profile.build}.json`, { ...E.preparePlan(idx, profile, installCtx()), variants: profile.variants, installChoices: profile.installChoices });
@@ -1251,7 +1217,6 @@ function onChange(e) {
     journal('graphismes', `${nm(e.target.dataset.variant)} : réglage ${e.target.value}.`);
     return update();
   }
-  if (e.target.id === 'combo-domain') { ui.domain = e.target.value; save(); return render(); }
   if (e.target.id === 'gpu-select') { profile.gpu = e.target.value; return update(); }
   if (e.target.id === 'build-select') {
     profile.build = e.target.value;
@@ -1290,7 +1255,7 @@ async function boot() {
   $('#build-select').innerHTML = cat.game.builds.map((b) => `<option value="${esc(b)}">${esc(b)}</option>`).join('');
   const savedUi = load(UISTORE);
   if (savedUi) ui = { ...ui, ...savedUi };
-  if (!['modules', 'impact', 'profil', 'combinaisons', 'presets'].includes(ui.tab)) ui.tab = 'modules';
+  if (!['modules', 'impact', 'profil', 'presets'].includes(ui.tab)) ui.tab = 'modules';
   if (!idx.domains.get(ui.domain) || !moduleIds(ui.domain).length) ui.domain = 'population';
   profile = sanitizeProfile(load(STORE)) ?? defaultProfile();
   $('#modal').addEventListener('close', () => { ui.sheet = null; });

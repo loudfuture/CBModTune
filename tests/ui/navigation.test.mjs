@@ -10,7 +10,7 @@ describe('interface : navigation', { skip: skip ?? false }, () => {
   before(async () => { bench = await startBench(); });
   after(async () => { await bench?.stop(); });
 
-  test('chaque module, Vue d\'ensemble, Profil et Combinaisons : aucune erreur JS', async () => {
+  test('chaque module, Vue d\'ensemble et Profil : aucune erreur JS ; plus de menu Combinaisons', async () => {
     const page = await bench.open();
     const domains = await navDomains(page);
     assert.ok(domains.length >= 2, `menu des modules attendu, obtenu ${domains.length} entrée(s)`);
@@ -18,7 +18,8 @@ describe('interface : navigation', { skip: skip ?? false }, () => {
       await goModule(page, d);
       assert.ok(await page.$('#view *'), `module ${d} : vue vide`);
     }
-    for (const t of ['impact', 'profil', 'combinaisons']) {
+    assert.equal(await page.locator('[data-tab="combinaisons"]').count(), 0, 'le menu Combinaisons est retiré');
+    for (const t of ['impact', 'profil']) {
       await page.click(`[data-tab="${t}"]`);
       assert.ok(await page.$('#view *'), `onglet ${t} : vue vide`);
     }
