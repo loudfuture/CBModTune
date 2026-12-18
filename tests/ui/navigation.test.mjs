@@ -90,4 +90,35 @@ describe('interface : navigation', { skip: skip ?? false }, () => {
     assert.equal(await visibleRows(), full, 'revenir à Custom rend toute la liste');
     assert.deepEqual(page.errors, []);
   });
+
+  // Spec §20 point 34 : on garde ce qui sert à agir ou à décider ; plus de phrases qui expliquent l'interface.
+  test('désencombrement : ni aide « Comment ça marche », ni phrases d\'intro, ni lignes « pareil » ; la note ouvre son détail', async () => {
+    const page = await bench.open();
+    const domains = await navDomains(page);
+    const screens = [...domains.map((d) => ['module', d]), ...['presets', 'impact', 'profil', 'telechargements', 'reglages'].map((t) => ['tab', t])];
+    for (const [kind, id] of screens) {
+      if (kind === 'module') await goModule(page, id); else await page.click(`[data-tab="${id}"]`);
+      const txt = await page.innerText('#app');
+      assert.doesNotMatch(txt, /Comment ça marche|pareil que le jeu de base|\(pareil\)|Tes \d+ mods n'ont jamais été testés|Lui seul apporte|dans la liste · \d+ sur off/, `${id} : texte explicatif ou doublon restant`);
+      assert.equal(await page.locator('#view .intro').count(), 0, `${id} : phrase d'intro restante`);
+      if (kind === 'tab') assert.equal(await page.locator('#view .mhead p').count(), 0, `${id} : sous-titre restant`);
+    }
+    // Légende des barres : une seule fois, sur Vue d'ensemble.
+    await goModule(page, 'population');
+    assert.equal(await page.locator('.dlegend').count(), 0, 'pas de légende dans un module');
+    assert.doesNotMatch(await page.innerText('.mods'), /à installer|à enlever|déjà installé/, 'plus d\'étiquette « à installer » dans la ligne dépliée');
+    await page.click('[data-score-detail]');
+    await waitModal(page, true);
+    assert.match(await page.innerText('#modal-title'), /Comment la note est calculée/);
+    await closeModal(page);
+    await page.click('[data-tab="impact"]');
+    assert.equal(await page.locator('.dlegend').count(), 1, 'légende une fois sur Vue d\'ensemble');
+    // Presets : catégories à 0 masquées ; un mod OFF a une raison courte, la raison complète en info-bulle.
+    await page.click('[data-tab="presets"]');
+    assert.ok(!(await page.$$eval('.catlist .cn b', (l) => l.map((b) => b.textContent))).includes('0'), 'catégorie à 0 affichée');
+    const off = page.locator('.pmod.off .gimpr[title]').first();
+    assert.ok((await off.innerText()).length < 70, `raison OFF trop longue : ${await off.innerText()}`);
+    assert.ok((await off.getAttribute('title')).length > 0);
+    assert.deepEqual(page.errors, []);
+  });
 });

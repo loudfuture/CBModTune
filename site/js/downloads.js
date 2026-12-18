@@ -394,11 +394,15 @@ function buttons(r) {
 function rowHtml(r) {
   const it = r.item;
   statusOf(r);
-  const parent = Array.isArray(it.parent) ? it.parent.join(', ') : it.parent;
+  // Un seul mod : son nom ; plusieurs : leur nombre, la liste en info-bulle.
+  const parents = Array.isArray(it.parent) ? it.parent : it.parent ? [it.parent] : [];
+  const parentHtml = !parents.length ? ''
+    : parents.length === 1 ? `<span class="dl-for">Outil nécessaire pour ${esc(parents[0])}</span>`
+    : `<span class="dl-for" title="${attr(parents.join(', '))}">Outil nécessaire pour ${parents.length} mods</span>`;
   const choices = opts.choicesHtml(it) ?? ''; // choix d'installation du mod : sous sa ligne, au-dessus de ses fichiers
   return `<div class="dl-row" data-dl-row="${attr(r.key)}" data-dl-status="${r.status}">
     <div class="dl-main">
-      <div class="dl-name"><b>${esc(it.label)}</b>${it.nexusId ? ` <span class="faint">Nexus n°${it.nexusId}</span>` : ''}${parent ? `<span class="dl-for">Outil nécessaire pour ${esc(parent)}</span>` : ''}</div>
+      <div class="dl-name"><b>${esc(it.label)}</b>${it.nexusId ? ` <span class="faint">Nexus n°${it.nexusId}</span>` : ''}${parentHtml}</div>
       ${choices ? '' : filesHtml(r)}
     </div>
     <div class="dl-state" data-dl-state>${stateHtml(r)}</div>
@@ -444,9 +448,8 @@ export function downloadsView() {
   const items = allItems();
   const list = items.map((it) => rowHtml(rowFor(it))).join('');
   const dir = downloadDir();
-  const tools = items.filter((i) => i.kind !== 'mod').length;
   return `<div class="page dl-page">
-    <header class="mhead"><div><h1>Téléchargements</h1><p>Une ligne par mod de ta sélection${tools ? ' et par outil dont ils ont besoin' : ''}, avec ses fichiers.</p></div>
+    <header class="mhead"><div><h1>Téléchargements</h1></div>
       <div class="actions-group"><button class="btn primary" data-dl-action="all">Tout télécharger</button></div></header>
     <div data-dl-banner>${bannerHtml()}</div>
     <dl class="kv dl-facts">
@@ -454,7 +457,6 @@ export function downloadsView() {
       <dt>Dossier</dt><dd>${dir ? `<code>${esc(showPath(dir))}</code>` : 'le dossier Téléchargements de ton navigateur'}</dd>
       <dt>Quota</dt><dd data-dl-quota>${esc(quotaLine().replace(/^Demandes restantes chez Nexus : /, ''))}</dd>
     </dl>
-    <p class="note">Les fichiers restent dans ce dossier : rien n'est copié dans le jeu tant que tu ne cliques pas « Installer ».${inLauncher() ? '' : ' Dans le navigateur, MEM prépare les liens ; le téléchargement suivi ligne par ligne et l\'installation sont dans l\'application MEM.exe.'}</p>
     ${pasteHtml()}
     <div class="dl-list" data-dl-list>${list || '<p class="empty">Ta sélection est vide : coche des mods pour les voir ici.</p>'}</div>
     ${opts.extraHtml()}

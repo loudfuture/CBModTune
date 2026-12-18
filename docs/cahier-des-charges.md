@@ -477,7 +477,7 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     (`nexus_id: null`, id `demo:…`), avec des niveaux de démonstration, hors presets. L'identifiant n'est pas cherché sur Nexus (§12).
 
 15. **Lisible par un enfant de 8 ans** (§4) : textes de l'interface et du catalogue en mots simples, tutoiement,
-    une phrase d'usage par section, aide « Comment ça marche » masquable. Les termes techniques restent en infobulle,
+    une phrase d'usage par section, aide « Comment ça marche » masquable (phrases d'usage et aide retirées au point 34). Les termes techniques restent en infobulle,
     dans la fiche et dans « Comment la note est calculée » ; aucune donnée retirée. Les avis de l'étude gardent
     les mots de l'utilisateur.
 16. **Échelle des niveaux** (§8) : Rien / Basique / Boosté / Max au lieu de absent / limité / développé / majeur
@@ -680,6 +680,38 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     « 2.5 · version prévue » / « 2.1 · ancienne » (info-bulle : MEM est pensé pour la 2.5 ; un jeu plus ancien écarte
     les mods qui n'y marchent pas). La souris ne surligne plus le texte ni les images de l'application ; les champs
     (clé Nexus, chemin du jeu) restent sélectionnables.
+
+34. **Désencombrement** (18/12/2026, demande de l'utilisateur : « retirer les mentions ou éléments inutiles pour la
+    compréhension, qui surchargent un poil trop le launcher ; on veut du fonctionnel et pas que de l'explicatif
+    partout »). Règle : garder ce qui sert à agir ou à décider ; retirer les phrases qui expliquent l'interface, les
+    doublons et les lignes « pareil ». Un texte utile mais secondaire passe en info-bulle. Retirés :
+    - **partout** : l'aide « Comment ça marche » (et son lien), les phrases d'intro sous les titres, les sous-titres
+      des pages (Presets, Vue d'ensemble, Profil, Téléchargements, Réglages) ; la légende des barres ne reste que sur
+      Vue d'ensemble ;
+    - **Delta Stats** : le préfixe « Jeu de base : X → avec tes mods : Y » (la barre le montre, l'info-bulle le dit) ;
+      les lignes inchangées, « + N autres choses : pareil », « Histoire principale … (pareil) » ; si rien ne change :
+      « Rien ne change par rapport au jeu de base. » ;
+    - **Modules** : « note de ton choix » (gardé : « ton choix · conseillé : N » quand ils diffèrent) ; le lien
+      « Comment la note est calculée » (un clic sur la note l'ouvre) ; l'étiquette « à installer » de la ligne
+      dépliée ; la note « Tes N mods n'ont jamais été testés tous ensemble » ; la paire tient en « X et Y se
+      complètent. » (raison en info-bulle ; un conflit garde sa raison, en rouge) ;
+    - **Graphismes** : « Lui seul apporte : … » (restent les cas à surveiller : « À deux », « Fait doublon ») ;
+      Fluidité et Mémoire sur une ligne ; « Rien n'est vérifié… » ; « Qui passe avant qui » n'apparaît que s'il y a
+      un lien ;
+    - **Presets** : « N dans la liste · N sur off » sous les cartes ; « Dans le combo parfait » sur les mods ON ;
+      raison courte sur les mods OFF (« Fait doublon avec X », « Remplacé par X », « Moins utile que ceux choisis »),
+      la raison complète en info-bulle ; « Par catégorie » sans les catégories à 0 ;
+    - **Vue d'ensemble** : « C'est une estimation… » passe en info-bulle ;
+    - **Profil** : « gardés dans ce navigateur », la ligne « Ton jeu » (doublon du haut), les phrases sous Mods
+      installés, Toujours gardés, Mis de côté, Historique (en info-bulle) ;
+    - **Téléchargements** : « Les fichiers restent dans ce dossier… » ; « Outil nécessaire pour A, B, C, D » devient
+      « pour N mods » (liste en info-bulle ; un seul mod reste nommé) ;
+    - **Réglages** : la note Premium / gratuit avant connexion (dite après, « Ce que ça change ») ; le quota (déjà dans
+      Téléchargements) ; « Ta clé, en sécurité » et ses 4 puces deviennent une ligne (« écrite en clair » reste
+      visible) ; « MEM est un outil personnel… » ; dans Dossier du jeu, l'intro et la note de sécurité passent en
+      info-bulle.
+    Gardés : le tuto de la clé Nexus, les erreurs rouges, les informations de la barre d'action, « pas encore
+    vérifiées » sur la page de téléchargement. Test : `tests/ui/navigation.test.mjs` (« désencombrement »).
 
 ### Non fait / en attente
 

@@ -413,9 +413,11 @@ export function settingsView(extra = '') {
   const acc = nexusAccount();
   const a = account();
   const msgHtml = msg ? `<p class="notice ${msg.tone === 'bad' ? 'bad' : ''}" role="${msg.tone === 'bad' ? 'alert' : 'status'}" data-nx-msg><b class="${msg.tone}">${esc(msg.text)}</b></p>` : '<p data-nx-msg hidden></p>';
+  // La sécurité de la clé, en une ligne (le détail est dans l'info-bulle).
   const where = inLauncher()
-    ? 'Ta clé reste sur cet ordinateur, dans les données de MEM (dossier de MEM.exe). Elle y est écrite en clair : MEM ne sait pas encore utiliser le coffre-fort de Windows.'
+    ? 'Ta clé reste sur cet ordinateur, dans les données de MEM (dossier de MEM.exe), écrite en clair : MEM ne sait pas encore utiliser le coffre-fort de Windows.'
     : 'Ta clé reste dans ce navigateur, sur cet ordinateur, écrite en clair.';
+  const safety = `<p class="note nx-safe" title="${esc(`${where} Elle n'est pas dans le fichier du profil, ni dans l'historique. « Se déconnecter » l'efface de cet ordinateur.`)}">Ta clé reste sur cet ordinateur, écrite en clair, et n'est envoyée qu'à Nexus (api.nexusmods.com).</p>`;
   const account_ = acc.connected
     ? `<dl class="kv big">
         <dt>Compte</dt><dd><b data-nx-name>${esc(acc.name)}</b></dd>
@@ -438,24 +440,14 @@ export function settingsView(extra = '') {
         <label for="nx-key">Ta clé Nexus</label>
         <input type="password" id="nx-key" autocomplete="off" spellcheck="false" placeholder="Colle ta clé ici">
         <button class="btn small" data-nx-action="verify" ${busy ? 'disabled' : ''}>${busy ? 'Vérification…' : 'Vérifier'}</button>
-      </div>
-      <p class="note">${esc(TXT.premium)}<br>${esc(TXT.free)}</p>`;
+      </div>`;
   return `<div class="page nx-page">
-    <header class="mhead"><div><h1>Réglages</h1><p>Ce qui permet à MEM de télécharger les mods pour toi.</p></div></header>
+    <header class="mhead"><div><h1>Réglages</h1></div></header>
     <section class="sec nx-sec">
       <h2>Compte Nexus Mods <span>${acc.connected ? 'connecté' : 'pas connecté'}</span></h2>
-      <p class="intro">MEM télécharge les mods avec ton compte Nexus Mods. Il lui faut ta clé personnelle.</p>
       ${msgHtml}
       ${account_}
-      <p class="note" data-nx-quota>${esc(quotaLine())}</p>
-      <h2 class="h2b">Ta clé, en sécurité</h2>
-      <ul class="nx-facts">
-        <li>${esc(where)}</li>
-        <li>Elle n'est envoyée qu'à Nexus (api.nexusmods.com), jamais ailleurs.</li>
-        <li>Elle n'est pas dans le fichier du profil, ni dans l'historique.</li>
-        <li>« Se déconnecter » l'efface de cet ordinateur.</li>
-      </ul>
-      <p class="note">MEM est un outil personnel : Nexus accepte la clé personnelle pour ton propre usage. Pour le donner à d'autres joueurs, MEM devra d'abord être enregistré auprès de Nexus.</p>
+      ${safety}
     </section>
     ${extra}
   </div>`;

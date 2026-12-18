@@ -17,7 +17,7 @@ let idx = null;
 let profile = null;
 let recs = {};
 let lastMs = 0;
-let ui = { tab: 'modules', domain: 'population', selectedMod: null, scope: 'combo', sheet: null, help: true };
+let ui = { tab: 'modules', domain: 'population', selectedMod: null, scope: 'combo', sheet: null };
 
 // ------------------------------------------------------------ utilitaires
 
@@ -38,7 +38,7 @@ const uniq = (a) => [...new Set(a)];
 
 function store(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch { /* stockage indisponible : on continue sans */ } }
 function load(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
-function save() { store(STORE, profile); store(UISTORE, { tab: ui.tab, domain: ui.domain, scope: ui.scope, help: ui.help }); }
+function save() { store(STORE, profile); store(UISTORE, { tab: ui.tab, domain: ui.domain, scope: ui.scope }); }
 function journal(type, text) { profile.journal.unshift({ date: now(), type, text, catalog_version: idx.cat.catalog_version, engine_version: E.ENGINE_VERSION }); }
 function download(name, data) {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -296,23 +296,14 @@ function sidebar() {
       <button class="slink" data-tab="profil" ${cur(ui.tab === 'profil')} title="Ton profil">${esc(profile.name)}</button>
       <button class="slink" data-tab="telechargements" ${cur(ui.tab === 'telechargements')}>Téléchargements</button>
       <button class="slink" data-tab="reglages" ${cur(ui.tab === 'reglages')}>Réglages</button>
-      ${ui.help === false ? '<button class="slink" data-help="show">Comment ça marche</button>' : ''}
     </div>`;
-}
-
-// Aide en 3 étapes, discrète et masquable (le lien revient en bas de la barre latérale).
-function helpBox(gfx = false) {
-  if (ui.help === false) return '';
-  return `<div class="help"><b>Comment ça marche</b>
-      <ol><li>${gfx ? 'Choisis un mode, ou coche des mods.' : 'Coche des mods.'}</li><li>Regarde ce qui change dans le jeu.</li><li>Clique sur « Installer », en bas.</li></ol>
-      <button class="linkbtn" data-help="hide">Masquer</button></div>`;
 }
 
 // ------------------------------------------------------------ Delta Stats
 // Une ligne par chose du jeu. Barre à 4 crans (Rien, Basique, Boosté, Max) :
 // gris = jeu de base, vert = gagné, ambre = perdu, hachuré = pas encore noté.
 // Le trait blanc marque TOUJOURS le niveau du jeu de base, au-dessus du remplissage.
-// Le texte dit toujours les deux niveaux : jeu de base → avec tes mods.
+// Les deux niveaux (jeu de base → avec tes mods) sont dans l'info-bulle de la barre, qui les montre déjà.
 
 const W = (l) => `${(l / 3) * 100}%`;
 const lv = (x) => (x.level === null ? `${E.levelLabel(x.low)} à ${E.levelLabel(x.high)}` : E.levelLabel(x.level));
@@ -345,7 +336,7 @@ function deltaRow(cap, a, b, opts = {}) {
         <span class="track">${fill}<i style="left:33.33%"></i><i style="left:66.66%"></i></span>
         <i class="vmark" style="left:${W(aL)}" title="${esc(`Jeu de base : ${vText}`)}"></i></span>
       <b class="lvl ${dir}" title="${esc(`${withLabel} : ${mText} (${lvTerm(b)}) · ${DIR_WORD[dir]}`)}">${esc(mText)}</b>${badge}
-      <span class="dnote"><span class="dvs">Jeu de base : <b>${esc(vText)}</b> → ${esc(withLabel)} : <b>${esc(mText)}</b>${dir === 'same' ? ' (pareil)' : ''}.</span>${sentence ? ` ${esc(sentence)}` : ''}</span>
+      ${sentence ? `<span class="dnote">${esc(sentence)}</span>` : ''}
     </div>`;
 }
 
@@ -366,22 +357,23 @@ function capSentence(c, l, noBy = false) {
 // Légende, une fois par bloc : où est le jeu de base, ce que veulent dire les couleurs.
 const deltaLegend = (withLabel = 'avec tes mods') => `<div class="dlegend"><span><i class="lg-v"></i>trait blanc : jeu de base (sans mods)</span><span><i class="lg-g"></i>gagné ${esc(withLabel)}</span><span><i class="lg-l"></i>perdu</span></div>`;
 
-function deltaBlock(groups) {
+// Seules les lignes qui changent sont montrées (une ligne « pareil » n'aide pas à décider) ;
+// la légende n'est affichée qu'une fois, sur Vue d'ensemble (legend: true).
+function deltaBlock(groups, { legend = false } = {}) {
   const LA = E.effectiveLevels(idx, []);
   const LB = E.effectiveLevels(idx, profile.selection, profile.variants);
   const same = (cap) => LA.get(cap).low === LB.get(cap).low && LA.get(cap).high === LB.get(cap).high;
-  return deltaLegend() + groups.filter((g) => g.caps.length).map((g) => {
-    // L'histoire principale n'est qu'un repère : une ligne discrète, pas une barre.
+  const body = groups.filter((g) => g.caps.length).map((g) => {
+    // L'histoire principale n'est qu'un repère : une ligne discrète, pas une barre, et seulement si elle change.
     if (g.caps.length === 1 && g.caps[0] === 'story.main') {
-      return `<div class="dref" title="Campagne principale">Histoire principale : jeu de base <b>${esc(lv(LA.get('story.main')))}</b> → avec tes mods <b>${esc(lv(LB.get('story.main')))}</b>${same('story.main') ? ' (pareil)' : ''}</div>`;
+      return same('story.main') ? '' : `<div class="dref" title="Campagne principale">Histoire principale : jeu de base <b>${esc(lv(LA.get('story.main')))}</b> → avec tes mods <b>${esc(lv(LB.get('story.main')))}</b></div>`;
     }
-    const shown = g.hideSame ? g.caps.filter((c) => !same(c)) : g.caps;
-    const hidden = g.caps.filter((c) => !shown.includes(c));
-    const hiddenTitle = hidden.map((c) => `${E.capLabel(idx, c)} : ${lv(LA.get(c))}`).join(' · ');
+    const shown = g.caps.filter((c) => !same(c));
+    if (!shown.length) return '';
     return (g.title ? `<div class="dsep">${esc(g.title)}</div>` : '') +
-      shown.map((cap) => deltaRow(cap, LA.get(cap), LB.get(cap), { note: g.note?.(cap) })).join('') +
-      (hidden.length ? `<div class="dsame" title="${esc(hiddenTitle)}">${shown.length ? `+ ${hidden.length} autre${hidden.length > 1 ? 's' : ''} chose${hidden.length > 1 ? 's' : ''} : pareil que le jeu de base` : 'Rien ne change : pareil que le jeu de base'}</div>` : '');
+      shown.map((cap) => deltaRow(cap, LA.get(cap), LB.get(cap), { note: g.note?.(cap) })).join('');
   }).join('');
+  return body ? (legend ? deltaLegend() : '') + body : '<div class="dsame" data-delta-none>Rien ne change par rapport au jeu de base.</div>';
 }
 
 // Référence unique : toujours comparé au jeu de base (vanilla, sans mod).
@@ -404,8 +396,7 @@ function moduleDeltaGroups(domainId) {
   ];
 }
 
-const deltaSection = (domainId) => `<section class="sec delta-sec"><h2>Ce qui change dans le jeu</h2>
-    <p class="intro">Le jeu de base (sans mods) comparé au jeu avec tes mods.</p>
+const deltaSection = (domainId) => `<section class="sec delta-sec"><h2 title="Le jeu de base (sans mods) comparé au jeu avec tes mods">Ce qui change dans le jeu</h2>
     <div class="delta">${deltaBlock(moduleDeltaGroups(domainId))}</div></section>`;
 
 // ------------------------------------------------------------ écran Modules
@@ -423,7 +414,7 @@ const chip = (id, cls = '') => `<button class="chip ${cls}" data-sheet="${id}" t
 const FPS_WORD = { nul: 'ne perd rien', faible: 'perd un peu', moyen: 'perd moyennement', 'élevé': 'perd beaucoup' };
 const VRAM_WORD = { nul: 'rien', faible: 'un peu', moyen: 'pas mal', 'élevé': 'beaucoup' };
 const fpsText = (x) => `Fluidité : ${FPS_WORD[x] ?? 'on ne sait pas'}`;
-const vramText = (x) => `Mémoire de la carte graphique : ${VRAM_WORD[x] ?? 'on ne sait pas'}`;
+const vramText = (x, short = false) => `${short ? 'Mémoire' : 'Mémoire de la carte graphique'} : ${VRAM_WORD[x] ?? 'on ne sait pas'}`;
 
 // Ce qui, dans la sélection, empêche l'installation : deux mods cochés qui se disputent, version non prise en charge.
 function selectionBlockers() {
@@ -476,7 +467,8 @@ function gfxValue(id, L) {
     else if (win.length === 1) own.push(label);
     else shared.push(`${label} (avec ${win.filter((w) => w !== id).map(nm).join(', ')})`);
   }
-  if (own.length) return { tone: 'ok', text: `Lui seul apporte : ${own.join(', ')}.${shared.length ? ` À deux : ${shared.join(', ')}.` : ''}` };
+  // Un mod qui apporte quelque chose à lui seul : rien à dire (la barre +N le montre) ; seuls les cas à surveiller sont écrits.
+  if (own.length) return null;
   if (shared.length) return { tone: 'warn', text: `À deux : ${shared.join(', ')}.` };
   return { tone: 'bad', text: covered.size ? `Fait doublon : ${[...covered].join(', ')} le fait déjà.` : 'N\'apporte rien de plus ici.' };
 }
@@ -489,14 +481,14 @@ function gfxRow(id, L, inSel) {
     ? `<select class="vsel" data-variant="${id}" aria-label="Réglage de ${esc(m.name)}" title="Réglage du mod (variante)">${variants.map((x) => `<option ${x.name === (profile.variants[id] ?? variants[0].name) ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`
     : `<span class="vname" title="Réglage du mod (variante)">${esc(variants[0].name)}</span>`;
   let value;
-  if (inSel) { const g = gfxValue(id, L); value = `<div class="gval ${g.tone}">${esc(g.text)}</div>`; }
+  if (inSel) { const g = gfxValue(id, L); value = g ? `<div class="gval ${g.tone}">${esc(g.text)}</div>` : ''; }
   else {
     const adds = E.claimsOf(idx, id, profile.variants).filter((cl) => cl.level > L.get(cl.cap).low).map((cl) => E.capLabel(idx, cl.cap).toLowerCase());
     value = `<div class="gval muted">${adds.length ? `Ajouterait : ${esc(adds.join(', '))}.` : 'N\'ajouterait rien de plus.'}</div>`;
   }
   const fps = `<span class="cost ${COST_TONE[v.fps] ?? ''}" title="FPS : ${esc(v.fps ?? '?')} (estimation)">${esc(fpsText(v.fps))}</span>`;
   const vr = vramOf(id);
-  const vram = `<span class="cost ${COST_TONE[vr] ?? ''}" title="VRAM : ${esc(vr ?? '?')} (estimation)">${esc(vramText(vr))}</span>`;
+  const vram = `<span class="cost ${COST_TONE[vr] ?? ''}" title="Mémoire de la carte graphique (VRAM) : ${esc(vr ?? '?')} (estimation)">${esc(vramText(vr, true))}</span>`;
   return `<li class="gmod ${inSel ? 'on' : ''}">
     <input type="checkbox" data-toggle="${id}" ${inSel ? 'checked' : ''} aria-label="Choisir ${esc(m.name)}">
     <div class="gimp" title="À quel point ça se voit, sur 10 (ton estimation)">${v.impact ?? '?'}<small>/10</small></div>
@@ -559,19 +551,14 @@ function viewGraphics() {
   const rels = gfxRelations(sel);
   return `<div class="modules"><div class="mmain gfx" data-scroll="mmain">
     <header class="mhead"><div><h1>${esc(dom.module)}</h1><p>Objectif : ${esc(dom.intent.label)}</p></div>${gpuLine}</header>
-    ${helpBox(true)}
-    <p class="intro">Clique sur un mode pour le choisir. Un mode est un groupe de mods graphiques tout prêt.</p>
     <div class="offers">${modes}</div>
     ${custom}
     <div class="mlayout">
       <section class="sec"><h2>Mods choisis <span>${sel.length}</span></h2>
-        <p class="intro">Le gros chiffre dit à quel point ça se voit, sur 10. Le +N dit les points gagnés.</p>
         <ul class="glist">${inList || '<li class="empty">Aucun mod : jeu de base.</li>'}</ul>
         ${outIds.length ? `<details class="gout"><summary>Pas choisis (${outIds.length})</summary><ul class="glist">${outIds.map((id) => gfxRow(id, L, false)).join('')}</ul></details>` : ''}
-        <h2 class="h2b">Qui passe avant qui</h2>
-        <p class="intro">Quand deux mods touchent la même chose, l'un doit passer en premier.</p>
-        <ul class="notes">${rels.join('') || '<li class="faint">Aucun lien connu entre ces mods.</li>'}
-          <li class="faint">Rien n'est vérifié : la version ${esc(profile.build)}, les outils nécessaires et les réglages restent à contrôler.</li></ul>
+        ${rels.length ? `<h2 class="h2b" title="Quand deux mods touchent la même chose, l'un doit passer en premier">Qui passe avant qui</h2>
+        <ul class="notes">${rels.join('')}</ul>` : ''}
       </section>
       ${deltaSection(GFX)}
     </div>
@@ -586,22 +573,23 @@ function viewModules() {
       <p>${dom.intent ? `Objectif : ${esc(dom.intent.label)}` : 'Pas d\'objectif pour ce module.'}</p></div>${dom.intent ? scoreBlock(rec) : ''}</header>`;
   const n = visibleIds(ui.domain).length, hidden = moduleIds(ui.domain).length - n;
   const presetNote = activePreset() && hidden ? `<p class="note">Preset ${esc(activePreset().name)} : ${n} mod${n > 1 ? 's' : ''} ici, ${hidden} caché${hidden > 1 ? 's' : ''}.</p>` : '';
-  const intro = '<p class="intro">Coche les mods que tu veux. Le chiffre dit combien de points chacun fait gagner ou perdre.</p>';
   const mods = dom.intent && !n
     ? `<section class="sec"><h2>Les mods</h2><p class="empty">Aucun mod de ce module dans le preset ${esc(activePreset()?.name ?? '')}. Choisis « Custom » dans Preset pour voir tous les mods.</p></section>`
-    : `<section class="sec"><h2>Les mods</h2>${intro}${dom.intent ? recoLine(rec) : ''}${presetNote}${modTable(rec)}${dom.intent ? relNotes() : ''}</section>`;
-  return `<div class="modules"><div class="mmain" data-scroll="mmain">${head}${helpBox()}<div class="mlayout">${mods}${deltaSection(ui.domain)}</div></div></div>`;
+    : `<section class="sec"><h2>Les mods</h2>${dom.intent ? recoLine(rec) : ''}${presetNote}${modTable(rec)}${dom.intent ? relNotes() : ''}</section>`;
+  return `<div class="modules"><div class="mmain" data-scroll="mmain">${head}<div class="mlayout">${mods}${deltaSection(ui.domain)}</div></div></div>`;
 }
 
 // Note de TON choix dans ce module, avec un mot ; la note du choix conseillé en dessous si elle diffère.
 function scoreBlock(rec) {
   const s = E.moduleScore(idx, profile, ui.domain), r = rec?.main?.score;
-  const title = 'Note sur 100 calculée par MEM. Elle ne dit pas si les mods marchent ensemble.';
+  // Un clic sur la note ouvre son détail (« Comment la note est calculée »), dit seulement dans l'info-bulle.
+  const title = 'Note de ton choix, sur 100, calculée par MEM. Elle ne dit pas si les mods marchent ensemble. Clique pour voir comment elle est calculée.';
+  const attrs = `title="${title}"${rec?.main ? ' data-score-detail role="button" tabindex="0"' : ''}`;
   // Choix bloqué (dispute ou version) : pas de note du tout, et on le dit en toutes lettres.
-  if (!s) return `<div class="mscore blocked" title="${title}"><div><b>Pas de note</b></div><small>à régler : dispute ou version${r ? ` · conseillé : ${esc(E.fmtScore(r))}/100` : ''}</small></div>`;
-  const sub = r && E.fmtScore(r) !== E.fmtScore(s) ? `ton choix · conseillé : ${esc(E.fmtScore(r))}` : 'note de ton choix';
-  return `<div class="mscore${s.low >= 70 ? ' good' : ''}" title="${title}">
-      <div><b>${esc(E.fmtScore(s))}</b><span>/100</span></div><em class="sword">${esc(E.scoreWord(s))}</em><small>${sub}</small></div>`;
+  if (!s) return `<div class="mscore blocked" ${attrs}><div><b>Pas de note</b></div><small>à régler : dispute ou version${r ? ` · conseillé : ${esc(E.fmtScore(r))}/100` : ''}</small></div>`;
+  const sub = r && E.fmtScore(r) !== E.fmtScore(s) ? `<small>ton choix · conseillé : ${esc(E.fmtScore(r))}</small>` : '';
+  return `<div class="mscore${s.low >= 70 ? ' good' : ''}" ${attrs}>
+      <div><b>${esc(E.fmtScore(s))}</b><span>/100</span></div><em class="sword">${esc(E.scoreWord(s))}</em>${sub}</div>`;
 }
 
 // Le conseil tient en une phrase, au-dessus de la liste qu'il commente.
@@ -611,7 +599,7 @@ function recoLine(rec) {
   const sel = profile.selection.filter((id) => moduleIds(ui.domain).includes(id));
   const what = m.mods.length ? `${m.mods.map((id) => `<b>${esc(nm(id))}</b>`).join(' + ')}. Ils font <b>${Math.round(m.C.low * 100)} %</b> de l'objectif` : 'aucun mod, le jeu de base suffit';
   const alts = rec.alternatives.length;
-  return `<p class="reco">Conseillé : ${what}. <span class="reco-links"><button class="linkbtn" data-score-detail>Comment la note est calculée</button>${alts ? ` · <button class="linkbtn" data-alternatives>${alts} autre${alts > 1 ? 's' : ''} choix</button>` : ''}</span>
+  return `<p class="reco">Conseillé : ${what}. ${alts ? `<span class="reco-links"><button class="linkbtn" data-alternatives>${alts} autre${alts > 1 ? 's' : ''} choix</button></span>` : ''}
       ${sameSet(sel, m.mods) ? '' : '<button class="btn small" data-apply="main">Revenir au conseil</button>'}</p>`;
 }
 
@@ -620,11 +608,13 @@ function relNotes() {
   const mine = visibleIds(ui.domain), sel = profile.selection;
   const conflicts = E.pairsOf(idx, sel).filter((p) => p.tech === 'confirmed_conflict' && (mine.includes(p.a) || mine.includes(p.b)));
   const comp = idx.cat.relations.filter((r) => (r.kind === 'complements' || r.kind === 'synergy') && r.participants.every((p) => sel.includes(p)) && r.participants.some((p) => mine.includes(p)));
-  const tech = (t) => (t && t !== 'unknown' ? ` <span class="faint" title="${esc(E.TECH[t].term)}">Ils ${esc(E.TECH[t].label)}.</span>` : '');
-  return `<ul class="notes">
-      ${conflicts.map((p) => `<li class="bad">${esc(nm(p.a))} et ${esc(nm(p.b))} se disputent : ${esc(p.rels.find((r) => r.technical_status === 'confirmed_conflict')?.reason ?? 'ils ne marchent pas ensemble')}.</li>`).join('')}
-      ${comp.map((r) => `<li>${esc(r.participants.map(nm).join(' et '))} se complètent : ${esc(r.reason)}.${tech(r.technical_status)}</li>`).join('')}
-      <li class="faint">Tes ${sel.length} mods n'ont jamais été testés tous ensemble. Deux mods qui marchent bien ensemble, ça ne prouve pas que tout marche.</li></ul>`;
+  // Une phrase courte par paire ; la raison et l'état technique restent dans l'info-bulle.
+  const why = (r) => [r.reason, r.technical_status && r.technical_status !== 'unknown' ? `Ils ${E.TECH[r.technical_status].label}` : ''].filter(Boolean).join('. ');
+  const items = [
+    ...conflicts.map((p) => `<li class="bad">${esc(nm(p.a))} et ${esc(nm(p.b))} se disputent : ${esc(p.rels.find((r) => r.technical_status === 'confirmed_conflict')?.reason ?? 'ils ne marchent pas ensemble')}.</li>`),
+    ...comp.map((r) => `<li title="${esc(why(r))}">${esc(r.participants.map(nm).join(' et '))} se complètent.</li>`),
+  ];
+  return items.length ? `<ul class="notes">${items.join('')}</ul>` : '';
 }
 
 function modTable(rec) {
@@ -641,11 +631,9 @@ function modTable(rec) {
   const sorted = [...ids].sort((a, b) => order.indexOf(decision(a).decision) - order.indexOf(decision(b).decision));
   const rows = sorted.map((id) => {
     const m = idx.mods.get(id), d = decision(id);
-    const inSel = profile.selection.includes(id), inst = profile.installed.includes(id), pinned = profile.pinned.includes(id);
+    const inSel = profile.selection.includes(id), pinned = profile.pinned.includes(id);
     const sel = id === ui.selectedMod;
-    const state = inSel && !inst ? 'à installer' : !inSel && inst ? 'à enlever' : inst ? 'déjà installé' : '';
     const why = [
-      state ? `<b>${state}</b>` : '',
       esc(d.text.charAt(0).toUpperCase() + d.text.slice(1)),
       d.why ? `Pas choisi car : ${esc(d.why)}` : '',
       m.study ? `ton étude : nouveauté ${esc(m.study.innovation.toLowerCase())}` : '',
@@ -960,7 +948,7 @@ function viewProfil() {
     : '<p class="empty">Aucun.</p>');
   const count = (a) => `<span>${a.length}</span>`;
   return `<div class="page">
-    <header class="mhead"><div><h1>Profil</h1><p>Tes réglages, gardés dans ce navigateur.</p></div>
+    <header class="mhead"><div><h1>Profil</h1></div>
       <div class="actions-group" role="group" aria-label="Sauvegarde du profil">
         <button class="btn small" data-export-profile title="Fichier JSON">Enregistrer dans un fichier</button>
         <button class="btn small" data-export-plan title="La liste des mods, de leurs outils et de tes choix (fichier JSON)">Enregistrer la liste</button>
@@ -972,22 +960,17 @@ function viewProfil() {
         <h2>Toi</h2>
         <dl class="kv">
           <dt><label for="profile-name">Nom</label></dt><dd><input type="text" id="profile-name" value="${esc(profile.name)}" maxlength="60"></dd>
-          <dt>Ton jeu</dt><dd>version ${esc(profile.build)}${profile.build === idx.cat.game.default_build ? ' <span class="faint">(celle pour laquelle MEM est pensé)</span>' : ' <span class="faint">(MEM est pensé pour la ' + esc(idx.cat.game.default_build) + ', à changer en haut)</span>'}</dd>
           <dt>Dossier du jeu</dt><dd>${inLauncher() ? (gameDir() ? `<code>${esc(window.NL_OS === 'Windows' ? gameDir().replace(/\//g, '\\') : gameDir())}</code>` : '<button class="linkbtn" data-tab="reglages">à choisir dans Réglages</button>') : '<span class="faint">se choisit dans l\'application MEM.exe</span>'}</dd>
         </dl>
         <h2 class="h2b">Dernière installation</h2>
         ${profile.lastInstall ? `<p class="last-inst">Le ${esc(fmtDate(profile.lastInstall.date))} · ${profile.lastInstall.done.reduce((a, d) => a + d.count, 0)} fichiers copiés · ${profile.lastInstall.deps.filter((d) => d.present).length} outils sur ${profile.lastInstall.deps.length} présents
           <button class="btn small" data-open-last-install>Revoir le récap</button></p>` : '<p class="empty">Aucune pour l\'instant.</p>'}
-        <h2 class="h2b">Mods installés ${count(profile.installed)}</h2>
-        <p class="intro">${inLauncher() ? 'Ceux que MEM a installés dans le jeu (Téléchargements, pour les désinstaller).' : 'Ceux que tu as notés comme installés.'}</p>${list(profile.installed)}
-        <h2 class="h2b">Toujours gardés ${count(profile.pinned)}</h2>
-        <p class="intro">Épinglés : l'outil ne les enlève jamais.</p>${list(profile.pinned, 'pin', 'ne plus garder')}
-        <h2 class="h2b">Mis de côté ${count(profile.excluded)}</h2>
-        <p class="intro">Exclus : l'outil ne les choisit jamais.</p>${list(profile.excluded, 'exclude', 'remettre')}
+        <h2 class="h2b"${inLauncher() ? ' title="Pour les désinstaller : Téléchargements"' : ''}>Mods installés ${count(profile.installed)}</h2>${list(profile.installed)}
+        <h2 class="h2b" title="Épinglés : MEM ne les enlève jamais">Toujours gardés ${count(profile.pinned)}</h2>${list(profile.pinned, 'pin', 'ne plus garder')}
+        <h2 class="h2b" title="Exclus : MEM ne les choisit jamais">Mis de côté ${count(profile.excluded)}</h2>${list(profile.excluded, 'exclude', 'remettre')}
       </section>
       <section class="sec">
-        <h2>Historique</h2>
-        <p class="intro">Tout ce que tu as changé, du plus récent au plus ancien. Les presets sont dans l'onglet Presets.</p>
+        <h2 title="Du plus récent au plus ancien">Historique</h2>
         ${profile.journal.length ? `<table class="t journal"><tbody>${profile.journal.slice(0, 60).map((j) => `<tr><td class="jwhen">${esc(fmtDate(j.date))}<span>${esc(j.type)}</span></td><td>${esc(j.text)}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">Vide.</p>'}
       </section>
     </div></div>`;
@@ -1005,13 +988,13 @@ function viewPresets() {
     const on = (profile.preset ?? '') === o.id;
     const sel = on ? profile.selection : autoSelection({ ...profile, preset: o.id || null });
     const nOn = o.mods.filter((m) => sel.includes(m)).length;
-    return offer({ attr: `data-preset="${esc(o.id)}"`, on, name: o.name, pitch: PITCH[o.id] ?? '', big: nOn, bigLabel: 'mods activés',
-      meta: o.id === VANILLA.id ? 'rien à installer · graphismes compris' : `${o.mods.length} dans la liste · ${o.mods.length - nOn} sur off`, title: o.description ?? '' });
+    return offer({ attr: `data-preset="${esc(o.id)}"`, on, name: o.name, pitch: PITCH[o.id] ?? '', big: nOn, bigLabel: 'mods activés', title: o.description ?? '' });
   }).join('');
 
   // La formule active : chaque mod de la liste, ON s'il fait partie du combo parfait, OFF sinon, avec la raison.
   const pool = isVanilla() ? all : activePreset()?.mods ?? all;
   const blk = selectionBlockers();
+  // Raison complète (info-bulle) et raison courte (affichée) d'un mod sur OFF : mêmes faits, venus du moteur.
   const reason = (d) => {
     if (!d) return 'Pas noté.';
     const why = d.why ? ` Pas choisi car : ${d.why}.` : '';
@@ -1019,17 +1002,29 @@ function viewPresets() {
     const text = d.text.charAt(0).toUpperCase() + d.text.slice(1);
     return `${d.text.toLowerCase().startsWith(label.toLowerCase()) ? text : `${label} : ${d.text}`}.${why}`;
   };
+  const cap1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  const shortReason = (d) => {
+    if (!d) return 'Pas noté';
+    if (d.decision === 'redondant') return d.by?.length ? `Fait doublon avec ${d.by.join(' et ')}` : 'Fait doublon';
+    if (d.decision === 'remplacé') return `Remplacé par ${nm(d.by)}`;
+    if (d.decision === 'conflit suspecté') return `Risque de dispute avec ${nm(d.with)}`;
+    if (d.decision === 'ajoutable') return 'Moins utile que ceux choisis';
+    if (d.decision === 'retenu') return 'Conseillé';
+    return cap1(d.text.split(' : ')[0]);
+  };
   const groups = idx.cat.domains.filter((d) => !isModes(d.id) && moduleIds(d.id).some((id) => pool.includes(id))).map((d) => {
     const ids = moduleIds(d.id).filter((id) => pool.includes(id));
     const onIds = ids.filter((id) => profile.selection.includes(id)), offIds = ids.filter((id) => !profile.selection.includes(id));
     const row = (id) => {
       const inSel = profile.selection.includes(id), b = blk.get(id);
       const tone = b ? 'bad' : inSel ? 'ok' : 'muted';
-      const text = b ? `${b.text}, à retirer.` : inSel ? 'Dans le combo parfait de ce module.' : isVanilla() ? 'OFF : tu joues au jeu de base. Coche-le pour l\'essayer.' : reason(recs[d.id]?.decisions.get(id));
+      // ON : rien à ajouter (l'étiquette le dit) ; OFF : une raison courte, la raison complète en info-bulle.
+      const dec = !b && !inSel && !isVanilla() ? recs[d.id]?.decisions.get(id) : null;
+      const text = b ? `${cap1(b.text)}, à retirer.` : dec || (!inSel && !isVanilla()) ? `${shortReason(dec)}.` : '';
       return `<li class="pmod ${inSel ? 'on' : 'off'}">
         <input type="checkbox" data-toggle="${id}" ${inSel ? 'checked' : ''} ${profile.pinned.includes(id) ? 'disabled title="Toujours gardé"' : ''} aria-label="Activer ${esc(nm(id))}">
         <span class="pstate ${tone}">${b ? 'BLOQUE' : inSel ? 'ON' : 'OFF'}</span>
-        <div class="gbody"><button class="linkbtn strong" data-sheet="${id}">${esc(nm(id))}</button><div class="gimpr">${esc(text)}</div></div>
+        <div class="gbody"><button class="linkbtn strong" data-sheet="${id}">${esc(nm(id))}</button>${text ? `<div class="gimpr"${dec ? ` title="${esc(reason(dec))}"` : ''}>${esc(text)}</div>` : ''}</div>
         <div class="pcontrib">${contribBar(d.id, id)}</div></li>`;
     };
     return `<div class="pgrp"><h3 class="pgrp-h"><button class="linkbtn" data-open-module="${d.id}">${esc(d.label)}</button><span>${onIds.length} on · ${offIds.length} off</span></h3>
@@ -1038,27 +1033,23 @@ function viewPresets() {
   const gfxSel = profile.selection.filter((id) => gfx.includes(id));
   // un mod peut appartenir à deux modules : on compte chaque mod une seule fois
   const nOn = pool.filter((id) => profile.selection.includes(id)).length, nOff = pool.length - nOn;
-  // Toutes les catégories, même vides : combien de mods sont ON dans chacune (le détail du jeu est dans Vue d'ensemble).
+  // Les catégories où au moins un mod est ON : combien (le détail du jeu est dans Vue d'ensemble).
   const cats = idx.cat.domains.filter((d) => moduleIds(d.id).length).map((d) => {
     const ids = moduleIds(d.id), inList = isModes(d.id) ? ids : ids.filter((id) => pool.includes(id));
     const on = ids.filter((id) => profile.selection.includes(id)).length;
-    return `<li class="${on ? '' : 'zero'}"><button class="linkbtn" data-open-module="${d.id}">${esc(d.label)}</button>
-      <span class="cn"><b>${on}</b> on <small>sur ${inList.length}</small></span></li>`;
+    return on ? `<li><button class="linkbtn" data-open-module="${d.id}">${esc(d.label)}</button>
+      <span class="cn"><b>${on}</b> on <small>sur ${inList.length}</small></span></li>` : '';
   }).join('');
   return `<div class="modules"><div class="mmain" data-scroll="presets">
-    <header class="mhead"><div><h1>Presets</h1><p>Un preset est une liste de mods. L'outil y active le combo parfait et laisse le reste sur OFF.</p></div></header>
-    <p class="intro">Clique sur un preset pour le choisir. Vanilla = le jeu sans mods. Tu peux revenir à Custom à tout moment.</p>
+    <header class="mhead"><div><h1 title="Un preset est une liste de mods : MEM y active le meilleur groupe et laisse le reste sur OFF.">Presets</h1></div></header>
     <div class="offers">${cards}</div>
     <div class="mlayout">
       <section class="sec"><h2>Les mods de ${esc(activePreset()?.name ?? 'Custom')} <span>${nOn} on · ${nOff} off</span></h2>
-        <p class="intro">ON = dans le combo parfait. OFF = moins bon, ou fait doublon avec un mod déjà ON. Le chiffre dit les points gagnés ou perdus.</p>
         ${groups}
-        <div class="pgrp"><h3 class="pgrp-h"><button class="linkbtn" data-open-module="${GFX}">Graphismes</button><span>${gfxSel.length} on</span></h3>
-          <p class="note">${isVanilla() ? 'Vanilla enlève aussi les mods graphiques.' : 'Les graphismes ne dépendent pas du preset'} : ils se choisissent par mode (${esc(currentMode()?.name ?? 'ton mélange')}).</p></div>
+        <div class="pgrp"><h3 class="pgrp-h" title="Les graphismes ne dépendent pas du preset : ils se choisissent par mode."><button class="linkbtn" data-open-module="${GFX}">Graphismes</button><span>${gfxSel.length} on · mode ${esc(currentMode()?.name ?? 'Perso')}</span></h3></div>
       </section>
       <section class="sec delta-sec"><h2>Par catégorie</h2>
-        <p class="intro">Combien de mods sont ON dans chaque catégorie. Ce que ça change dans le jeu est dans Vue d'ensemble.</p>
-        <ul class="catlist">${cats}</ul></section>
+        ${cats ? `<ul class="catlist">${cats}</ul>` : '<p class="empty">Aucun mod sur ON.</p>'}</section>
     </div>
   </div></div>`;
 }
@@ -1068,25 +1059,22 @@ function viewImpact() {
   groups.push({ title: '', caps: ['story.main'] });
   const cb = costOf(profile.selection);
   return `<div class="page" data-scroll="impact">
-    <header class="mhead"><div><h1>Vue d'ensemble</h1><p>Tout ce que tes mods changent, comparé au jeu de base (sans mods).</p></div></header>
+    <header class="mhead"><div><h1>Vue d'ensemble</h1></div></header>
     <div class="mlayout wide">
-      <section class="sec delta-sec"><h2>Ce qui change dans le jeu</h2>
-        <p class="intro">Une ligne par chose du jeu, rangées par partie du jeu.</p>
-        <div class="delta">${deltaBlock(groups)}</div></section>
-      <section class="sec"><h2>Poids pour l'ordinateur</h2>
-        <p class="intro">Plus il y a de mods, plus c'est lourd à faire tourner et à garder à jour.</p>
+      <section class="sec delta-sec"><h2 title="Tout ce que tes mods changent, comparé au jeu de base (sans mods)">Ce qui change dans le jeu</h2>
+        <div class="delta">${deltaBlock(groups, { legend: true })}</div></section>
+      <section class="sec"><h2 title="Plus il y a de mods, plus c'est lourd à faire tourner et à garder à jour. C'est une estimation, pas une mesure de fluidité ni de mémoire.">Poids pour l'ordinateur</h2>
         <dl class="kv big"><dt>Mods</dt><dd><b>${profile.selection.length}</b></dd>
         <dt title="Dépendances (frameworks)">Outils en plus</dt><dd><b>${E.resolveInstall(idx, profile, installCtx()).deps.length}</b> <span class="faint">dépendances</span></dd>
         <dt>Lourdeur</dt><dd><b>${esc(loadLabel(cb.low, cb.high))}</b>${cb.unknown ? ` <span class="faint">(${cb.unknown} inconnu${cb.unknown > 1 ? 's' : ''})</span>` : ''}</dd>
-        <dt title="Charge de maintenance">Mises à jour à suivre</dt><dd><b>${esc(maintWord(cb.maint))}</b></dd></dl>
-        <p class="note">C'est une estimation, pas une mesure de fluidité ni de mémoire.</p></section>
+        <dt title="Charge de maintenance">Mises à jour à suivre</dt><dd><b>${esc(maintWord(cb.maint))}</b></dd></dl></section>
     </div></div>`;
 }
 
 // ------------------------------------------------------------ événements
 
 function onClick(e) {
-  const t = e.target.closest('button, [data-select], a, label, input');
+  const t = e.target.closest('button, [data-select], [data-score-detail], a, label, input');
   if (!t) return;
   const ds = t.dataset;
   if (t.matches('input[data-toggle]')) {
@@ -1106,7 +1094,6 @@ function onClick(e) {
   if (ds.play) return ds.play === 'after' ? doInstall(true) : doPlay();
   if ('barMsgClose' in ds) { barMsg = null; return renderStatus(); }
   if ('problems' in ds) return openProblems();
-  if (ds.help) { ui.help = ds.help === 'show'; save(); return render(); }
   if (ds.mode) { applyMode(ds.mode); return update(); }
   if (ds.setVariant) { profile.variants[ds.setVariant] = ds.value; journal('graphismes', `${nm(ds.setVariant)} : réglage ${ds.value}.`); return update(); }
   if (ds.navDomain) { ui.tab = 'modules'; ui.domain = ds.navDomain; save(); return render(); }
@@ -1164,6 +1151,7 @@ function onClick(e) {
 }
 
 function onKey(e) {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-score-detail]:not(button)')) { e.preventDefault(); e.target.click(); return; }
   const row = e.target.closest?.('[data-select]');
   if (row && (e.key === 'Enter' || e.key === ' ') && e.target === row) {
     e.preventDefault();

@@ -72,15 +72,14 @@ export function gameFolderSection() {
   const g = readGame();
   if (!inLauncher()) {
     return `<section class="sec nx-sec game-sec"><h2>Dossier du jeu</h2>
-      <p class="intro">Le dossier du jeu se choisit dans l'application MEM.exe. ${esc(TXT.browser)}</p></section>`;
+      <p class="note">${esc(TXT.browser)}</p></section>`;
   }
   const msg = gameMsg ? `<p class="notice ${gameMsg.tone === 'bad' ? 'bad' : ''}" role="${gameMsg.tone === 'bad' ? 'alert' : 'status'}" data-game-msg><b class="${gameMsg.tone}">${esc(gameMsg.text)}</b></p>` : '';
   const list = found === null ? '' : found.length
     ? `<ul class="game-found">${found.map((p) => `<li><code>${esc(showPath(p))}</code> <button class="btn small" data-game-action="use" data-game-path="${esc(p)}">Utiliser</button></li>`).join('')}</ul>`
     : '<p class="note">Aucun des emplacements courants (GOG, Steam, Epic) ne contient le jeu. Choisis le dossier à la main.</p>';
   return `<section class="sec nx-sec game-sec">
-    <h2>Dossier du jeu <span>${g ? 'choisi' : 'pas choisi'}</span></h2>
-    <p class="intro">MEM copie les mods dans ce dossier. Il doit contenir <code>bin\\x64\\Cyberpunk2077.exe</code>.</p>
+    <h2 title="MEM copie les mods dans ce dossier, qui doit contenir bin\\x64\\Cyberpunk2077.exe. Il n'écrit que dans ce dossier et dans le sien, et sauvegarde tout fichier du jeu qu'il remplace.">Dossier du jeu <span>${g ? 'choisi' : 'pas choisi'}</span></h2>
     ${msg}
     <dl class="kv"><dt>Dossier</dt><dd data-game-path-now>${g ? `<code>${esc(showPath(g.path))}</code>` : '<span class="tag bad">pas choisi</span>'}</dd></dl>
     <div class="actions-group nx-actions">
@@ -94,7 +93,6 @@ export function gameFolderSection() {
       <button class="btn small" data-game-action="check" ${gameBusy ? 'disabled' : ''}>Vérifier</button>
     </div>
     ${list}
-    <p class="note">MEM n'écrit que dans ce dossier et dans le sien (là où est MEM.exe). Avant de remplacer un fichier du jeu, il le sauvegarde.</p>
   </section>`;
 }
 
@@ -716,8 +714,7 @@ export function installedSectionHtml() {
     <h2>Installé dans le jeu par MEM <span>${byKey.size}</span></h2>
     ${msg}
     ${!manifestsLoaded ? '<p class="faint">Lecture…</p>' : byKey.size ? `<ul class="inst-list">${rowsHtml}</ul>
-      <div class="actions-group"><button class="btn small" data-inst-undo-all ${running ? 'disabled' : ''}>Tout annuler</button>
-      <span class="faint">remet le jeu comme avant la première installation par MEM</span></div>` : '<p class="empty">Rien d\'installé par MEM pour l\'instant.</p>'}
+      <div class="actions-group"><button class="btn small" data-inst-undo-all ${running ? 'disabled' : ''} title="Remet le jeu comme avant la première installation par MEM">Tout annuler</button></div>` : '<p class="empty">Rien d\'installé par MEM pour l\'instant.</p>'}
   </section>`;
 }
 
