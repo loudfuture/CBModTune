@@ -11,6 +11,7 @@
   `/update/` `manifest.json` + `resources.neu` (+ `.b64`) lus par le bouton Mettre à jour du launcher. `dist/` n'est pas versionné.
 - **Launcher Windows** : Neutralinojs ; `bash scripts/build-launcher.sh` produit `dist/launcher/` (zip, `manifest.json`,
   `resources.neu`, `resources.neu.b64`) ; construction, mise à jour et limites dans `docs/launcher.md`.
+- **Exe de bureau (reprise par un autre LLM)** : `docs/fiche-technique-desktop.md` (état, choix et raisons, cahier de l'exe).
 - **Données** : catalogue fictif (`fixture: true`). Ne jamais présenter de compatibilité, de version ou de score comme réels.
   Pas de scraping Nexus ni d'analyse automatisée de leurs données (§12).
 - **Aucune installation** : rien n'écrit dans le jeu ; le plan est en lecture seule.

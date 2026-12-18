@@ -1,0 +1,365 @@
+# MEM : fiche technique complète, pour construire l'application de bureau (exe Windows)
+
+**Destinataire :** un LLM développeur qui reprend le projet pour en faire le vrai launcher de bureau.
+**Date :** 18/12/2026. **État du dépôt décrit :** commit `5a24341` et suivants, branche `main`.
+**Langue du produit :** français, tutoiement, mots simples.
+
+Ce document dit **ce qui existe, ce qu'il faut construire, et pourquoi chaque choix a été fait**. Il ne
+remplace pas les sources de vérité, il les relie :
+
+| Document | Rôle | Priorité |
+|---|---|---|
+| `docs/cahier-des-charges.md` | spec d'origine (§0 à §19) + décisions de l'utilisateur (§20) | **§20 prime sur le reste ; §3 ne se négocie pas** |
+| `docs/modele-donnees.md` | format du catalogue JSON, règles du moteur, profil | référence du format |
+| `docs/launcher.md` | launcher Windows actuel (Neutralinojs) et sa mise à jour | référence de l'exe actuel |
+| `CLAUDE.md` | règles de travail du dépôt | obligatoire |
+| ce fichier | synthèse + justification + cahier de l'exe de bureau | guide de reprise |
+
+En cas de doute entre ce fichier et le §20 de la spec, **le §20 gagne** (c'est la parole de l'utilisateur).
+
+---
+
+## 1. Le produit en 30 secondes
+
+MEM (Mod Experience Manager) est un launcher de mods pour **Cyberpunk 2077** qui **choisit à la place du
+joueur le meilleur combo de mods** pour l'expérience qu'il veut. Le joueur ne parcourt plus des centaines de
+fiches : il choisit ce qu'il veut changer (des « modules » : gens et gangs, combat, graphismes…), et MEM :
+
+1. garde les mods qui vont bien ensemble et apportent vraiment quelque chose ;
+2. met les autres sur **OFF en disant pourquoi** (moins bon, doublon, remplacé, ne marche pas) ;
+3. montre ce que le jeu devient par rapport au **jeu de base** (Delta Stats) ;
+4. installe le tout (pas encore : le prototype n'écrit rien dans le jeu).
+
+Principe directeur (spec §19) : *ne pas aider le joueur à collectionner des mods, l'aider à construire,
+comprendre et maintenir l'expérience qu'il veut, avec le minimum de composants.*
+
+Cas fondateur : **AI Companions** (mod LLM), toujours gardé (épinglé) par défaut.
+
+---
+
+## 2. Ce qui existe aujourd'hui
+
+### 2.1 Arborescence
+
+```text
+site/                     l'application (statique, sans build) : c'est l'UI du launcher
+  index.html
+  css/app.css             thème sombre plat
+  js/main.js              UI (≈1100 lignes) : rendu, événements, profil ; ne calcule rien elle-même
+  js/updater.js           bouton « Mettre à jour » (navigateur + exe)
+  js/neutralino.js        client Neutralino 6.11 (chargé seulement dans l'exe)
+  engine/engine.js        moteur PUR (≈600 lignes), sans DOM : notes, combos, explications, plan
+  data/catalog.demo.json  catalogue FICTIF (fixture: true) : 37 mods, 12 domaines, 21 relations, 2 presets
+  fonts/                  Inter 4.1 variable (+ licence OFL)
+landing/                  pages publiées : accueil (2 boutons) et /download/ (présentation + téléchargement)
+scripts/
+  build-launcher.sh       construit l'exe Neutralino → dist/launcher/
+  build-web.sh            assemble dist/www/ (accueil, /prototype/, /download/, /update/)
+  publish.sh              build-launcher + build-web + publier-site.sh → http://100.117.232.60:8328/
+  screens.mjs             refait les captures de la page de présentation (Playwright)
+tests/engine.test.mjs     28 tests du moteur (node --test)
+tests/ui/*.test.mjs       12 tests d'interface (Playwright, sert site/ en local)
+neutralino.config.json    configuration de l'exe
+docs/                     spec, modèle de données, launcher, ce fichier
+```
+
+Commandes : `npm test` (moteur, obligatoire avant chaque commit), `npm run test:all` (moteur + interface),
+`npm run screens`, `bash scripts/build-launcher.sh`, `bash scripts/publish.sh` (depuis le dépôt principal).
+
+### 2.2 Ce que fait le prototype (fonctionnel, vérifié par les tests)
+
+- **Navigation** (barre latérale gauche) : Vue d'ensemble, Presets (affiche le preset actif), Graphismes
+  (affiche le mode actif, « Perso » si mélange), puis section Modules (Gens et gangs, Personnages, Groupes
+  rivaux, Surprises, Crimes et police, Métier, Combat, Caméra, Survie, Véhicules, Argent), puis liens discrets
+  Profil et Combinaisons.
+- **Barre du haut** : drapeau « Données inventées pour la démo », version du jeu (2.5 / 2.1), bouton
+  « Mettre à jour » (+ version en texte faible).
+- **Module** : deux colonnes. À gauche les mods (case à cocher, nom complet, rôle, statut en mot coloré,
+  apport en points de note), relations utiles en phrases. À droite le **Delta Stats** (« Ce qui change dans le
+  jeu ») : une barre par mécanique, trait blanc = niveau du jeu de base, texte « Jeu de base : X → avec tes
+  mods : Y » toujours affiché. Note de la sélection en haut à droite.
+- **Presets** : 4 offres côte à côte : **Vanilla**, ESSENTIALS (12 mods), COMPLETE (18), **Custom** (tous, tout
+  à droite). Un preset est une **liste de mods permis**, pas une sélection : le moteur y choisit le combo
+  parfait, le reste est visible sur OFF avec la raison. À droite, la liste de toutes les catégories avec
+  « N on sur M ».
+- **Graphismes** : 4 offres : **Vanilla**, Beau, Superbe, Spectaculaire. Mode conseillé selon la carte
+  graphique (lue via WebGL, sinon choisie à la main). Variantes de mods (HD Reworked Balanced/Ultra…),
+  priorités de chargement en phrases.
+- **Installer la sélection** (un seul bouton) : fenêtre du plan (ajouts, retraits, dépendances, points
+  bloquants, réserves), export JSON, « Marquer comme installé » = **simulation**. `deployAllowed` est toujours
+  `false`.
+- **Profil** : stocké dans `localStorage` (`mem.profile.v1`), export/import JSON, journal des décisions.
+
+### 2.3 Ce que fait l'exe actuel (Neutralinojs)
+
+C'est **le même `site/`** affiché dans une fenêtre native WebView2, plus la mise à jour en un clic. Il
+**n'installe aucun mod**. Détails complets : `docs/launcher.md`. Résumé :
+
+- `MEM-launcher-win-x64.zip` = `MEM/MEM.exe` (~2,5 Mo) + `MEM/resources.neu` (l'application).
+- Serveur local `127.0.0.1:47328` (port fixe), fenêtre 1440×900 (min 900×600), liens externes dans le navigateur.
+- Droits natifs minimaux : `app.exit`, `os.execCommand` (seulement `*MEM.exe`), `net.request`,
+  écriture **uniquement** de `resources.neu` et `resources.neu.new`. `tokenSecurity: one-time`.
+- Mise à jour : lit `http://100.117.232.60:8328/update/manifest.json`, compare à `NL_APPVERSION`, télécharge
+  `resources.neu.b64`, vérifie **taille + SHA-256**, écrit `.new`, renomme, relance `MEM.exe`.
+- Version = `<package.json version>+<commit court>` (ex. `0.1.0+5a24341`).
+- **Jamais testé sur un vrai Windows** (construit et vérifié depuis Linux avec le binaire Linux de la même
+  version). Premier lancement réel, WebView2, relance par `cmd.exe` et reprise du port : à vérifier.
+
+### 2.4 Site publié (http://100.117.232.60:8328/, nginx, réseau Tailscale privé)
+
+| Adresse | Contenu |
+|---|---|
+| `/` | accueil : « Essayer dans le navigateur » / « Télécharger le launcher » |
+| `/prototype/` | copie de `site/` + `version.json` |
+| `/download/` | page de présentation et de téléchargement (captures réelles) |
+| `/update/` | `manifest.json`, `resources.neu`, `resources.neu.b64` |
+
+Piège connu : nginx a `try_files … /index.html` → une adresse absente renvoie **l'accueil en HTML avec un
+code 200**, jamais un 404. Tout client doit traiter « pas du JSON / pas de `version` » comme « vérification
+impossible ».
+
+---
+
+## 3. Les choix faits, et pourquoi
+
+Chaque ligne : **décision → raison**. Les décisions marquées (U) viennent de l'utilisateur et ne se
+rediscutent pas sans lui ; (T) sont des choix techniques de l'équipe, révisables avec une raison écrite.
+
+### 3.1 Produit et UX
+
+| Décision | Pourquoi |
+|---|---|
+| (U) Modules d'expérience au lieu d'une liste de mods (spec §1) | Le problème est la **décision**, pas la gestion de fichiers. Les gestionnaires existants listent des fichiers ; MEM part de ce que le joueur veut vivre. |
+| (U) Thème sombre, plat, sobre ; pas de néon, ni d'image Cyberpunk, ni de cartes ombrées, ni d'icônes décoratives, ni de pastilles (spec §3, §20 pt 7) | L'utilisateur a jugé les premières versions « très IA » (cartes, icônes, tuiles, pastilles). Ce qui compte : lire et décider vite. |
+| (U) Couleurs à sens fixe : vert = gain, ambre = réserve, rouge = conflit, gris = inchangé/écarté, **bleu = sélection active**, magenta = seulement le bouton d'action principal ; **toujours un mot avec la couleur** | Accessibilité (daltonisme) et cohérence : une couleur ne doit jamais être la seule information. |
+| (U) **Référence unique : le jeu de base (vanilla)**, trait blanc sur chaque barre, texte « Jeu de base : X → avec tes mods : Y » partout (§20 pt 2, 17) | Une seule base de comparaison évite la confusion « par rapport à quoi ? ». L'utilisateur l'a exigé « peu importe où ». |
+| (U) Échelle Rien / Basique / Boosté / Max (valeurs 0 à 3) (§20 pt 16) | Les anciens termes (absent / limité / développé / majeur) étaient jugés plats ; même échelle, mots plus parlants. |
+| (U) Lisible par un enfant de 8 ans, sans perdre de données (§20 pt 15) | Le public est large ; les termes techniques restent en infobulle et dans les fiches. |
+| (U) Un seul bouton « Installer la sélection » ; pas de « Comparer » (§20 pt 3) | Un geste, une action. Les alternatives disent en une ligne ce qu'elles changent. |
+| (U) Pas de lignes dépliables : une phrase grise sous chaque barre (§20 pt 4) | Tout se lit sans cliquer. |
+| (U) Écran Évolution retiré (§20 pt 5) | Jugé inutile dans le prototype ; le besoin (« ne montrer que les changements utiles ») reste pour plus tard. |
+| (U) Note affichée = celle de **la sélection du joueur** ; celle du recommandé seulement si différente (§20 pt 8) | Le joueur veut savoir ce que vaut **son** choix. |
+| (U) Apport de chaque mod en points (§20 pt 9) | Rend visible pourquoi un mod est ON ou OFF, sans lire de texte. |
+| (U) Presets = **liste de mods permis**, le moteur choisit le combo parfait, le reste est **visible sur OFF avec la raison** (§20 pt 12, 20) | L'utilisateur : « le but c'est pas de tout cocher mais d'avoir le combo parfait ; le user voit et comprend qu'ils sont moins bons car OFF ». Une version qui cochait tout a été rejetée. |
+| (U) Presets et modes graphiques choisis par des **« offres »** au même design ; noms distincts (ESSENTIALS/COMPLETE vs Beau/Superbe/Spectaculaire) ; Custom tout à droite (§20 pt 19, 20) | Un seul geste visuel à apprendre ; les noms ne doivent pas se confondre ; « Choisir » visible pour qu'on comprenne qu'il faut cliquer. |
+| (U) **Vanilla en premier choix** dans Presets et Graphismes (§20 pt 24) | Pouvoir revenir au jeu de base d'un clic, avant toute formule. |
+| (U) Pas de matrice de compatibilité NxN ni de graphe de nœuds (spec §3) | Illisible ; les relations s'écrivent en phrases nommées. |
+| (U) Sans spoiler par défaut (spec §3) | Le catalogue ne doit pas gâcher la campagne. |
+
+### 3.2 Données et honnêteté
+
+| Décision | Pourquoi |
+|---|---|
+| (U) Catalogue **fictif** marqué `fixture: true`, drapeau visible, jamais présenté comme réel (CLAUDE.md, spec §0) | Aucune compatibilité, version ou note n'est prouvée aujourd'hui. Présenter de fausses certitudes détruirait la confiance, qui est le produit. |
+| (U) **Pas de scraping Nexus**, pas d'analyse automatisée de leurs données, pas de pipeline LLM sur leurs descriptions sans autorisation écrite (spec §12) | Conditions d'utilisation de Nexus Mods lues le 12/12/2026. L'existence d'une API n'autorise pas tout usage. |
+| (T) « Inconnu » est une fourchette, jamais un faux zéro ; aucune note si conflit confirmé ou version non prise en charge (modele-donnees) | Spec §17 : pas de « compatible » automatique, pas de faux zéro. |
+| (T) Niveau effectif = **max** des contributions, jamais une addition | Deux mods qui font la même chose n'en font pas deux fois plus ; c'est la base de la détection de redondance. |
+| (T) `recommend` : recherche exhaustive (≤ 12 candidats par module), filtre de Pareto, marge ±2 → combo le plus court | Petit catalogue : l'exhaustif est exact et explicable. À revoir au-delà (solveur). |
+
+### 3.3 Architecture
+
+| Décision | Pourquoi |
+|---|---|
+| (T) **Moteur pur** (`engine.js`), l'UI ne recalcule rien | Spec §13 : la logique doit être testable seule et réutilisable par n'importe quelle interface (web, exe, plus tard un autre jeu). |
+| (T) Prototype **web statique sans build** au lieu de Qt/PySide6 prévu par la spec §13 | Itérer vite sur l'UX avec l'utilisateur (20+ décisions d'écran en quelques jours), publier une URL, tester avec Playwright. **Le choix final Qt ou web n'a pas été tranché par l'utilisateur** (spec §18 « stack et licence » ouvert) ; voir §5.1. |
+| (T) Exe actuel en **Neutralinojs** | Contraintes du serveur de développement : ~5 Go libres (Electron/Tauri + chaînes de compilation trop lourds), Linux sans Windows ni wine. Neutralino fournit des binaires Windows précompilés (~2,5 Mo), utilise WebView2 déjà présent sur Windows 10/11, et réutilise `site/` sans aucune modification. C'était le plus court chemin vers « un exe qui se met à jour ». |
+| (T) Mise à jour maison au lieu de `Neutralino.updater` | Vérifié : le mécanisme officiel passe par `fetch()` depuis `127.0.0.1:47328` vers un autre domaine sans CORS → échec `NE_UP_CUPDERR`. `Neutralino.net` contourne CORS mais rend du texte → fichier `.b64`. `app.restartProcess()` ne met pas de guillemets au chemin → refusé par `commandAllowList` → relance maison. |
+| (T) Empreinte SHA-256 + taille vérifiées avant d'écrire, écriture `.new` puis renommage | Ne jamais laisser un launcher cassé par un téléchargement incomplet. |
+| (T) Port fixe 47328 | Le profil est en `localStorage`, dont l'origine inclut le port : un port aléatoire ferait perdre le profil à chaque lancement. |
+| (T) Version = `package.json` + commit court | Chaque commit publié est une version distincte que le bouton sait détecter, sans gestion manuelle de numéros. |
+| (U) **Pas de Vortex** ; installation générique, **aucun code par mod** (§20 pt 21) | L'utilisateur : « on veut que le launcher installe tout parfaitement » et « comment avoir un truc auto et pas un truc ficelé par mod ». Une exception = une règle de données, jamais du code. |
+| (U) La mise à jour se fait **dans le launcher** ; la page de téléchargement sert à la première installation (§20 pt 22) | L'utilisateur : « à jour ou non on s'en fout, la maj se fait dans le launcher ». |
+
+---
+
+## 4. Ce que l'exe de bureau doit faire (cahier pour le prochain LLM)
+
+Ordre conseillé = ordre des sections. Chaque étape se termine par des tests et un commit
+(« passe manuelle : … »), sans pousser (CLAUDE.md).
+
+### 4.1 Garder l'interface actuelle
+
+- **Réutiliser `site/` tel quel** comme interface (toutes les décisions UX du §3 y sont déjà, avec 12 tests
+  d'interface). Ne pas réécrire l'UI dans un autre toolkit sans accord explicite de l'utilisateur.
+- Garder le moteur pur. Le côté natif (fichiers, réseau, processus) ne fait **aucun calcul de décision** :
+  il exécute un plan produit par le moteur.
+- Le prototype web publié doit continuer de marcher sans la partie native (détection `inLauncher()`, comme
+  `updater.js` aujourd'hui). Toute fonction native a un repli « simulation » dans le navigateur.
+
+### 4.2 Détecter le jeu (lecture seule)
+
+- Emplacements à essayer (**à vérifier sur une vraie machine**) : GOG Galaxy (registre
+  `HKLM\SOFTWARE\WOW6432Node\GOG.com\Games\1423049311`, valeur `path`), Steam (app 1091500, bibliothèques
+  dans `steamapps/libraryfolders.vdf`), Epic (manifestes dans
+  `C:\ProgramData\Epic\EpicGamesLauncher\Data\Manifests`), sinon choix du dossier à la main.
+- Version du jeu : version de fichier de `bin\x64\Cyberpunk2077.exe`, ramenée à un build du catalogue
+  (`game.builds`, aujourd'hui `2.5`, `2.1`). Build inconnu → le dire, ne rien bloquer en silence.
+- Inventaire en lecture seule des dossiers de mods connus (voir 4.5) pour signaler les **mods étrangers**
+  (installés hors MEM). Ne jamais les toucher.
+- Verrouiller toute écriture si le jeu tourne (spec §14).
+
+### 4.3 Résolveur de dépendances (générique, piloté par les données)
+
+Spec §20 point 21 (a). À ajouter au moteur (pur, testé), pas au code natif :
+
+- chaque mod ou outil déclare `provides`, `requires`, `conflicts` ;
+- emplacements **« un parmi »** pour les alternatives (exemple réel : le service d'IA d'AI Companions, qui
+  propose plusieurs choix de LLM) ; choix par défaut **calculé par règles** (matériel, clé d'API présente…),
+  présenté à l'utilisateur comme un point de choix ;
+- possibilité d'installer **plusieurs alternatives** quand elles ne s'excluent pas ;
+- le résultat est un plan ordonné (frameworks d'abord : CET, RED4ext, redscript, ArchiveXL, TweakXL,
+  Codeware **seulement si un mod choisi en a besoin**, spec §14).
+- La vraie liste des dépendances d'AI Companions et de ses alternatives n'a **pas encore été fournie** par
+  l'utilisateur : modéliser le mécanisme avec des données de démonstration, ne rien inventer comme réel.
+
+### 4.4 Télécharger (seulement par les voies autorisées)
+
+- API officielle Nexus avec la **clé de l'utilisateur** (stockée dans le coffre de l'OS, spec §14), et liens
+  « Mod Manager Download » `nxm://` : l'exe s'enregistre comme gestionnaire du protocole `nxm` et doit être
+  **à instance unique** (un lien cliqué pendant que MEM est ouvert doit arriver dans la fenêtre existante).
+- Les règles exactes (comptes gratuits vs premium, quotas, enregistrement de l'application auprès de Nexus)
+  sont **à relire dans la doc et les conditions Nexus** avant de coder (spec §12, références).
+- Jamais de scraping, jamais de contournement de quota.
+- Vérifier intégrité, taille, espace disque ; archives `.zip`, `.7z`, `.rar` courantes sur Nexus.
+
+### 4.5 Installer (générique, par type d'élément)
+
+Spec §20 point 21 (b) et (c), spec §14 :
+
+- **Types** : archive de mod (racine détectée d'après les dossiers connus du jeu), installateur **FOMOD**
+  embarqué (choix lus dans l'archive, présentés à l'utilisateur), **outil externe** hors du jeu
+  (téléchargement, vérification de présence, configuration). Une exception = une règle de données.
+- Dossiers connus de Cyberpunk (**à vérifier**) : `archive/pc/mod`, `mods/` (REDmod), `bin/x64/plugins`
+  (CET), `red4ext/`, `r6/scripts` (redscript), `r6/tweaks` (TweakXL), `engine/config/platform/pc`.
+- **Staging** (copie de travail hors du jeu), **manifeste** de chaque fichier géré (chemin, empreinte, mod
+  d'origine), **journal**, **rollback** vérifiable. Jamais de suppression de fichier étranger. Refuser les
+  chemins d'archive qui sortent du dossier cible (traversée de répertoires). Aucun script téléchargé exécuté
+  sans consentement.
+- Plan montré **avant** toute écriture, approbation explicite (c'est la fenêtre « Installer la sélection »
+  actuelle, qui deviendra exécutable). Avertir : un rollback de fichiers ne restaure pas une sauvegarde de
+  jeu modifiée par un mod.
+- Tant que le catalogue est fictif (`fixture: true`), **le déploiement reste interdit** (spec §17).
+
+### 4.6 Vanilla pour de vrai
+
+Constat (§20 pt 24) : décocher « lancer avec les mods » dans GOG Galaxy ou le launcher CD Projekt ne coupe que
+**REDmod** (`-modded`). Les archives de `archive/pc/mod`, CET, RED4ext, redscript, TweakXL/ArchiveXL,
+ReShade et les réglages modifiés se chargent quand même.
+
+Donc dans l'exe : choisir **Vanilla** = retirer de façon réversible **tous les fichiers gérés par MEM** (grâce
+au manifeste) puis lancer le jeu ; revenir à un preset = les redéployer. Si des mods étrangers sont présents,
+le dire clairement : « Vanilla » n'est alors pas complet. Ne pas tenter de système de fichiers virtuel
+(complexe et fragile) sans accord.
+
+### 4.7 Mise à jour de l'exe
+
+À garder : bouton « Mettre à jour » en haut à droite, états « Recherche… / Téléchargement… / Redémarrage… »,
+messages simples, réponse non JSON = « Vérification impossible ici », rien n'est écrit si la vérification
+échoue, relance automatique.
+
+À améliorer (limites actuelles, `docs/launcher.md`) :
+
+1. **Signature** : aujourd'hui seule l'empreinte est vérifiée, ce qui ne protège pas d'un serveur malveillant.
+   Il faut une signature (clé publique dans l'exe, clé privée hors du dépôt).
+2. **HTTPS et adresse publique** : `100.117.232.60` est une adresse **Tailscale privée**. Un joueur hors de ce
+   réseau ne peut ni télécharger ni mettre à jour. Une diffusion publique demande un hébergement public en HTTPS.
+3. Mettre à jour aussi le **binaire** (aujourd'hui seules les ressources sont remplacées).
+4. Exe non signé → avertissement SmartScreen ; signature de code Windows à prévoir pour une diffusion large.
+
+### 4.8 Profil et stockage
+
+Aujourd'hui `localStorage` (`mem.profile.v1`). Pour l'exe : un fichier de profil (JSON, puis SQLite si besoin,
+spec §13) dans le dossier de données de l'utilisateur, avec migration depuis `localStorage` au premier
+lancement. Garder l'export/import JSON. Les ids inconnus sont écartés à l'import (déjà fait par `sanitizeProfile`).
+
+### 4.9 Mode autonome du catalogue (demande de l'utilisateur, **décisions en attente**)
+
+Demande (14/12/2026) : que le launcher **s'adapte seul aux nouveaux mods et aux nouvelles versions du jeu**
+(2.5, 2.51, « celle dans 10 ans »), que les mods retenus soient **ceux qui détrônent les autres**, pas une
+liste imposée, sans que l'utilisateur ait à entretenir des listes, et que ça marche **même si les sites changent**.
+
+Proposition faite (non validée) :
+
+- **Trois couches qui vieillissent différemment** : le launcher (mis à jour par le bouton), le moteur de
+  décision (générique, ne connaît aucun mod d'avance), la **connaissance** (catalogue, mise à jour en continu,
+  versionnée à part : `catalog_version` existe déjà).
+- Deux modes : **Instantané « 2.5 · 13/12/2026 »** (la liste actuelle, figée, hors ligne) et **Autonome**.
+- Boucle : découvrir (API officielles uniquement, jamais de lecture de pages) → classer dans les mécaniques
+  existantes avec des niveaux en fourchette → départager (le moteur le fait déjà) → prouver (retours
+  d'installation des utilisateurs, s'ils acceptent) → vieillir (un mod non mis à jour perd en confiance).
+- Robustesse : adresses des sources dans un fichier téléchargé (pas dans le code), plusieurs sources
+  indépendantes, repli sur le dernier catalogue connu. Aucun système ne garantit 10 ans sans personne ; le but
+  est de se dégrader proprement au lieu de casser.
+
+**Bloquant :** la spec §12 interdit d'analyser automatiquement les données Nexus par IA sans autorisation.
+Quatre décisions attendent l'utilisateur : (1) demander une autorisation écrite à Nexus ou se limiter à
+l'usage permis ; (2) retours anonymes des utilisateurs (opt-in) oui/non ; (3) classement des nouveaux mods par
+IA en ligne, IA locale, ou sans IA ; (4) collecte sur le serveur (qui publie le catalogue) et/ou dans chaque
+launcher. **Ne rien construire de cette partie avant ces réponses.**
+
+---
+
+## 5. Choix de pile pour l'exe de bureau
+
+### 5.1 Recommandation (à faire confirmer par l'utilisateur, spec §18 « stack » est ouvert)
+
+**Garder l'interface web (`site/`) et changer le socle natif pour Tauri 2**, construit sur une machine ou un
+runner **Windows**.
+
+Pourquoi :
+
+- même moteur d'affichage que l'exe actuel (WebView2) → `site/` réutilisé sans réécriture, tests Playwright
+  conservés ;
+- un vrai côté natif (Rust) pour ce que Neutralino fait mal : extraction d'archives, copies en masse,
+  manifeste et rollback, registre Windows, coffre de secrets ;
+- des briques officielles qui couvrent les besoins listés plus haut : **mise à jour signée** (règle la
+  limite n°1 du §4.7), liens profonds `nxm://`, **instance unique**, permissions par périmètre de fichiers ;
+- exe léger, sans Chromium embarqué.
+
+Coûts : chaîne Rust à installer, construction Windows à prévoir (le serveur actuel, Linux avec ~5 Go libres,
+ne convient pas : c'est la raison du choix de Neutralino au départ).
+
+### 5.2 Alternatives écartées ou possibles
+
+| Option | Verdict | Raison |
+|---|---|---|
+| Rester sur Neutralino + extension native (processus séparé en Go/Rust/Python) | possible | Moins de changements, mais deux processus, mise à jour maison sans signature, pas d'instance unique ni de `nxm://` prêts à l'emploi. |
+| Electron | écarté | ~150 Mo et plus par version, Chromium embarqué ; aucun besoin qui le justifie. |
+| Qt / PySide6 (spec §13 d'origine) | à éviter sauf demande | Obligerait à refaire toute l'UI validée (24 décisions du §20) et ses tests ; obligations de licence Qt à vérifier. |
+| Vortex / gestionnaire tiers | **interdit** | Décision de l'utilisateur (§20 pt 21). |
+
+---
+
+## 6. Contrats à ne pas casser
+
+- **Moteur** (`site/engine/engine.js`) : `indexCatalog`, `validateCatalog`, `effectiveLevels`, `evaluate`,
+  `recommend`, `moduleScore`, `modContribution`, `compare`, `preparePlan` (voir `docs/modele-donnees.md`).
+  `preparePlan` reste en lecture seule ; un futur `executePlan` vit côté natif et ne fait qu'exécuter.
+- **Catalogue** : format de `docs/modele-donnees.md` ; tout ajout (`provides`, `requires`, `conflicts`,
+  règles d'installation) est documenté là et validé par `validateCatalog`.
+- **Profil** : `schema: 1` ; changer de schéma = migration + relecture des anciens profils sans erreur.
+- **Mise à jour** : `manifest.json` garde `version` au premier niveau (lu aussi par `/download/`) ;
+  manifeste publié en dernier ; tous les fichiers de `/update/` viennent de la même construction.
+- **Sélecteurs d'interface** testés : `data-tab`, `data-nav-domain`, `data-preset`, `data-mode`,
+  `data-toggle`, `.mrow`, `.pmod` (voir `tests/ui/`).
+
+## 7. Règles de travail du dépôt (rappel)
+
+- Lire `CLAUDE.md` et `.claude/rules/` s'ils existent.
+- `npm test` passe avant chaque commit ; `npm run test:all` avant de publier.
+- **Chaque passe se termine par un commit** dont le message dit le type (« passe manuelle : … » ou
+  « passe auto : … »). **Ne jamais pousser** sans demande explicite.
+- Rien n'écrit dans le jeu tant que l'utilisateur ne l'a pas décidé et que le catalogue est fictif.
+- Publier avec `bash scripts/publish.sh` depuis le dépôt principal ; refaire les captures
+  (`npm run screens`) quand l'interface change.
+- Écrire pour un enfant de 8 ans : phrases courtes, pas de jargon à l'écran, pas de tirets cadratins.
+
+## 8. Questions encore ouvertes (à poser à l'utilisateur, pas à deviner)
+
+1. Pile de l'exe : Tauri 2 recommandé (§5) ; accord ?
+2. Les 4 décisions du mode autonome (§4.9).
+3. Liste réelle des dépendances d'AI Companions et de ses alternatives de LLM.
+4. Rôle de NightCoop et SPARKY Protocol ; conflit réel de Street Life ; identifiants Nexus des 9 mods
+   ajoutés le 13/12/2026 (spec §20 « Non fait »).
+5. Diffusion : rester sur Tailscale (usage privé) ou hébergement public HTTPS (§4.7).
+6. Signature de code Windows (SmartScreen) : oui/non, et qui détient la clé.
