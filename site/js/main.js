@@ -2,6 +2,8 @@
 // engine/engine.js ; ce fichier n'affiche que ce que le moteur calcule.
 import * as E from '../engine/engine.js';
 import { initUpdater } from './updater.js';
+import { settingsView, initSettings } from './nexus.js';
+import { downloadsView, initDownloads, itemsFromSelection } from './downloads.js';
 
 const STORE = 'mem.profile.v1';
 const UISTORE = 'mem.ui.v1';
@@ -213,7 +215,7 @@ function render() {
   const scrolls = {};
   document.querySelectorAll('[data-scroll]').forEach((el) => { scrolls[el.dataset.scroll] = el.scrollTop; });
   $('#side').innerHTML = sidebar();
-  const views = { profil: viewProfil, modules: viewModules, combinaisons: viewCombos, impact: viewImpact, presets: viewPresets };
+  const views = { profil: viewProfil, modules: viewModules, combinaisons: viewCombos, impact: viewImpact, presets: viewPresets, telechargements: downloadsView, reglages: settingsView };
   $('#view').innerHTML = views[ui.tab]();
   $('#statusbar').innerHTML = statusbar();
   $('#build-select').value = profile.build;
@@ -241,6 +243,8 @@ function sidebar() {
     <div class="side-foot">
       <button class="slink" data-tab="profil" ${cur(ui.tab === 'profil')} title="Ton profil">${esc(profile.name)}</button>
       <button class="slink" data-tab="combinaisons" ${cur(ui.tab === 'combinaisons')}>Combinaisons</button>
+      <button class="slink" data-tab="telechargements" ${cur(ui.tab === 'telechargements')}>Téléchargements</button>
+      <button class="slink" data-tab="reglages" ${cur(ui.tab === 'reglages')}>Réglages</button>
       ${ui.help === false ? '<button class="slink" data-help="show">Comment ça marche</button>' : ''}
     </div>`;
 }
@@ -1108,13 +1112,15 @@ async function boot() {
   $('#build-select').innerHTML = cat.game.builds.map((b) => `<option value="${esc(b)}">${esc(b)}</option>`).join('');
   const savedUi = load(UISTORE);
   if (savedUi) ui = { ...ui, ...savedUi };
-  if (!['modules', 'impact', 'profil', 'combinaisons', 'presets'].includes(ui.tab)) ui.tab = 'modules';
+  if (!['modules', 'impact', 'profil', 'combinaisons', 'presets', 'telechargements', 'reglages'].includes(ui.tab)) ui.tab = 'modules';
   if (!idx.domains.get(ui.domain) || !moduleIds(ui.domain).length) ui.domain = 'population';
   profile = sanitizeProfile(load(STORE)) ?? defaultProfile();
   $('#modal').addEventListener('close', () => { ui.sheet = null; });
   document.addEventListener('click', onClick);
   document.addEventListener('keydown', onKey);
   document.addEventListener('change', onChange);
+  initSettings({ rerender: render });
+  initDownloads({ getItems: () => itemsFromSelection(idx.cat, profile.selection), game: cat.game.id, rerender: render });
   update();
 }
 

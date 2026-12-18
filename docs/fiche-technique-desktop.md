@@ -219,13 +219,36 @@ Spec §20 point 21 (a). À ajouter au moteur (pur, testé), pas au code natif :
 
 ### 4.4 Télécharger (seulement par les voies autorisées)
 
-- API officielle Nexus avec la **clé de l'utilisateur** (stockée dans le coffre de l'OS, spec §14), et liens
-  « Mod Manager Download » `nxm://` : l'exe s'enregistre comme gestionnaire du protocole `nxm` et doit être
-  **à instance unique** (un lien cliqué pendant que MEM est ouvert doit arriver dans la fenêtre existante).
-- Les règles exactes (comptes gratuits vs premium, quotas, enregistrement de l'application auprès de Nexus)
-  sont **à relire dans la doc et les conditions Nexus** avant de coder (spec §12, références).
-- Jamais de scraping, jamais de contournement de quota.
-- Vérifier intégrité, taille, espace disque ; archives `.zip`, `.7z`, `.rar` courantes sur Nexus.
+**Fait dans l'exe actuel (18/12/2026, spec §20 point 27)**, détails et raisons dans `docs/launcher.md`
+« Téléchargements Nexus » :
+
+- page **Réglages** (compte Nexus : clé personnelle, Vérifier, Premium / gratuit, Se déconnecter) et page
+  **Téléchargements** (une ligne par mod et par outil demandé, fichier MAIN le plus récent par défaut, progression,
+  Annuler / Réessayer, Tout télécharger, quota) : `site/js/nexus.js`, `site/js/downloads.js` ;
+- API officielle v1 avec la clé de l'utilisateur (`users/validate.json`, `files.json`, `download_link.json`),
+  en-têtes `Application-Name` / `Application-Version`, quotas `X-RL-*` lus, affichés et respectés, un appel par clic ;
+- premium : lien direct de l'API ; gratuit : lien `nxm://` du bouton « Mod Manager Download » **collé** dans MEM
+  (`key` et `expires` transmis à l'API), rien n'est contourné ;
+- dans l'exe, curl.exe de Windows (commande fixe, demande sur l'entrée standard, https seulement) écrit dans
+  `<dossier de MEM.exe>/downloads/`, jamais dans le jeu ; taille vérifiée (Nexus ne donne pas d'empreinte dans la
+  liste des fichiers) ; dans le navigateur, un lien que le navigateur télécharge ;
+- fonctions prêtes pour la fenêtre d'installation : `nexusAccount()` → `{ connected, premium, name }` et
+  `nexusRequiredMessage()` (erreur rouge « Pas de compte Nexus »). La liste à télécharger est générique
+  (`[{ key, label, nexusId, parent? }]`) : elle pourra venir de `resolveInstall(...).items`.
+
+Reste à faire pour le vrai launcher :
+
+- **Coffre de l'OS** pour la clé (spec §14) : aujourd'hui elle est en clair dans le stockage de l'application
+  (Neutralino n'a pas d'accès au Gestionnaire d'identifiants de Windows).
+- **Gestionnaire du protocole `nxm`** et **instance unique** (un lien cliqué sur Nexus arrive dans la fenêtre
+  ouverte) : pas fait avec Neutralino (il faudrait autoriser `reg.exe` et lancer un second MEM à chaque clic),
+  à faire avec Tauri 2 (§5.1) qui fournit les deux.
+- **Diffusion publique** : enregistrer l'application auprès de Nexus (`support@nexusmods.com`, version d'essai,
+  nom, description, logo) puis utiliser leur **SSO** au lieu de la clé personnelle (interdite dans une application
+  publique d'après la politique d'usage de l'API).
+- Vérifier sur un vrai Windows avec un vrai compte (rien n'a pu l'être ici : ni clé, ni Windows) : formes réelles
+  des réponses, hôtes du CDN, curl.exe, Annuler.
+- Espace disque avant téléchargement, archives `.zip`, `.7z`, `.rar` (extraction : étape 4.5).
 
 ### 4.5 Installer (générique, par type d'élément)
 

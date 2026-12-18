@@ -133,14 +133,160 @@ même version → « Déjà à jour » ; version différente → rafraîchit le 
 (`?v=<version>`) ; déjà rechargé pour cette version et toujours en retard → « pas encore en ligne » ;
 fichiers absents ou non JSON (tests locaux qui servent `site/`) → « Vérification impossible ici. », sans erreur JS.
 
+## Téléchargements Nexus (compte personnel)
+
+Code : `site/js/nexus.js` (compte, appels à l'API, fonctions pures), `site/js/downloads.js` (gestionnaire par mod),
+`site/css/downloads.css`. Deux pages, liens en bas de la barre latérale : **Réglages** (compte Nexus) et
+**Téléchargements** (une ligne par mod). Rien n'est installé, rien n'est extrait, rien n'est écrit dans le jeu.
+
+### Règles suivies (documentation Nexus lue le 18/12/2026)
+
+Sources : API v1 (`https://app.swaggerhub.com/apis-docs/NexusMods/nexus-mods_public_api_params_in_form_data/1.0`),
+client officiel `https://github.com/Nexus-Mods/node-nexus-api`, politique d'usage de l'API
+(`https://help.nexusmods.com/article/114-api-acceptable-use-policy`).
+
+- **Seulement l'API officielle** `https://api.nexusmods.com/v1`, avec la clé personnelle de l'utilisateur (en-tête
+  `apikey`). Aucune page du site n'est lue, aucun scraping (spec §12).
+- **Identification** : `Application-Name: MEM` et `Application-Version: x.y.z` (version de `package.json`) à chaque
+  appel, comme la politique l'exige ; dans l'exe aussi `User-Agent: MEM/x.y.z (Windows; Neutralino 6.11.0)`
+  (un navigateur interdit de changer le User-Agent).
+- **Chaque appel part d'un clic** (Vérifier, Voir les fichiers, Télécharger, Tout télécharger, Utiliser ce lien) :
+  la politique interdit d'utiliser la clé sans action de l'utilisateur. Aucun appel au démarrage ; une seule
+  demande à la fois (file d'attente).
+- **Quotas** : 2 500 demandes par 24 h, puis 100 par heure ; Nexus les renvoie dans les en-têtes `X-RL-Daily-*` et
+  `X-RL-Hourly-*`. MEM les lit après chaque réponse, les affiche (« 2 488 sur 2 500 aujourd'hui, 96 sur 100 cette
+  heure ») et ne demande plus rien quand les deux sont épuisés, jusqu'à la remise à zéro. Une réponse 429 arrête la file.
+  `users/validate.json` ne compte pas dans le quota horaire (documentation).
+- **Compte gratuit** : `download_link.json` exige `key` et `expires`, qui viennent **uniquement** d'un lien `nxm://`
+  donné par le bouton « Mod Manager Download » du site (Nexus : « cela garantit que les membres non premium passent
+  par le site »). MEM ne les fabrique pas et ne contourne rien : il l'explique et demande de coller le lien.
+- **Diffusion publique** : la clé personnelle n'est tolérée que pour un usage personnel ou des essais. Avant de donner
+  MEM à d'autres joueurs : écrire à `support@nexusmods.com` avec une version d'essai (et de préférence le code
+  source), fournir nom, description et logo ; Nexus enregistre l'application et donne un « slug » pour son
+  **SSO** (connexion sans copier de clé). Une clé personnelle dans une application publique est interdite.
+  Aujourd'hui MEM est un outil personnel : chacun utilise sa propre clé.
+
+### Ce qui se passe
+
+| Appel (GET) | Quand | Usage |
+|---|---|---|
+| `/v1/users/validate.json` | « Vérifier » dans Réglages | nom, `is_premium` |
+| `/v1/games/cyberpunk2077/mods/{mod}/files.json` | « Voir les fichiers » ou premier « Télécharger » | liste des fichiers |
+| `/v1/games/cyberpunk2077/mods/{mod}/files/{fichier}/download_link.json` | « Télécharger » (premium) ou lien nxm collé (gratuit, avec `key` et `expires`) | lien du CDN |
+
+- **Liste** : la liste générique `[{ key, label, nexusId|null, parent? }]` vient aujourd'hui de la sélection
+  (`itemsFromSelection` : les outils demandés par `requires`, puis les mods). Sans identifiant Nexus : « Sans lien
+  Nexus ». Fichier par défaut : le dernier fichier `MAIN` mis en ligne ; les anciennes versions, fichiers supprimés
+  et archivés sont cachés ; un autre fichier peut être choisi.
+- **Premium** : « Télécharger » → lien donné par l'API → téléchargement. « Tout télécharger » met toutes les lignes en file.
+- **Gratuit** : « Ouvrir sur Nexus » ouvre la page des fichiers du mod dans le navigateur ; l'utilisateur clique
+  « Mod Manager Download », copie le lien `nxm://…` et le colle dans le champ en haut de Téléchargements. MEM vérifie
+  le lien (jeu, mod, fichier, clé, expiration), le rattache à la ligne du mod (ou ajoute une ligne « Mod Nexus n°… »),
+  puis demande le lien de téléchargement avec `key` et `expires`. La vitesse reste celle que Nexus donne aux comptes gratuits.
+- **Lien accepté** : `https` et hôte `*.nexus-cdn.com` ou `*.nexusmods.com` seulement ; sinon rien n'est téléchargé.
+
+### Dans l'exe : curl
+
+`Neutralino.net` rend du texte (un binaire serait abîmé) et `fetch()` est bloqué par CORS : MEM lance donc
+**curl.exe**, livré avec Windows 10 (1803 et plus récents) et 11.
+
+- Commande **toujours identique** : `"C:\Windows\System32\curl.exe" --config -`. L'adresse et le fichier de
+  destination passent sur **l'entrée standard** (format de configuration de curl, guillemets et `\` échappés, retours
+  à la ligne refusés). Raison : sous Windows, Neutralino lance `cmd.exe /c "…"`, qui interpréterait les `%` et `&`
+  des adresses du CDN ; rien de variable ne passe donc par la ligne de commande.
+- Options : `proto =https` et `proto-redir =https` (pas de http, même après redirection), `fail`, `max-redirs 5`,
+  `max-filesize` (taille annoncée + 1 Mo), délais, `create-dirs`, `progress-bar` (lue pour la progression),
+  `write-out` (code HTTP et octets reçus).
+- Fichiers : `<dossier de MEM.exe>/downloads/<nom nettoyé>.part`, renommé à la fin. Nom nettoyé : pas de chemin,
+  lettres, chiffres, espace, `. _ - ( ) +` seulement, pas de nom réservé Windows, 120 caractères au plus.
+- Vérification : code HTTP 2xx et **taille** égale à celle annoncée par Nexus (`size_in_bytes` exacte si fournie,
+  sinon `size_kb` à 1 Ko près). La liste des fichiers ne donne pas d'empreinte : pas de vérification d'empreinte.
+  Taille différente, erreur, ou « Annuler » : le `.part` est effacé.
+- « Annuler » arrête le processus (`os.updateSpawnedProcess(id, 'exit')` ; sous Windows, Neutralino termine aussi
+  les processus enfants de `cmd.exe`, d'après le code de tiny-process-library de la 6.11).
+- Les téléchargements terminés sont notés dans `mem.downloads.v1` (localStorage) et réaffichés « Terminé ».
+
+**Droits natifs ajoutés** (`neutralino.config.json`), et pourquoi :
+
+| Droit | Pourquoi |
+|---|---|
+| `os.spawnProcess` | lancer curl et suivre sa sortie (progression, fin) |
+| `os.updateSpawnedProcess` | envoyer la demande sur l'entrée standard de curl, l'arrêter (« Annuler ») |
+| `commandAllowList` : `C:\Windows\System32\curl.exe` | seul ce programme, à ce chemin exact, en plus de `*MEM.exe` |
+| `filesystemScopes` : `${NL_PATH}/downloads` en écriture | renommer `.part` en fichier final, effacer un `.part` ; aucune lecture |
+
+`net.request` (déjà présent pour la mise à jour) sert aux appels à l'API : requête native, en-têtes de quota lisibles.
+
+### Dans le navigateur (prototype web)
+
+Vérifié le 18/12/2026 (`curl -I` avec un en-tête `Origin`, sans clé) : l'API répond `Access-Control-Allow-Origin: *`
+et accepte en pré-vérification `apikey`, `application-name`, `application-version`. Le compte et la liste des
+fichiers marchent donc aussi dans le navigateur. Mais `Access-Control-Expose-Headers` est vide : les quotas ne sont
+pas lisibles (la page le dit). Le téléchargement devient un lien « Télécharger le fichier » que le navigateur
+enregistre dans son dossier habituel ; le suivi ligne par ligne est dans l'application.
+
+### La clé d'API
+
+- Gardée dans `localStorage` sous `mem.nexus.v1` (clé, nom, premium, date de vérification). Dans l'exe, ce stockage
+  est recopié par `site/js/persist.js` dans le stockage Neutralino du dossier de l'application (`.storage/` à côté de
+  `MEM.exe`) : **en clair**. Dans le navigateur : le profil du navigateur, en clair aussi.
+- Jamais dans le profil (ni dans son export JSON), jamais dans l'historique, jamais dans le dépôt ; envoyée seulement
+  dans l'en-tête `apikey` à `api.nexusmods.com` (jamais à curl ni au CDN, dont les liens sont déjà signés). Seule la
+  fin (4 caractères) est affichée. « Se déconnecter » l'efface ; une clé refusée n'est pas gardée.
+- Limite : Neutralino n'a pas d'accès au coffre de l'OS. La suite serait le Gestionnaire d'identifiants de Windows
+  (Credential Manager, par exemple via Tauri, fiche technique §5.1).
+
+### Liens nxm:// cliqués sur le site : pas de gestionnaire de protocole (choix)
+
+MEM ne s'enregistre **pas** comme gestionnaire de `nxm://` : on colle le lien (fiable partout, navigateur compris).
+Raisons, avec Neutralino 6.11 :
+
+- l'enregistrement (`HKCU\Software\Classes\nxm`) demande `reg.exe` dans `commandAllowList`, et `tokenizeCommand`
+  refuse les `\` hors guillemets : il faudrait passer par `reg.exe import` d'un fichier écrit par MEM. Autoriser
+  `reg.exe` donne à la page le droit de modifier **toute** la base de registre de l'utilisateur (démarrage
+  automatique compris) : trop large pour ce confort ;
+- Neutralino n'a ni instance unique ni liens profonds : chaque clic lancerait un second MEM complet (WebView2,
+  fenêtre) qui devrait déposer le lien dans un dossier « boîte aux lettres » surveillé par le premier, puis se fermer ;
+  avec le port 0 il ouvrirait sinon une seconde fenêtre. Fragile, lent, et impossible à vérifier sans Windows ;
+- Tauri 2 (fiche technique §5.1) fournit liens profonds et instance unique : c'est là qu'il faudra le faire.
+
+### Essais (sans clé Nexus, sans Windows)
+
+- `npm test` : `tests/nexus.test.mjs` (liens nxm, choix du fichier MAIN, tailles, noms nettoyés, quotas, adresses
+  acceptées, réponses de l'API, configuration curl, progression, erreurs, liste à télécharger).
+- `npm run test:ui` : `tests/ui/telechargements.test.mjs`, API imitée par `page.route` (forme documentée) : sans clé
+  → erreur rouge et bouton Réglages, clé invalide / premium / gratuite, en-têtes, la clé ne part nulle part
+  ailleurs, liste et choix du fichier, lien prêt, collage nxm (mauvais, expiré, bon, mod hors liste), 429, 390 px.
+- Bout en bout (18/12/2026) : version d'essai construite avec
+  `MEM_NEXUS_API_BASE=http://127.0.0.1:8957 MEM_VERSION=… MEM_OUT=… bash scripts/build-launcher.sh`, binaire Linux
+  `build/launcher/MEM-linux_x64-embedded` en mode cloud piloté par Chromium, faux serveur Nexus local (mêmes
+  réponses et en-têtes `X-RL-*`, CDN qui envoie 3 Mo par morceaux). Vérifié : clé premium et gratuite par requête
+  native, quotas lus, en-têtes d'identification, progression suivie (0 à 100 %), fichier identique octet par octet
+  dans `downloads/`, pas de `.part` restant, taille différente → effacé, 404 → message, rien d'écrit hors de
+  `downloads/`, Annuler → processus arrêté et `.part` effacé, gratuit + lien nxm → `key`/`expires` transmis et
+  fichier téléchargé, autre programme refusé (`NE_OS_CMDNALW`), déplacement hors de `downloads/` refusé
+  (`NE_FS_SCOPERR`), clé absente du journal et jamais envoyée au CDN. La version d'essai seule autorise
+  `/usr/bin/curl`, le http et l'origine du faux serveur.
+- Piège trouvé : dans le client 6.11, `Neutralino.net.request` prend `(url, méthode, options)`, pas un objet ;
+  MEM utilise `net.get(url, { headers, params, timeout })`.
+
+**Non vérifié** : aucun appel au vrai Nexus (pas de clé) ; formes de réponse d'après la documentation, textes
+exacts des erreurs 403 inconnus (traités par code). Hôtes réels des liens du CDN (si Nexus en utilise un autre,
+MEM refuse et le dit : ajuster `allowedDownloadUrl`). Format exact du lien `nxm://` du site (d'après le client
+officiel : `key`, `expires`, `user_id`) et façon de le copier sur la page de Nexus. Sous Windows : présence de
+`curl.exe`, passage de l'entrée standard à travers `cmd.exe /c`, événements de processus, Annuler, chemins avec `/`,
+ouverture des liens `target=_blank` dans le navigateur par défaut. Les `nexus_id` du catalogue de démo ne sont pas vérifiés.
+
 ## Ce que le launcher a le droit de faire (`neutralino.config.json`)
 
 - `nativeAllowList` : `app.exit`, `os.execCommand`, `net.request`, `filesystem.writeBinaryFile`, `filesystem.move`,
-  `filesystem.remove`.
+  `filesystem.remove`, et pour les téléchargements Nexus `os.spawnProcess`, `os.updateSpawnedProcess` (voir « Téléchargements Nexus »).
   Tout le reste de l'API native est refusé.
-- `filesystemScopes` : écriture autorisée sur **cinq chemins seulement** du dossier de l'exe : `MEM.exe`,
+- `filesystemScopes` : écriture autorisée sur **cinq chemins seulement** du dossier de l'exe, plus le dossier
+  `downloads/` des téléchargements Nexus : `MEM.exe`,
   `MEM.exe.new`, `MEM.exe.old`, `resources.neu`, `resources.neu.new` ; aucune lecture de fichier.
-- `commandAllowList` : seul un programme dont le nom finit par `MEM.exe` peut être lancé ; les commandes avec
+- `commandAllowList` : seul un programme dont le nom finit par `MEM.exe`, ou exactement `C:\Windows\System32\curl.exe`
+  (téléchargements Nexus), peut être lancé ; les commandes avec
   `;`, `|`, `&`, `>`, `$`… sont refusées.
 - `tokenSecurity: one-time` : un autre client (navigateur) ne peut pas utiliser l'API native.
 - Serveur local sur `127.0.0.1:47328` (port fixe, pour que le profil enregistré dans le navigateur intégré
@@ -173,7 +319,7 @@ d'exécution (comportement documenté de Windows, utilisé par d'autres outils q
   ressources : pour passer à l'exe unique, il faut télécharger `MEM.exe` une fois.
 - Chaque mise à jour télécharge l'exe entier (~3 Mo, ~4 Mo en base64).
 - WebView2 garde son profil (stockage du navigateur intégré, cache) dans `%APPDATA%\MEM.exe` ; Neutralino garde
-  la taille de la fenêtre dans `.tmp/` à côté de l'exe. Rien d'autre n'est écrit, et rien dans le jeu.
+  la taille de la fenêtre dans `.tmp/` à côté de l'exe. Les mods téléchargés vont dans `downloads/` à côté de l'exe. Rien d'autre n'est écrit, et rien dans le jeu.
 - Si le port 47328 est déjà pris, le launcher ne démarre pas (message d'erreur Neutralino).
 - Exe non signé (SmartScreen au premier lancement) ; pas d'installeur ni de raccourci créé ; Windows x64 seulement
   (les autres binaires construits ne sont pas livrés).

@@ -66,7 +66,7 @@ class UpdateError extends Error {
 let clientPromise = null;
 // Le client est chargé au démarrage de l'application : le serveur Neutralino préfixe js/neutralino.js
 // par les variables NL_* et ne donne le jeton d'accès qu'une fois (tokenSecurity one-time).
-function loadClient() {
+export function loadClient() {
   if (!clientPromise) {
     clientPromise = new Promise((resolve, reject) => {
       const s = document.createElement('script');
