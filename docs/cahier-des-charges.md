@@ -551,6 +551,24 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     Le fichier doit s'appeler `MEM.exe` pour se mettre à jour. Les anciennes installations en zip se mettent
     toujours à jour par `resources.neu`.
 
+26. **Installer : tes choix, les outils, le récap** (18/12/2026, demande de l'utilisateur : « un recap de où a été copié
+    quoi, d'avoir bien les dépendances installées, de quelles alternatives choisir ») : première pièce du point 21 (a),
+    dans le moteur, pilotée par les données (`resolveInstall`, détail dans `docs/modele-donnees.md`). La fenêtre
+    « Installer la sélection » montre dans l'ordre : **Tes choix** (chaque point de choix d'un mod : la question, les
+    options, une seule ou plusieurs, le défaut marqué « conseillé pour toi » avec sa raison, calculé par règles sur la
+    carte graphique et la langue du navigateur ; changer est gardé dans le profil et journalisé) ; **Les outils
+    nécessaires** (dépendances transitives, outils entre eux compris, dans l'ordre d'installation, avec « nécessaire
+    pour… », « dans le jeu » / « hors du jeu », « déjà installé » / « sera installé », réserves) ; les mods à installer,
+    déjà installés, à enlever ; **Ce qui sera copié, et où**, groupé par dossier (jeu, puis hors du jeu, puis « dossiers
+    trouvés à l'installation » pour les mods sans information). Le bouton devient « Installer (essai) » : il ouvre le
+    **récap** (« Essai : rien n'a été écrit dans le jeu », copié où, dépendances vérifiées, présent ou manque en rouge,
+    tes choix), gardé dans le profil et rouvrable depuis Profil, « Dernière installation ». Exemple : AI Companions avec
+    trois points de choix (Voix : Omni Voices contre Pocket ; Packs de langue, plusieurs, au moins un ; Cerveau de l'IA :
+    service en ligne avec clé d'API ou modèle sur le PC, qui ajoute un outil hors du jeu). Seuls les noms Omni Voices et
+    Pocket viennent de l'utilisateur : dépendances, fichiers, dossiers et langues sont **inventés** et affichés
+    « exemple inventé ». Numéros Nexus des six frameworks donnés de mémoire, « à vérifier ». Toujours rien d'écrit
+    dans le jeu (CLAUDE.md).
+
 ### Non fait / en attente
 
 - NightCoop et SPARKY Protocol : non ajoutés, rôle à confirmer par l'utilisateur.
@@ -563,3 +581,6 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
   - règle derrière « conditionnel » (Cyberpunk Render Tweaks en Spectaculaire) : aujourd'hui une phrase affichée, sans effet sur le calcul ;
   - interface Qt (§13) : le prototype reste web.
 - Identifiants Nexus des 9 mods ajoutés le 13/12/2026 : à fournir par l'utilisateur (affichés « sans lien Nexus »).
+- Installation (point 26) : vraies dépendances, vrais fichiers et vraies options d'AI Companions (voix, langues, service
+  d'IA) à fournir par l'utilisateur ; numéros Nexus des six frameworks à confirmer ; `provides` / `conflicts` du point 21 (a)
+  et règle « clé d'API présente » non encore modélisés.

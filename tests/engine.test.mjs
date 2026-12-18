@@ -310,3 +310,191 @@ test('Liste élargie : les mods demandés sont dans le catalogue, chacun dans un
     assert.ok(idx.domains.get(m.domains[0]).intent, `${n} : module sans objectif`);
   }
 });
+
+// ---------------------------------------------------------------- installation : choix, dépendances, récap
+// Catalogue synthétique : outils RED4ext ← ArchiveXL, TweakXL ; outil hors du jeu « runner » ; mod M à trois points de choix.
+function miniInstall({ mod = {}, frameworks = null, tools = null, extraMods = [] } = {}) {
+  const fw = frameworks ?? [
+    { id: 'red4ext', label: 'RED4ext', place: 'game', nexus_id: 2380, requires: [], install: { files: [{ to: 'red4ext', what: 'RED4ext.dll' }] } },
+    { id: 'archivexl', label: 'ArchiveXL', place: 'game', nexus_id: 4198, requires: ['red4ext'], install: { files: [{ to: 'red4ext/plugins/ArchiveXL', what: 'ArchiveXL.dll' }] } },
+    { id: 'tweakxl', label: 'TweakXL', place: 'game', nexus_id: 4197, requires: ['red4ext'], install: { files: [{ to: 'red4ext/plugins/TweakXL', what: 'TweakXL.dll' }] } },
+  ];
+  const tl = tools ?? [
+    { id: 'runner', label: 'Moteur local', place: 'outside', nexus_id: null, requires: [], install: { files: [{ to: '%LOCALAPPDATA%\\MEM\\tools\\runner', what: 'le moteur' }] } },
+  ];
+  const M = {
+    id: 'M', name: 'Mod M', role: '', domains: ['d'], release: { version: '1', game_builds: null }, requires: ['archivexl', 'tweakxl'],
+    tech_cost: 0.1, claims: [{ cap: 'x', op: 'add', level: 3, exposure: 'frequent' }],
+    install: {
+      demo: true,
+      files: [{ to: 'archive/pc/mod', what: 'M.archive' }],
+      choices: [
+        { id: 'voice', label: 'Voix', question: 'Quelle voix ?', pick: 'one', options: [
+          { id: 'big', label: 'Grosse voix', pitch: 'belle', files: [{ to: 'r6/scripts/M/big', what: 'voix big' }] },
+          { id: 'small', label: 'Petite voix', pitch: 'légère', files: [{ to: 'r6/scripts/M/small', what: 'voix small' }] },
+        ], defaults: [{ if: { gpu: 'premium' }, then: 'big', why: 'carte puissante' }, { then: 'small', why: 'marche partout' }] },
+        { id: 'lang', label: 'Langues', question: 'Quelles langues ?', pick: 'many', min: 1, options: [
+          { id: 'fr', label: 'Français', pitch: '' }, { id: 'en', label: 'English', pitch: '' }, { id: 'de', label: 'Deutsch', pitch: '' },
+        ], defaults: [{ if: { lang: 'fr' }, then: ['fr', 'en'], why: 'navigateur en français' }, { then: ['en'], why: 'langue par défaut' }] },
+        { id: 'brain', label: 'Cerveau', question: 'Où pense l\'IA ?', pick: 'one', options: [
+          { id: 'cloud', label: 'En ligne', pitch: 'clé d\'API' },
+          { id: 'local', label: 'Sur ton PC', pitch: 'gros calcul', requires: ['runner'] },
+        ], defaults: [{ if: { gpu: 'premium' }, then: 'local', why: 'carte puissante' }, { then: 'cloud', why: 'carte normale' }] },
+      ],
+    },
+    ...mod,
+  };
+  return E.indexCatalog({
+    fixture: true, catalog_version: 't', game: { builds: ['2.5'] }, frameworks: fw, tools: tl,
+    domains: [{ id: 'd', label: 'D', module: 'D' }],
+    capabilities: [{ id: 'x', domain: 'd', label: 'X', vanilla: 0 }],
+    mods: [M, ...extraMods], relations: [],
+  });
+}
+const PI = (o = {}) => P({ selection: ['M'], ...o });
+const pickOf = (r, id) => r.choices.find((c) => c.id === id);
+
+test('Installation : choix par défaut selon la carte graphique et la langue, avec la raison', () => {
+  const idx = miniInstall();
+  const prem = E.resolveInstall(idx, PI(), { gpuTier: 'premium', lang: 'fr-FR' });
+  assert.deepEqual(pickOf(prem, 'voice').selected, ['big']);
+  assert.equal(pickOf(prem, 'voice').why, 'carte puissante');
+  assert.equal(pickOf(prem, 'voice').isDefault, true);
+  assert.deepEqual(pickOf(prem, 'lang').selected, ['fr', 'en']);
+  assert.deepEqual(pickOf(prem, 'brain').selected, ['local']);
+  const norm = E.resolveInstall(idx, PI(), { gpuTier: 'normal', lang: 'de' });
+  assert.deepEqual(pickOf(norm, 'voice').selected, ['small']);
+  assert.equal(pickOf(norm, 'voice').why, 'marche partout');
+  assert.deepEqual(pickOf(norm, 'lang').selected, ['en'], 'pas de règle pour de : repli');
+  const none = E.resolveInstall(idx, PI(), {});
+  assert.deepEqual(pickOf(none, 'brain').selected, ['cloud'], 'carte inconnue : repli');
+  assert.equal(pickOf(none, 'voice').mod, 'M');
+});
+
+test('Installation : le choix de l\'utilisateur l\'emporte, un choix invalide est ignoré', () => {
+  const idx = miniInstall();
+  const r = E.resolveInstall(idx, PI({ installChoices: { M: { voice: 'big', lang: ['de'] } } }), { gpuTier: 'normal', lang: 'fr' });
+  assert.deepEqual(pickOf(r, 'voice').selected, ['big']);
+  assert.equal(pickOf(r, 'voice').isDefault, false);
+  assert.equal(pickOf(r, 'voice').userChoice, true);
+  assert.deepEqual(pickOf(r, 'voice').default, ['small'], 'le conseil reste connu');
+  assert.deepEqual(pickOf(r, 'lang').selected, ['de']);
+  const bad = E.resolveInstall(idx, PI({ installChoices: { M: { voice: 'inconnue', lang: [], brain: ['cloud', 'local'] } } }), { gpuTier: 'normal', lang: 'fr' });
+  assert.deepEqual(pickOf(bad, 'voice').selected, ['small'], 'option inconnue : défaut');
+  assert.equal(pickOf(bad, 'voice').userChoice, false);
+  assert.deepEqual(pickOf(bad, 'lang').selected, ['fr', 'en'], 'moins que le minimum : défaut');
+  assert.deepEqual(pickOf(bad, 'brain').selected, ['cloud'], 'plusieurs pour « un parmi » : défaut');
+});
+
+test('Installation : dépendances transitives, ordonnées, avec qui en a besoin', () => {
+  const idx = miniInstall();
+  const r = E.resolveInstall(idx, PI(), { gpuTier: 'normal' });
+  assert.deepEqual(r.deps.map((d) => d.id), ['red4ext', 'archivexl', 'tweakxl'], 'RED4ext avant ce qui en dépend');
+  const red = r.deps[0];
+  assert.deepEqual(red.neededBy, ['ArchiveXL', 'TweakXL']);
+  assert.equal(red.place, 'game');
+  assert.equal(red.nexus_id, 2380);
+  assert.equal(red.kind, 'framework');
+  assert.deepEqual(r.deps[1].neededBy, ['Mod M']);
+  assert.ok(r.deps.every((d) => d.status === 'to_install'));
+});
+
+test('Installation : une option peut ajouter un outil hors du jeu (modèle local)', () => {
+  const idx = miniInstall();
+  const loc = E.resolveInstall(idx, PI({ installChoices: { M: { brain: 'local' } } }), { gpuTier: 'normal' });
+  const run = loc.deps.find((d) => d.id === 'runner');
+  assert.ok(run, 'outil du modèle local requis');
+  assert.equal(run.place, 'outside');
+  assert.equal(run.kind, 'tool');
+  assert.deepEqual(run.neededBy, ['Mod M : Sur ton PC']);
+  const cloud = E.resolveInstall(idx, PI(), { gpuTier: 'normal' });
+  assert.ok(!cloud.deps.some((d) => d.id === 'runner'), 'service en ligne : pas d\'outil local');
+});
+
+test('Installation : état des outils (déjà installé / sera installé)', () => {
+  const idx = miniInstall();
+  const r = E.resolveInstall(idx, PI({ installedDeps: ['red4ext'] }), {});
+  assert.equal(r.deps.find((d) => d.id === 'red4ext').status, 'installed');
+  assert.equal(r.deps.find((d) => d.id === 'archivexl').status, 'to_install');
+});
+
+test('Installation : outil inconnu, boucle et dépendances non renseignées donnent des réserves', () => {
+  const unk = miniInstall({ mod: { requires: ['fantome'] } });
+  const r = E.resolveInstall(unk, PI(), {});
+  assert.ok(r.reserves.some((x) => x.includes('fantome')), 'outil inconnu signalé');
+  assert.deepEqual(r.missing.map((m) => m.id), ['fantome']);
+  const loop = miniInstall({ frameworks: [
+    { id: 'a', label: 'A', place: 'game', requires: ['b'] }, { id: 'b', label: 'B', place: 'game', requires: ['a'] },
+  ], mod: { requires: ['a'] } });
+  const l = E.resolveInstall(loop, PI(), {});
+  assert.ok(l.reserves.some((x) => /boucle/.test(x)), 'boucle signalée');
+  assert.deepEqual(l.deps.map((d) => d.id).sort(), ['a', 'b'], 'chaque outil une seule fois');
+  const nul = miniInstall({ mod: { requires: null } });
+  assert.ok(E.resolveInstall(nul, PI(), {}).reserves.some((x) => /pas de quels outils/.test(x)));
+});
+
+test('Installation : items ordonnés (outils, mod, options) avec leurs fichiers', () => {
+  const idx = miniInstall();
+  const r = E.resolveInstall(idx, PI(), { gpuTier: 'normal', lang: 'fr' });
+  assert.deepEqual(r.items.map((i) => i.kind), ['framework', 'framework', 'framework', 'mod', 'option', 'option', 'option', 'option']);
+  const mod = r.items.find((i) => i.kind === 'mod');
+  assert.deepEqual(Object.keys(mod).filter((k) => ['key', 'kind', 'label', 'nexus_id', 'files'].includes(k)).sort(), ['files', 'key', 'kind', 'label', 'nexus_id']);
+  assert.equal(mod.key, 'M');
+  const voice = r.items.find((i) => i.kind === 'option' && i.files.length);
+  assert.equal(voice.parent, 'M');
+  assert.equal(voice.nexus_id, null);
+  assert.deepEqual(voice.files.map((f) => f.to), ['r6/scripts/M/small']);
+});
+
+test('Installation : récap par dossier, jeu puis hors du jeu, puis dossiers détectés', () => {
+  const plain = { id: 'N', name: 'Mod N', role: '', domains: ['d'], release: { version: '1', game_builds: null }, requires: [], tech_cost: 0.1, claims: [] };
+  const idx = miniInstall({ extraMods: [plain] });
+  const r = E.resolveInstall(idx, P({ selection: ['M', 'N'], installChoices: { M: { brain: 'local' } } }), { gpuTier: 'normal' });
+  const places = r.byFolder.map((f) => f.place);
+  assert.deepEqual(places, [...places.filter((p) => p === 'game'), ...places.filter((p) => p === 'outside'), 'detected']);
+  const arch = r.byFolder.find((f) => f.folder === 'archive/pc/mod');
+  assert.deepEqual(arch.entries.map((e) => [e.what, e.from]), [['M.archive', 'Mod M']]);
+  assert.ok(r.byFolder.some((f) => f.folder === 'r6/scripts/M/small' && f.entries[0].from === 'Mod M : Petite voix'));
+  assert.ok(r.byFolder.some((f) => f.place === 'outside' && f.folder.includes('runner')));
+  assert.deepEqual(r.byFolder.at(-1).entries.map((e) => e.from), ['Mod N']);
+  const big = E.resolveInstall(idx, P({ selection: ['M'], installChoices: { M: { voice: 'big' } } }), {});
+  assert.ok(big.byFolder.some((f) => f.folder === 'r6/scripts/M/big') && !big.byFolder.some((f) => f.folder === 'r6/scripts/M/small'), 'changer la voix change le récap');
+});
+
+test('Installation : preparePlan garde son contrat et expose install', () => {
+  const idx = miniInstall();
+  const plan = E.preparePlan(idx, PI(), { gpuTier: 'premium' });
+  assert.equal(plan.deployAllowed, false);
+  assert.ok(Array.isArray(plan.frameworks) && Array.isArray(plan.actions));
+  assert.deepEqual(pickOf(plan.install, 'voice').selected, ['big']);
+});
+
+test('Installation : catalogue invalide refusé (choix mal formés, outil mal placé)', () => {
+  const bad = (choice) => () => miniInstall({ mod: { install: { choices: [choice] } } });
+  const opts = [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }];
+  assert.throws(bad({ id: 'c', label: 'C', question: '?', pick: 'deux', options: opts, defaults: [{ then: 'a', why: '' }] }), /pick/);
+  assert.throws(bad({ id: 'c', label: 'C', question: '?', pick: 'one', options: opts, defaults: [{ then: 'z', why: '' }] }), /défaut/);
+  assert.throws(bad({ id: 'c', label: 'C', question: '?', pick: 'one', options: opts, defaults: [{ if: { gpu: 'premium' }, then: 'a', why: '' }] }), /repli/);
+  assert.throws(bad({ id: 'c', label: 'C', question: '?', pick: 'many', min: 2, options: opts, defaults: [{ then: ['a'], why: '' }] }), /défaut/);
+  assert.throws(() => miniInstall({ tools: [{ id: 'runner', label: 'R', place: 'ailleurs' }] }), /place/);
+});
+
+test('Démo : AI Companions propose voix, langues et cerveau ; outils avec numéro Nexus à vérifier', () => {
+  const idx = demo();
+  const AIC = 'nexus:cyberpunk2077:35436';
+  const r = E.resolveInstall(idx, P({ selection: [AIC] }), { gpuTier: 'premium', lang: 'fr-FR' });
+  const ch = r.choices.filter((c) => c.mod === AIC);
+  assert.deepEqual(ch.map((c) => c.pick), ['one', 'many', 'one']);
+  assert.ok(ch.every((c) => c.demo), 'exemple inventé, marqué demo');
+  const voice = ch[0].options.map((o) => o.label).join(' ');
+  assert.match(voice, /Omni Voices/); assert.match(voice, /Pocket/);
+  assert.deepEqual(ch[1].selected.length, 2, 'fr : Français + English');
+  const local = E.resolveInstall(idx, P({ selection: [AIC] }), { gpuTier: 'premium' });
+  assert.ok(local.deps.some((d) => d.place === 'outside'), 'carte puissante : modèle local, outil hors du jeu');
+  const ids = { cet: 107, red4ext: 2380, redscript: 1511, archivexl: 4198, tweakxl: 4197, codeware: 7780 };
+  for (const [id, n] of Object.entries(ids)) {
+    const f = idx.cat.frameworks.find((x) => x.id === id);
+    assert.equal(f.nexus_id, n); assert.ok(f.nexus_id_note);
+  }
+  assert.deepEqual(idx.cat.frameworks.find((x) => x.id === 'archivexl').requires, ['red4ext']);
+});
