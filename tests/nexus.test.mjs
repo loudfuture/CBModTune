@@ -3,7 +3,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { useLang } from '../site/js/i18n.js';
 import { errorDetail,
   parseNxm, nxmExpired, pickMainFile, visibleFiles, fileSize, sizeMatches, formatSize, sanitizeFileName,
   normalizeHeaders, readQuota, quotaBlockedUntil, allowedDownloadUrl, nexusFilesPage, interpretResponse,
