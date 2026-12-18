@@ -4,6 +4,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as E from '../site/engine/engine.js';
+import { useLang } from '../site/js/i18n.js';
+
+// Ces tests lisent les phrases françaises du moteur ; les phrases anglaises (langue par défaut) sont dans engine-en.test.mjs.
+useLang('fr');
 
 const demo = () => E.indexCatalog(JSON.parse(fs.readFileSync(new URL('../site/data/catalog.demo.json', import.meta.url), 'utf8')));
 
