@@ -32,7 +32,9 @@ const byKey = (list) => {
 //   - dans le jeu mais plus choisi → ses fichiers installés : retraits ;
 //   - des deux côtés → fichiers ajoutés et retirés ; un fichier remplacé par un autre (variante, voix, autre
 //     version) compte UNE fois (« swap ») : c'est un seul choix changé par l'utilisateur, pas deux ;
-//   - installation interrompue d'un fichier encore choisi → 1 (à refaire, donc à retirer puis remettre).
+//   - installation interrompue d'un fichier encore choisi → 1 (à refaire, donc à retirer puis remettre) ;
+//   - « installé par toi » (self: true, l'utilisateur l'a installé lui-même, sans CBModTune) → 0 : CBModTune ne le
+//     télécharge pas, ne l'installe pas et ne retire rien de lui (il ne prétend pas savoir ce qu'il y a dans le jeu).
 // Rend { total, adds, removes, swaps, nothingInstalled }.
 export function pendingChanges(desired, installed) {
   const inst = byKey(installed);
@@ -41,6 +43,7 @@ export function pendingChanges(desired, installed) {
   for (const d of desired ?? []) {
     if (wanted.has(d.key)) continue;
     wanted.add(d.key);
+    if (d.self) continue;
     const have = inst.get(d.key);
     const files = Array.isArray(d.files) ? [...new Set(d.files)] : null;
     if (!have) { adds += Math.max(1, files?.length ?? 1); continue; }
@@ -145,15 +148,17 @@ export function actionState(changes, ctx = {}) {
 export function syncPlan(desired, manifests) {
   const want = new Map();
   const cats = new Map();
+  const self = new Set(); // « installé par toi » : ni ajouté, ni retiré
   for (const d of desired ?? []) {
     if (want.has(d.key)) continue;
+    if (d.self) self.add(d.key);
     want.set(d.key, Array.isArray(d.files) ? [...new Set(d.files)] : null);
     cats.set(d.key, d.categories ?? {});
   }
   const all = [...(manifests ?? [])];
   const removeSeqs = new Set();
   for (const m of all) {
-    if (isLoose(m.key) && !want.has(m.key)) continue;
+    if ((isLoose(m.key) && !want.has(m.key)) || self.has(m.key)) continue;
     const files = want.get(m.key);
     if (!want.has(m.key) || m.status !== 'installé' || (files !== null && files !== undefined && !files.includes(m.fileId))) removeSeqs.add(m.seq);
   }
@@ -162,6 +167,7 @@ export function syncPlan(desired, manifests) {
   for (const m of all) if (!removeSeqs.has(m.seq)) { if (!keptIds.has(m.key)) keptIds.set(m.key, new Set()); keptIds.get(m.key).add(m.fileId); }
   const add = [];
   for (const [key, files] of want) {
+    if (self.has(key)) continue;
     const kept = keptIds.get(key);
     if (files === null) { if (!all.some((m) => m.key === key && !removeSeqs.has(m.seq))) add.push({ key, fileId: null }); continue; }
     for (const f of files) if (!kept?.has(f)) add.push({ key, fileId: f });

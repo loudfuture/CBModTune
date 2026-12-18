@@ -19,9 +19,11 @@ import {
   quotaLine, NexusError, TXT,
 } from './nexus.js';
 import { tr } from './i18n.js';
+import * as O from './options-core.js';
 
 const STORE = 'mem.downloads.v2';
 const STORE_V1 = 'mem.downloads.v1';
+const SELF_STORE = 'mem.selfinstalled.v1'; // clés des éléments « installés par toi » (sans CBModTune)
 
 // ---------------------------------------------------------------- fonctions pures (tests unitaires)
 
@@ -131,7 +133,8 @@ export function migrateDone(v1) {
 
 // État d'une ligne (un mot pour data-dl-status) d'après l'état de ses fichiers cochés.
 const BUSY = new Set(['queued', 'linking', 'downloading']);
-export function rowStatus({ nexusId, listing, rowQueued, error, checked, states }) {
+export function rowStatus({ nexusId, listing, rowQueued, error, checked, states, self = false }) {
+  if (self) return 'self'; // « installé par toi » : rien à télécharger
   if (!nexusId) return 'nolink';
   if (listing) return 'listing';
   const st = [...checked].map((id) => states.get(id)?.status ?? 'idle');
@@ -150,7 +153,10 @@ export function rowStatus({ nexusId, listing, rowQueued, error, checked, states 
 
 // changed : appelé quand les fichiers choisis ou leur état changent (la barre d'action recompte tout de suite) ;
 // choicesHtml(item) : les choix d'installation d'un mod (voix, langues…), affichés sous sa ligne.
-let opts = { getItems: () => [], game: 'cyberpunk2077', rerender: () => {}, extraHtml: () => '', changed: () => {}, choicesHtml: () => '' };
+// openModal(title, body, foot) : fenêtre des fichiers d'un mod ; inGame(key) : identifiants des fichiers de cet
+// élément dans le jeu (manifestes de CBModTune, install.js).
+let opts = { getItems: () => [], game: 'cyberpunk2077', rerender: () => {}, extraHtml: () => '', changed: () => {}, choicesHtml: () => '',
+  openModal: () => {}, inGame: () => new Set() };
 const rows = new Map();   // key → état de la ligne
 const extra = [];         // éléments ajoutés par un lien nxm d'un mod hors de la liste
 const queue = [];         // { key, fileId|null, nxm, force }
@@ -173,6 +179,26 @@ function loadDone() {
 }
 function saveDone() { try { localStorage.setItem(STORE, JSON.stringify(done)); } catch { /* stockage indisponible */ } }
 
+// « Je l'ai déjà installé moi-même » : CBModTune ne le télécharge pas, ne l'installe pas, ne le compte pas
+// (desiredFiles → self, sync-core.js). Réversible. CBModTune ne vérifie pas ce qu'il y a dans le jeu.
+let selfKeys = null;
+function loadSelf() {
+  if (selfKeys) return selfKeys;
+  try { const a = JSON.parse(localStorage.getItem(SELF_STORE)); selfKeys = new Set(Array.isArray(a) ? a.filter((k) => typeof k === 'string') : []); } catch { selfKeys = new Set(); }
+  return selfKeys;
+}
+export const isSelfInstalled = (key) => loadSelf().has(key);
+export const selfInstalledKeys = () => [...loadSelf()];
+export function setSelfInstalled(key, on) {
+  const s = loadSelf();
+  if (on) s.add(key); else s.delete(key);
+  try { localStorage.setItem(SELF_STORE, JSON.stringify([...s])); } catch { /* stockage indisponible */ }
+  if (rows.has(key)) refresh(key); else opts.changed();
+  optChanged();
+}
+// Quelque chose a changé dans un bloc d'options (fenêtre des fichiers, étape options d'Installer) : on le redessine.
+function optChanged() { document.dispatchEvent(new CustomEvent('mem:opt')); }
+
 function allItems() {
   const items = opts.getItems() ?? [];
   const keys = new Set(items.map((i) => i.key));
@@ -193,7 +219,7 @@ function rowFor(item) {
     if (d && d.nexusId === item.nexusId) {
       // La liste des fichiers lue la dernière fois et les cases cochées sont gardées (mem.downloads.v2) : les choix
       // de parties survivent à un redémarrage, sans redemander la liste à Nexus.
-      if (Array.isArray(d.listed)) r.files = d.listed;
+      if (Array.isArray(d.listed)) { r.files = d.listed; r.listedAt = d.listedAt ?? null; }
       if (inLauncher()) for (const [id, f] of Object.entries(d.files ?? {})) Object.assign(fstate(r, Number(id)), { status: 'done', path: f.path, doneAt: f.at });
       const ids = Array.isArray(d.checked) ? d.checked : Object.keys(d.files ?? {}).map(Number);
       r.checked = new Set(ids.filter((id) => Number.isInteger(id) && (r.states.has(id) || r.files?.some((f) => f.file_id === id))));
@@ -208,10 +234,10 @@ function rowFor(item) {
     if (r.files) { r.checked = reapplyHints(r.files, r.checked, r.hints, hints); r.hints = hints; saveChecked(r); }
     else r.hints = hints;
   }
-  r.status = rowStatus({ nexusId: item.nexusId, listing: r.listing, rowQueued: r.rowQueued, error: r.error, checked: r.checked, states: r.states });
+  r.status = rowStatus({ nexusId: item.nexusId, listing: r.listing, rowQueued: r.rowQueued, error: r.error, checked: r.checked, states: r.states, self: isSelfInstalled(item.key) });
   return r;
 }
-const statusOf = (r) => (r.status = rowStatus({ nexusId: r.item.nexusId, listing: r.listing, rowQueued: r.rowQueued, error: r.error, checked: r.checked, states: r.states }));
+const statusOf = (r) => (r.status = rowStatus({ nexusId: r.item.nexusId, listing: r.listing, rowQueued: r.rowQueued, error: r.error, checked: r.checked, states: r.states, self: isSelfInstalled(r.key) }));
 
 export function downloadDir() {
   return inLauncher() && window.NL_PATH ? `${window.NL_PATH}/downloads` : null;
@@ -239,7 +265,7 @@ export const downloadsBusy = () => working || queue.length > 0;
 export function desiredFiles(items) {
   loadDone();
   return (items ?? []).map((it) => {
-    const base = { key: it.key, kind: it.kind, label: it.label, nexusId: it.nexusId ?? null };
+    const base = { key: it.key, kind: it.kind, label: it.label, nexusId: it.nexusId ?? null, ...(isSelfInstalled(it.key) ? { self: true } : {}) };
     if (!it.nexusId) return { ...base, files: null, categories: {} };
     const r = rowFor(it);
     const d = done[it.key]?.nexusId === it.nexusId ? done[it.key] : null;
@@ -259,7 +285,7 @@ export function desiredFiles(items) {
 export async function ensureDownloads(keys, onProgress = () => {}) {
   loadDone();
   const items = allItems();
-  const list = keys.map((k) => items.find((i) => i.key === k)).filter((i) => i && i.nexusId);
+  const list = keys.map((k) => items.find((i) => i.key === k)).filter((i) => i && i.nexusId && !isSelfInstalled(i.key));
   for (const it of list) {
     const r = rowFor(it);
     if (BUSY.has(statusOf(r)) || r.listing) continue;
@@ -340,9 +366,9 @@ function fileStateHtml(r, f) {
 
 function filesHtml(r) {
   if (!r.item.nexusId) return '';
-  const busy = BUSY.has(r.status) || r.status === 'listing';
   const list = shownFiles(r);
-  const see = !r.files ? `<button class="linkbtn" data-dl-action="files" data-dl-key="${attr(r.key)}" ${busy ? 'disabled' : ''}>${tr('Voir les fichiers', 'See files')}</button>` : '';
+  const see = `<button class="linkbtn" data-dl-action="files" data-dl-key="${attr(r.key)}" ${r.status === 'listing' ? 'disabled' : ''}>${tr('Voir les fichiers', 'See files')}</button>`;
+  if (r.status === 'self') return `<div class="dl-file">${see}</div>`;
   if (!list.length) {
     return `<div class="dl-file">${r.files ? `<span class="faint">${tr('Nexus ne propose aucun fichier pour ce mod.', 'Nexus has no files for this mod.')}</span>` : `<span class="faint">${tr('Fichier : le dernier fichier principal', 'File: the latest main file')}</span> ${see}`}</div>`;
   }
@@ -355,7 +381,7 @@ function filesHtml(r) {
         <span class="dl-fc faint">${esc(catFr(f))}${sz ? `, ${esc(formatSize(sz.bytes))}` : ''}</span></label>
       <span class="dl-fs" data-dl-fstate>${fileStateHtml(r, f)}</span></li>`;
   }).join('');
-  return `<div class="dl-file">${r.files ? `<span class="faint">${tr('Fichiers de Nexus : coche ceux que tu veux.', 'Files from Nexus: check the ones you want.')}</span>` : `<span class="faint">${tr('Déjà téléchargés.', 'Already downloaded.')}</span> ${see}`}</div><ul class="dl-flist">${li}</ul>`;
+  return `<div class="dl-file">${r.files ? `<span class="faint">${tr('Fichiers de Nexus : coche ceux que tu veux.', 'Files from Nexus: check the ones you want.')}</span>` : `<span class="faint">${tr('Déjà téléchargés.', 'Already downloaded.')}</span>`} ${see}</div><ul class="dl-flist">${li}</ul>`;
 }
 
 function stateHtml(r) {
@@ -365,6 +391,7 @@ function stateHtml(r) {
   const count = n > 1 ? tr(`${nDone} fichier${nDone > 1 ? 's' : ''} sur ${n}`, `${nDone} of ${n} files`) : '';
   switch (r.status) {
     case 'nolink': return t('plain', tr('Sans lien Nexus', 'No Nexus link'), tr('pas d\'adresse Nexus connue pour ce mod', 'no known Nexus page for this mod'));
+    case 'self': return t('ok', tr('Installé par toi', 'Installed by you'));
     case 'idle': return t('plain', tr('En attente', 'Pending'), n ? '' : (r.files ? tr('aucun fichier coché', 'no file checked') : ''));
     case 'queued': return t('plain', tr('Dans la file', 'Queued'));
     case 'listing': return t('plain', tr('Lecture des fichiers…', 'Reading files…'));
@@ -384,7 +411,7 @@ function stateHtml(r) {
 }
 
 function buttons(r) {
-  if (!r.item.nexusId) return '';
+  if (!r.item.nexusId || r.status === 'self') return '';
   const k = attr(r.key);
   const acc = nexusAccount();
   const nexusBtn = `<a class="btn small" href="${attr(nexusFilesPage(opts.game, r.item.nexusId))}" target="_blank" rel="noopener noreferrer" data-dl-nexus>${tr('Ouvrir sur Nexus', 'Open on Nexus')}</a>`;
@@ -557,7 +584,7 @@ async function processJob(r, job) {
     try {
       if (!r.files) {
         r.listing = true; refresh(r.key);
-        r.files = await listFiles(opts.game, id);
+        r.files = await listFiles(opts.game, id); r.listedAt = Date.now();
         r.listing = false;
         for (const fid of defaultFileChoice(r.files, r.item.hints)) r.checked.add(fid);
         r.hints = r.item.hints ?? [];
@@ -568,7 +595,7 @@ async function processJob(r, job) {
       let targets = job.nxm ? [job.nxm.fileId] : [...r.checked];
       if (!job.nxm && !job.force) targets = targets.filter((fid) => !['done', 'link-ready'].includes(r.states.get(fid)?.status));
       if (!r.checked.size) throw new NexusError(r.files.length ? tr('Coche au moins un fichier.', 'Check at least one file.') : tr('Ce mod n\'a pas de fichier principal. Coche un fichier dans la liste.', 'This mod has no main file. Check a file in the list.'));
-      const jobs = targets.map((fid) => ({ key: r.key, fileId: fid, nxm: job.nxm && job.nxm.fileId === fid ? job.nxm : null }));
+      const jobs = targets.map((fid) => ({ key: r.key, fileId: fid, nxm: job.nxm && job.nxm.fileId === fid ? job.nxm : null, force: !!job.force }));
       for (const j of jobs) Object.assign(fstate(r, j.fileId), { status: 'queued', error: null, progress: null, cancelled: false, link: null });
       queue.unshift(...jobs);
     } catch (e) {
@@ -581,6 +608,9 @@ async function processJob(r, job) {
   // Étape 2 : un fichier.
   const f = fstate(r, job.fileId);
   if (f.status !== 'queued') return;
+  // Déjà dans downloads/ avec la taille annoncée par Nexus : adopté, sans demander de lien ni télécharger.
+  // « Télécharger à nouveau » (force) et un lien nxm collé passent outre.
+  if (!job.force && !job.nxm && await tryAdopt(r, job.fileId)) return;
   try {
     const acc = nexusAccount();
     if (!acc.connected) throw new NexusError(nexusRequiredMessage());
@@ -700,20 +730,250 @@ async function cancel(key) {
   refresh(key);
 }
 
+// Fenêtre des fichiers d'un mod : ses choix, ses fichiers Nexus avec leur état (dans le jeu, téléchargé, à
+// télécharger), « J'ai déjà ce fichier » et « Je l'ai déjà installé moi-même ». La liste est lue si besoin.
+let filesOpen = null; // clé du mod dont la fenêtre des fichiers est ouverte
 async function showFiles(key) {
   const r = rows.get(key);
-  if (!r || r.listing || BUSY.has(statusOf(r)) || needAccount()) return;
-  r.listing = true; r.error = null; refresh(key);
-  try {
-    r.files = await listFiles(opts.game, r.item.nexusId);
-    for (const fid of defaultFileChoice(r.files, r.item.hints)) r.checked.add(fid);
-    r.hints = r.item.hints ?? [];
-    saveChecked(r);
-  } catch (e) {
-    r.error = e instanceof NexusError ? e.userMessage : TXT.odd;
+  if (!r || r.listing) return;
+  if (!r.files && !isSelfInstalled(key)) {
+    if (needAccount()) return;
+    r.listing = true; r.error = null; refresh(key);
+    try {
+      r.files = await listFiles(opts.game, r.item.nexusId); r.listedAt = Date.now();
+      for (const fid of defaultFileChoice(r.files, r.item.hints)) r.checked.add(fid);
+      r.hints = r.item.hints ?? [];
+      saveChecked(r);
+    } catch (e) {
+      r.error = e instanceof NexusError ? e.userMessage : TXT.odd;
+    }
+    r.listing = false;
+    refresh(key);
   }
-  r.listing = false;
+  if (r.files) await adoptPresent([key]);
+  filesOpen = key;
+  opts.openModal(tr(`Fichiers : ${r.item.label}`, `Files: ${r.item.label}`), `<div data-opt-window="${attr(key)}">${optionBlockHtml(key)}</div>`,
+    `<button class="btn" data-close>${tr('Fermer', 'Close')}</button>`);
+}
+function refreshFilesWindow() {
+  const el = filesOpen && document.querySelector(`#modal[open] [data-opt-window="${CSS.escape(filesOpen)}"]`);
+  if (!el) { filesOpen = null; return; }
+  el.innerHTML = optionBlockHtml(filesOpen);
+}
+
+// ---------------------------------------------------------------- options : fichiers déjà là, étape d'Installer
+
+const itemOf = (key) => allItems().find((i) => i.key === key) ?? null;
+const rowOfKey = (key) => { const it = itemOf(key); return it ? rowFor(it) : rows.get(key) ?? null; };
+
+// Un fichier de downloads/ est-il déjà noté pour un autre téléchargement ?
+function claimedByOther(r, fileId, name) {
+  return Object.entries(done).some(([k, d]) => Object.entries(d.files ?? {}).some(([fid, x]) => x.fileName === name && (k !== r.key || Number(fid) !== fileId)));
+}
+// Note un fichier comme téléchargé (how : 'found' trouvé dans downloads/, 'own' donné par l'utilisateur).
+function recordDone(r, fileId, file, name, path, size, how) {
+  const at = new Date().toISOString();
+  Object.assign(fstate(r, fileId), { status: 'done', path, progress: 100, doneAt: at, error: null });
+  const d = (done[r.key] = done[r.key] && done[r.key].nexusId === r.item.nexusId ? done[r.key] : { nexusId: r.item.nexusId, files: {}, checked: [] });
+  d.files[fileId] = { name, fileName: name, label: file?.name ?? name, category: file?.category_name ?? null, version: file?.version ?? null, path, size, at, how };
+  saveChecked(r);
+}
+
+// Fichier déjà dans <CBModTune>/downloads/ (téléchargé avant, oublié par l'état, ou posé à la main) : même nom que
+// celui que CBModTune lui donnerait et taille annoncée par Nexus → adopté (« téléchargé ») sans réseau.
+async function tryAdopt(r, fileId) {
+  const dir = downloadDir();
+  if (!dir || !r.item?.nexusId) return false;
+  if (r.states.get(fileId)?.status === 'done') return true;
+  const file = r.files?.find((f) => f.file_id === fileId);
+  if (!file || !fileSize(file)) return false;
+  let N;
+  try { N = await loadClient(); } catch { return false; }
+  for (const name of O.localNames(file, r.item.nexusId)) {
+    if (claimedByOther(r, fileId, name)) continue;
+    const path = `${dir}/${name}`;
+    let st = null;
+    try { st = await N.filesystem.getStats(path); } catch { st = null; }
+    if (st?.isFile && O.canAdopt(file, st.size)) { recordDone(r, fileId, file, name, path, st.size, 'found'); return true; }
+  }
+  return false;
+}
+
+// Adopte les fichiers déjà présents de ces éléments (liste Nexus connue). Rend le nombre de fichiers adoptés.
+export async function adoptPresent(keys) {
+  loadDone();
+  if (!downloadDir()) return 0;
+  let n = 0;
+  for (const key of keys) {
+    const r = rowOfKey(key);
+    if (!r?.files || isSelfInstalled(key)) continue;
+    for (const f of visibleFiles(r.files)) {
+      const s = r.states.get(f.file_id)?.status;
+      if (s === 'done' || BUSY.has(s)) continue;
+      if (await tryAdopt(r, f.file_id)) { n++; refresh(key, true); }
+    }
+  }
+  if (n) opts.changed();
+  return n;
+}
+
+// Lit la liste des fichiers Nexus des éléments qui ne l'ont pas encore, ou dont la liste gardée a plus de maxAge ms
+// (un nouveau fichier sur Nexus redemande alors les options) ; rien d'autre n'est demandé à Nexus, un appel à la
+// fois. Première lecture : les fichiers par défaut sont cochés comme dans Téléchargements ; relecture : les cases
+// ne bougent pas. Rend { problems }.
+export const LIST_MAX_AGE = 24 * 3600 * 1000;
+export async function ensureListed(keys, onProgress = () => {}, maxAge = LIST_MAX_AGE) {
+  loadDone();
+  const stale = (r) => !r.files || !Number.isFinite(r.listedAt) || Date.now() - r.listedAt > maxAge;
+  const list = keys.map(rowOfKey).filter((r) => r && r.item.nexusId && stale(r) && !r.listing && !isSelfInstalled(r.key) && !BUSY.has(statusOf(r)));
+  const problems = [];
+  let i = 0;
+  for (const r of list) {
+    onProgress({ done: i++, total: list.length, label: r.item.label });
+    const first = !r.files;
+    r.listing = true; r.error = null;
+    try {
+      r.files = await listFiles(opts.game, r.item.nexusId); r.listedAt = Date.now();
+      if (first) { for (const fid of defaultFileChoice(r.files, r.item.hints)) r.checked.add(fid); r.hints = r.item.hints ?? []; }
+      saveChecked(r);
+    } catch (e) {
+      r.error = e instanceof NexusError ? e.userMessage : TXT.odd;
+      problems.push({ key: r.key, label: r.item.label, why: r.error });
+      if (e instanceof NexusError && e.status === 429) { r.listing = false; break; }
+    }
+    r.listing = false;
+    refresh(r.key);
+  }
+  return { problems };
+}
+
+// Éléments dont les options sont à demander avant de télécharger (options-core.js, needsOptions).
+// choiceIdsOf(key) : points de choix du catalogue pour cet élément.
+export function optionsToAsk(keys, choiceIdsOf = () => []) {
+  loadDone();
+  return keys.filter((key) => {
+    const r = rowOfKey(key);
+    if (!r?.item.nexusId) return false;
+    const d = done[key]?.nexusId === r.item.nexusId ? done[key] : null;
+    return O.needsOptions({ choiceIds: choiceIdsOf(key), files: r.files, confirmed: d?.confirmed ?? null, self: isSelfInstalled(key) });
+  });
+}
+// « Continuer » : ces choix sont confirmés, ils ne seront plus demandés (sauf nouveau fichier ou nouveau choix).
+export function confirmOptions(keys, choiceIdsOf = () => []) {
+  loadDone();
+  for (const key of keys) {
+    const r = rowOfKey(key);
+    if (!r?.item.nexusId || isSelfInstalled(key)) continue;
+    saveChecked(r);
+    done[key].confirmed = O.confirmRecord(r.files, choiceIdsOf(key), new Date().toISOString());
+  }
+  saveDone();
+}
+
+// « J'ai déjà ce fichier » : l'archive choisie sur le PC est vérifiée (taille annoncée par Nexus), puis copiée dans
+// <CBModTune>/downloads/ sous le nom que CBModTune lui donne (jamais d'écriture ailleurs) et notée téléchargée.
+// Rend { ok: true, path } ou { error }. Fonction séparée de la fenêtre de choix (testable sans elle).
+export async function importOwnFile(key, fileId, src) {
+  loadDone();
+  const r = rowOfKey(key);
+  const dir = downloadDir();
+  if (!r || !dir) return { error: tr('Possible seulement dans l\'application CBModTune.exe.', 'Only possible in the CBModTune.exe app.') };
+  const file = r.files?.find((f) => f.file_id === fileId);
+  if (!file) return { error: tr('Ce fichier n\'est pas dans la liste de Nexus.', 'This file isn\'t in the Nexus list.') };
+  let N;
+  try { N = await loadClient(); } catch { return { error: TXT.odd }; }
+  let st = null;
+  try { st = await N.filesystem.getStats(src); } catch { st = null; }
+  if (!st?.isFile) return { error: tr('CBModTune ne trouve pas ce fichier.', 'CBModTune can\'t find this file.') };
+  const bad = O.sizeProblem(file, st.size);
+  if (bad) return { error: bad };
+  const name = targetName(r, fileId, file);
+  const dest = `${dir}/${name}`;
+  if (!name || name.includes('/') || name.includes('\\')) return { error: TXT.odd };
+  const same = String(src).replace(/\\/g, '/') === dest;
+  if (!same) {
+    try {
+      const d = await N.filesystem.getStats(dir).catch(() => null);
+      if (!d) await N.filesystem.createDirectory(dir);
+      await N.filesystem.copy(src, dest, { recursive: false, overwrite: true });
+    } catch { return { error: tr('CBModTune n\'a pas pu copier ce fichier dans son dossier downloads.', 'CBModTune couldn\'t copy this file into its downloads folder.') }; }
+    const got = await N.filesystem.getStats(dest).catch(() => null);
+    if (!got?.isFile || got.size !== st.size) {
+      try { await N.filesystem.remove(dest); } catch { /* absent */ }
+      return { error: tr('La copie dans le dossier downloads a échoué.', 'Copying into the downloads folder failed.') };
+    }
+  }
+  recordDone(r, fileId, file, name, dest, st.size, 'own');
+  r.checked.add(fileId);
+  saveChecked(r);
   refresh(key);
+  optChanged();
+  return { ok: true, path: dest };
+}
+
+const ownMsg = new Map(); // clé → { tone, text } : résultat du dernier « J'ai déjà ce fichier »
+async function pickOwnFile(key, fileId) {
+  let path = null;
+  try {
+    const N = await loadClient();
+    const sel = await N.os.showOpenDialog(tr('Choisis le fichier déjà téléchargé', 'Choose the file you already downloaded'),
+      { filters: [{ name: tr('Archives', 'Archives'), extensions: ['zip', '7z', 'rar'] }, { name: tr('Tous les fichiers', 'All files'), extensions: ['*'] }] });
+    path = Array.isArray(sel) ? sel[0] : sel;
+  } catch {
+    ownMsg.set(key, { tone: 'bad', text: tr('CBModTune n\'a pas pu ouvrir la fenêtre de choix du fichier.', 'CBModTune couldn\'t open the file picker.') });
+    optChanged(); return;
+  }
+  if (!path) return;
+  const res = await importOwnFile(key, fileId, path);
+  ownMsg.set(key, res.ok ? { tone: 'ok', text: tr('Fichier ajouté.', 'File added.') } : { tone: 'bad', text: res.error });
+  optChanged();
+}
+
+// Bloc d'options d'un élément (fenêtre des fichiers et étape options d'Installer) : « Je l'ai déjà installé
+// moi-même », ses choix (voix, langues…), ses fichiers Nexus cochables, chacun avec son état.
+// o.fresh : fichiers apparus sur Nexus depuis la dernière confirmation (marqués « Nouveau »).
+export function optionBlockHtml(key, o = {}) {
+  loadDone();
+  const it = itemOf(key);
+  const r = it ? rowFor(it) : null;
+  if (!r) return '';
+  const self = isSelfInstalled(key);
+  // Déjà installé par CBModTune (manifestes) : pas de « Je l'ai déjà installé moi-même », ce serait faux.
+  const inGame = opts.inGame(key) ?? new Set();
+  const head = `<div class="opt-h"><b>${esc(it.label)}</b>${!self && inGame.size ? '' : self
+    ? ` <span class="tag ok" data-opt-selfstate>${tr('Installé par toi', 'Installed by you')}</span> <button class="linkbtn" data-opt-self="${attr(key)}" data-opt-on="0">${tr('Le confier à CBModTune', 'Let CBModTune handle it')}</button>`
+    : ` <button class="linkbtn" data-opt-self="${attr(key)}" data-opt-on="1">${tr('Je l\'ai déjà installé moi-même', 'I already installed it myself')}</button>`}</div>`;
+  if (self) return `<section class="opt-mod" data-opt-mod="${attr(key)}" data-opt-self-on="1">${head}</section>`;
+  const downloaded = new Set([...r.states].filter(([, s]) => s.status === 'done').map(([id]) => id));
+  const fresh = new Set(o.fresh ?? []);
+  const list = shownFiles(r);
+  const files = !r.files && !list.length
+    ? `<p class="faint">${r.error ? `<span class="bad">${esc(r.error)}</span>` : tr('Fichier : le dernier fichier principal', 'File: the latest main file')}</p>`
+    : `<ul class="opt-files">${list.map((f) => {
+      const st = O.fileState(f.file_id, { inGame, downloaded });
+      const busy = BUSY.has(r.states.get(f.file_id)?.status);
+      const sz = fileSize(f);
+      const tag = st === 'game' ? `<span class="tag ok">${tr('Déjà dans le jeu', 'Already in the game')}</span>`
+        : st === 'downloaded' ? `<span class="tag ok">${tr('Déjà téléchargé', 'Already downloaded')}</span>`
+          : `<span class="tag plain">${sz ? tr(`À télécharger (${formatSize(sz.bytes)})`, `To download (${formatSize(sz.bytes)})`) : tr('À télécharger', 'To download')}</span>`;
+      const own = st === 'todo' && downloadDir() && r.files?.some((x) => x.file_id === f.file_id)
+        ? ` <button class="linkbtn" data-opt-own="${attr(key)}" data-opt-fid="${f.file_id}" ${busy ? 'disabled' : ''}>${tr('J\'ai déjà ce fichier', 'I already have this file')}</button>` : '';
+      return `<li class="opt-f" data-opt-f="${f.file_id}" data-opt-fstate="${st}">
+        <label class="opt-fl"><input type="checkbox" data-opt-file="${attr(key)}" value="${f.file_id}" ${r.checked.has(f.file_id) ? 'checked' : ''} ${busy ? 'disabled' : ''}>
+          <span class="opt-fn">${esc(f.name ?? f.file_name ?? fileNo(f.file_id))}${f.version ? ` <span class="faint">${esc(f.version)}</span>` : ''}</span>
+          <span class="faint">${esc(catFr(f))}</span>${fresh.has(f.file_id) ? ` <span class="tag warn">${tr('Nouveau', 'New')}</span>` : ''}</label>
+        <span class="opt-fs">${tag}${own}</span></li>`;
+    }).join('')}</ul>`;
+  const m = ownMsg.get(key);
+  const msg = m ? `<p class="opt-msg ${m.tone}" role="${m.tone === 'bad' ? 'alert' : 'status'}" data-opt-msg="${m.tone}">${esc(m.text)}</p>` : '';
+  return `<section class="opt-mod" data-opt-mod="${attr(key)}" data-opt-self-on="0">${head}${opts.choicesHtml(it, true) ?? ''}${files}${msg}</section>`;
+}
+// Fichiers apparus sur Nexus depuis la dernière confirmation de cet élément.
+export function freshFiles(key) {
+  loadDone();
+  const r = rowOfKey(key);
+  const d = r && done[key]?.nexusId === r.item.nexusId ? done[key] : null;
+  return O.newFileIds(r?.files ?? null, d?.confirmed ?? null);
 }
 
 function useNxm(text) {
@@ -744,6 +1004,7 @@ function saveChecked(r) {
   const d = (done[r.key] = done[r.key] && done[r.key].nexusId === r.item.nexusId ? done[r.key] : { nexusId: r.item.nexusId, files: {}, checked: [] });
   d.checked = [...r.checked];
   d.hints = [...(r.hints ?? [])];
+  if (Number.isFinite(r.listedAt)) d.listedAt = r.listedAt;
   if (r.files) d.listed = visibleFiles(r.files).map((f) => Object.fromEntries(LISTED_KEYS.filter((k) => f[k] !== undefined).map((k) => [k, f[k]])));
   saveDone();
 }
@@ -764,7 +1025,7 @@ export function initDownloads(o) {
       enqueue(key, { force: 'dlForce' in b.dataset });
     } else if (act === 'all') {
       if (needAccount()) return;
-      const items = allItems().map(rowFor).filter((r) => r.item.nexusId && !BUSY.has(r.status) && r.status !== 'listing' && r.status !== 'done');
+      const items = allItems().map(rowFor).filter((r) => r.item.nexusId && !BUSY.has(r.status) && r.status !== 'listing' && r.status !== 'done' && r.status !== 'self');
       const acc = nexusAccount();
       banner = items.length
         ? (acc.premium ? null : { tone: 'warn', text: tr('Compte gratuit : CBModTune lit la liste des fichiers, puis il faut ouvrir chaque fichier sur Nexus (« Mod Manager Download ») et coller le lien ici.', 'Free account: CBModTune reads the file list, then you need to open each file on Nexus ("Mod Manager Download") and paste the link here.') })
@@ -787,6 +1048,35 @@ export function initDownloads(o) {
     if (e.target.checked) r.checked.add(id); else r.checked.delete(id);
     saveChecked(r);
     refresh(key);
+  });
+  // Blocs d'options (fenêtre des fichiers, étape options d'Installer).
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest?.('[data-opt-self], [data-opt-own]');
+    if (!b || b.disabled) return;
+    if (b.dataset.optSelf) { ownMsg.delete(b.dataset.optSelf); setSelfInstalled(b.dataset.optSelf, b.dataset.optOn === '1'); return; }
+    if (b.dataset.optOwn) pickOwnFile(b.dataset.optOwn, Number(b.dataset.optFid));
+  });
+  document.addEventListener('change', (e) => {
+    const key = e.target?.dataset?.optFile;
+    if (key !== undefined) {
+      const r = rowOfKey(key);
+      if (!r) return;
+      const id = Number(e.target.value);
+      if (e.target.checked) r.checked.add(id); else r.checked.delete(id);
+      saveChecked(r);
+      refresh(key);
+      optChanged();
+    } else if (e.target?.dataset?.ichoiceMod && e.target.closest?.('#modal')) {
+      // Un choix (voix, langue…) changé dans la fenêtre : main.js l'enregistre d'abord, puis les cases suivent.
+      setTimeout(optChanged, 0);
+    }
+  });
+  document.addEventListener('mem:opt', refreshFilesWindow);
+  // Fenêtre des fichiers fermée : son contenu part avec elle (ses cases doublent celles de la page).
+  document.getElementById('modal')?.addEventListener('close', () => {
+    const body = filesOpen && document.querySelector('#modal [data-opt-window]');
+    if (body) body.remove();
+    filesOpen = null;
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target?.id === 'dl-nxm') { e.preventDefault(); document.querySelector('[data-dl-action="nxm"]')?.click(); }

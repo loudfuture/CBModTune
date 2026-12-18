@@ -46,6 +46,12 @@ async function fakeNexus(page, { premium = true, filesStatus = 200 } = {}) {
   return calls;
 }
 
+// « Voir les fichiers » ouvre la fenêtre des fichiers du mod (spec §20 point 38) ; on la ferme pour la ligne.
+async function closeFilesWindow(page) {
+  await page.locator('#modal[open] [data-opt-window]').waitFor();
+  await page.click('#modal .modal-head [data-close]');
+  await page.waitForFunction(() => !document.querySelector('#modal').open);
+}
 const jsErrors = (page) => page.errors.filter((e) => !/Failed to load resource/.test(e));
 const futureTs = () => Math.floor(Date.now() / 1000) + 3600;
 
@@ -146,6 +152,7 @@ describe('interface : compte Nexus et téléchargements', { skip: skip ?? false 
     assert.match(await page.innerText('[data-dl-quota]'), /navigateur/);
     const row = page.locator(`[data-dl-row="${AIC}"]`);
     await row.locator('[data-dl-action="files"]').click();
+    await closeFilesWindow(page);
     await page.waitForSelector(`[data-dl-row="${AIC}"] input[data-dl-check]`);
     const boxes = () => page.$$eval(`[data-dl-row="${AIC}"] input[data-dl-check]`, (l) => l.map((o) => [o.value, o.checked]));
     assert.deepEqual(await boxes(), [['354361', true], ['354362', false], ['354363', false]], 'MAIN d\'abord (le plus récent coché), pas d\'ancienne version');
@@ -239,6 +246,7 @@ describe('interface : compte Nexus et téléchargements', { skip: skip ?? false 
     assert.equal((await row.locator('[data-dl-action="start"]').innerText()).trim(), 'Download');
     assert.equal((await row.locator('a[data-dl-nexus]').innerText()).trim(), 'Open on Nexus');
     await row.locator('[data-dl-action="files"]').click();
+    await closeFilesWindow(page);
     await page.waitForSelector(`[data-dl-row="${AIC}"] input[data-dl-check]`);
     assert.match(await row.innerText(), /Files from Nexus: check the ones you want\./);
     assert.match(await row.innerText(), /main, 1\.2 MB|main, 1,2/);
@@ -284,6 +292,7 @@ describe('interface : compte Nexus et téléchargements', { skip: skip ?? false 
     assert.equal(await over(), 0, 'Réglages');
     await page.click('[data-tab="telechargements"]');
     await page.click(`[data-dl-row="${AIC}"] [data-dl-action="files"]`);
+    await closeFilesWindow(page);
     await page.waitForSelector(`[data-dl-row="${AIC}"] input[data-dl-check]`);
     assert.equal(await over(), 0, 'Téléchargements');
     const wide = await page.$$eval('.dl-page *', (l) => l.filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1).map((e) => e.className || e.tagName).slice(0, 5));

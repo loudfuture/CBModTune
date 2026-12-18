@@ -170,6 +170,8 @@ describe('interface : barre d\'action (Installer, Jouer)', { skip: skip ?? false
     // Tes choix : sous la ligne du mod, au-dessus de ses fichiers
     assert.match(await row.innerText(), /Tes choix[\s\S]*Voix[\s\S]*Pocket/i);
     await row.locator('[data-dl-action="files"]').click();
+    await page.locator('#modal[open] [data-opt-window]').waitFor(); // fenêtre des fichiers (spec §20 point 38)
+    await page.click('#modal .modal-head [data-close]');
     await row.locator('[data-dl-check]').first().waitFor();
     const checked = () => row.locator('[data-dl-check]:checked').evaluateAll((l) => l.map((e) => Number(e.value)).sort());
     assert.deepEqual(await checked(), [1, 2], 'principal + Pocket voices (choix Pocket)');

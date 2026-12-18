@@ -764,6 +764,39 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     textes tenus hors du rendu). Les tests d'interface s'ouvrent en français (`open(viewport, { lang })` du harnais) ;
     la page GitHub reste française d'abord, version anglaise dessous.
 
+38. **Options choisies pendant Installer, fichiers déjà présents reconnus** (18/12/2026, demande de l'utilisateur :
+    « bizarre de pas choisir les variantes d'options au moment de faire installer directement avec le processus
+    d'installer, j'ai déjà AI COMPANIONS LLM MAIS ça le redl !! […] ET VOIR AUSSI DANS la fenêtre qui existe déjà pour
+    choisir variantes d'options/fichiers du mod sur nexus et montrer qui j'ai déjà qui j'ai pas déjà »).
+    - **Cause du re-téléchargement** (vérifiée, reproduite avec le binaire Linux) : CBModTune ne connaissait que ce
+      qu'il avait téléchargé lui-même (`done` dans `mem.downloads.v2`) et ce qu'il avait installé (manifestes
+      `installs/`). (1) Un fichier déjà dans `downloads/` mais absent de cet état (état perdu, fichier posé à la main)
+      était redemandé à Nexus et re-téléchargé par-dessus. (2) Un mod installé à la main (ou par un autre gestionnaire)
+      est invisible : dans l'application, « installé » = manifestes seulement (la note « AI Companions installé » du
+      profil de départ n'y compte pas), donc il était compté dans « Installer (N) », téléchargé, puis copié par-dessus
+      (avec sauvegarde). L'outil hors du jeu `aic-local-llm` (sans lien Nexus, hors du jeu) n'y est pour rien : il n'est
+      ni compté ni demandé.
+    - **Fichier déjà là** : avant de demander un lien, un fichier de `downloads/` au nom que CBModTune lui donnerait et
+      à la taille annoncée par Nexus est adopté (« téléchargé »), sans réseau ; sans taille annoncée, rien n'est adopté.
+    - **« J'ai déjà ce fichier »** : archive choisie sur le PC, refusée si sa taille n'est pas celle de Nexus (dit en
+      toutes lettres), sinon copiée dans `downloads/` (l'original reste). Droit `os.showOpenDialog`.
+    - **« Je l'ai déjà installé moi-même »** (par mod, réversible) : « Installé par toi » ; ni téléchargé, ni installé,
+      ni compté, rien retiré de lui (`self`, `sync-core.js`) ; compte comme présent pour les outils nécessaires.
+      CBModTune ne prétend pas vérifier le jeu. Pas proposé quand CBModTune l'a lui-même installé. Choix : pas coché
+      d'office pour AI Companions malgré la note du profil de départ — ce serait affirmer ce que CBModTune ne sait pas ;
+      l'étape options le propose à l'endroit où ça compte.
+    - **Étape options dans Installer**, avant tout téléchargement, dans la même fenêtre : seulement s'il y a quelque
+      chose à décider (un choix du catalogue, ou plus d'un fichier sur Nexus) jamais confirmé, ou un nouveau fichier
+      Nexus (« Nouveau ») ou un nouveau point de choix depuis la confirmation. Par mod : ses choix (conseil et raison
+      courte), ses fichiers avec leur état (« Déjà dans le jeu », « Déjà téléchargé », « À télécharger (taille) »),
+      « J'ai déjà ce fichier », « Je l'ai déjà installé moi-même » ; « Continuer » / « Annuler » (rien téléchargé ni
+      écrit). La liste Nexus est lue avant si besoin, et relue si elle a plus d'un jour (sinon un nouveau fichier ne se
+      verrait jamais) ; un seul appel par mod. Le reste du parcours d'Installer ne change pas (point 32).
+    - **Fenêtre des fichiers** (« Voir les fichiers », toujours présent sur la ligne) : le même bloc, à tout moment ; les
+      choix confirmés s'y changent. Données : `confirmed` dans `mem.downloads.v2`, `mem.selfinstalled.v1`.
+    Logique pure : `site/js/options-core.js` (`tests/options.test.mjs`), `self` dans `tests/sync.test.mjs` ; interface :
+    `tests/ui/options.test.mjs` ; bout en bout : `docs/launcher.md` « Ce qui est vérifié ».
+
 ### Non fait / en attente
 
 - NightCoop et SPARKY Protocol : non ajoutés, rôle à confirmer par l'utilisateur.
