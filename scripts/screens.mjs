@@ -102,6 +102,25 @@ await page.click('[data-preset="complete"]');
 await page.click('[data-tab="presets"]');
 await shot('loadout-complete');
 
+// Mêmes captures en anglais (langue par défaut de l'application), pour la partie anglaise de la page GitHub.
+await page.evaluate(() => {
+  localStorage.setItem('mem.lang.v1', JSON.stringify('en'));
+  const k = 'mem.profile.v1'; const p = JSON.parse(localStorage.getItem(k) || 'null');
+  if (p) { delete p.loadoutSaves; delete p.loadoutBase; p.name = 'My profile'; localStorage.setItem(k, JSON.stringify(p)); }
+});
+await page.reload();
+await page.waitForSelector('[data-nav-domain]');
+await page.click('[data-tab="presets"]');
+await page.click('[data-preset="essentials"]');
+await page.click('[data-tab="presets"]');
+await shot('loadout-essentials-en');
+await page.click('[data-nav-domain="graphismes"]');
+await shot('loadout-graphismes-en');
+await page.click('[data-tab="presets"]');
+await page.click('[data-preset="complete"]');
+await page.click('[data-tab="presets"]');
+await shot('loadout-complete-en');
+
 await browser.close();
 server.close();
 if (errors.length) { console.error('erreurs JS :', errors); process.exit(1); }
