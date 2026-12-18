@@ -329,6 +329,12 @@ d'échec, dit ce qu'il voit : « dans ce dossier, MEM voit : … » (8 premiers 
 dossier », avec le code Neutralino (`NE_FS_…`). Vérifié avec le binaire Linux (bon dossier, mauvais dossier,
 dossier absent).
 
+Affichage (retour de l'utilisateur : « Vérifier » avec le champ vide donnait une erreur alors que le dossier était
+bon) : à chaque ouverture de Réglages, CBModTune contrôle le dossier enregistré et l'écrit dans le titre
+(« ✓ jeu trouvé » en vert, « introuvable » en rouge avec le détail). « Vérifier » avec le champ vide contrôle le
+dossier enregistré ; le champ s'appelle « Ou un autre dossier » et son exemple ne ressemble plus à une valeur saisie.
+Vérifié avec le binaire Linux (6 cas, dont le dossier qui disparaît).
+
 ### Le parcours
 
 1. **Réglages → Dossier du jeu** : « Choisir le dossier… » (`os.showFolderDialog`), « Chercher le jeu » (essaie

@@ -6,7 +6,7 @@ import { restoreLauncherStorage } from './persist.js';
 import { inLauncher } from './updater.js';
 import { settingsView, initSettings } from './nexus.js';
 import { downloadsView, initDownloads, desiredFiles } from './downloads.js';
-import { initInstall, startSync, launchGame, gameFolderSection, installedSectionHtml, recapHtml, installedKeys, installedFiles, installBusy, gameIsRunning, gameItems, gameDir } from './install.js';
+import { initInstall, startSync, launchGame, gameFolderSection, installedSectionHtml, recapHtml, installedKeys, installedFiles, installBusy, gameIsRunning, gameItems, gameDir, freshGameView } from './install.js';
 import { pendingChanges, actionState } from './sync-core.js';
 
 const STORE = 'mem.profile.v1';
@@ -1086,7 +1086,7 @@ function onClick(e) {
     ui.selectedMod = id;
     return update();
   }
-  if (ds.tab) { if ($('#modal').open) $('#modal').close(); barMsg = null; ui.tab = ds.tab; save(); return render(); }
+  if (ds.tab) { if ($('#modal').open) $('#modal').close(); barMsg = null; if (ds.tab === 'reglages') freshGameView(); ui.tab = ds.tab; save(); return render(); }
   if ('install' in ds) {
     if (ds.state === 'done') return profile.lastInstall && openRecap(profile.lastInstall);
     return doInstall(false);

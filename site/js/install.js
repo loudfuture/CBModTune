@@ -56,6 +56,24 @@ function writeGame(v) { try { if (v) localStorage.setItem(GAME_STORE, JSON.strin
 export const gameDir = () => (inLauncher() ? C.normPath(readGame()?.path) : null);
 
 let gameMsg = null;   // { tone, text }
+// Dernier contrôle du dossier enregistré (fait tout seul à l'ouverture de Réglages) : le titre dit « ✓ jeu trouvé »
+// ou « introuvable », sans que l'utilisateur ait à cliquer.
+let gameSeen = { path: null, ok: null, detail: '' };
+let gameSeeing = null;
+function seeGame(path) {
+  if (gameSeeing === path) return;
+  gameSeeing = path;
+  gameCheck(path).then((r) => { gameSeen = { path, ok: r.ok, detail: r.detail ?? '' }; },
+    (e) => { gameSeen = { path, ok: false, detail: errText(e) }; })
+    .finally(() => { gameSeeing = null; ui.rerender(); });
+}
+// À chaque ouverture de Réglages : contrôle à neuf et plus de message d'une action précédente.
+export function freshGameView() { gameSeen = { path: null, ok: null, detail: '' }; gameMsg = null; found = null; }
+function gameStatus(g) {
+  if (!g) return '<span>pas choisi</span>';
+  if (gameSeen.path !== g.path) { seeGame(g.path); return '<span>vérification…</span>'; }
+  return gameSeen.ok ? '<span class="ok">✓ jeu trouvé</span>' : '<span class="bad">introuvable</span>';
+}
 let found = null;     // emplacements courants qui contiennent le jeu
 let gameBusy = false;
 
@@ -96,12 +114,16 @@ export function gameFolderSection() {
     return `<section class="sec nx-sec game-sec"><h2>Dossier du jeu</h2>
       <p class="note">${esc(TXT.browser)}</p></section>`;
   }
-  const msg = gameMsg ? `<p class="notice ${gameMsg.tone === 'bad' ? 'bad' : ''}" role="${gameMsg.tone === 'bad' ? 'alert' : 'status'}" data-game-msg><b class="${gameMsg.tone}">${esc(gameMsg.text)}</b></p>` : '';
+  const status = gameStatus(g);
+  const lost = g && gameSeen.path === g.path && gameSeen.ok === false && !gameMsg
+    ? { tone: 'bad', text: `bin\\x64\\Cyberpunk2077.exe n'est plus dans ce dossier : choisis à nouveau le dossier du jeu. (Détail : ${gameSeen.detail}.)` } : null;
+  const m = gameMsg ?? lost;
+  const msg = m ? `<p class="notice ${m.tone === 'bad' ? 'bad' : ''}" role="${m.tone === 'bad' ? 'alert' : 'status'}" data-game-msg><b class="${m.tone}">${esc(m.text)}</b></p>` : '';
   const list = found === null ? '' : found.length
     ? `<ul class="game-found">${found.map((p) => `<li><code>${esc(showPath(p))}</code> <button class="btn small" data-game-action="use" data-game-path="${esc(p)}">Utiliser</button></li>`).join('')}</ul>`
     : '<p class="note">Aucun des emplacements courants (GOG, Steam, Epic) ne contient le jeu. Choisis le dossier à la main.</p>';
   return `<section class="sec nx-sec game-sec">
-    <h2 title="CBModTune copie les mods dans ce dossier, qui doit contenir bin\\x64\\Cyberpunk2077.exe. Il n'écrit que dans ce dossier et dans le sien, et sauvegarde tout fichier du jeu qu'il remplace.">Dossier du jeu <span>${g ? 'choisi' : 'pas choisi'}</span></h2>
+    <h2 title="CBModTune copie les mods dans ce dossier, qui doit contenir bin\\x64\\Cyberpunk2077.exe. Il n'écrit que dans ce dossier et dans le sien, et sauvegarde tout fichier du jeu qu'il remplace.">Dossier du jeu ${status}</h2>
     ${msg}
     <dl class="kv"><dt>Dossier</dt><dd data-game-path-now>${g ? `<code>${esc(showPath(g.path))}</code>` : '<span class="tag bad">pas choisi</span>'}</dd></dl>
     <div class="actions-group nx-actions">
@@ -110,8 +132,8 @@ export function gameFolderSection() {
       ${g ? '<button class="btn small" data-game-action="forget">Oublier ce dossier</button>' : ''}
     </div>
     <div class="nx-key">
-      <label for="game-path">Ou colle le chemin</label>
-      <input type="text" id="game-path" autocomplete="off" spellcheck="false" placeholder="C:\\GOG Games\\Cyberpunk 2077">
+      <label for="game-path">${g ? 'Ou un autre dossier' : 'Ou colle le chemin'}</label>
+      <input type="text" id="game-path" autocomplete="off" spellcheck="false" placeholder="Colle un chemin, ex. D:\\Jeux\\Cyberpunk 2077">
       <button class="btn small" data-game-action="check" ${gameBusy ? 'disabled' : ''}>Vérifier</button>
     </div>
     ${list}
@@ -124,7 +146,8 @@ async function setGame(path) {
   const chk = await gameCheck(p);
   if (!chk.ok) { gameMsg = { tone: 'bad', text: `${TXT.badGame} (Détail : ${showPath(p)} — ${chk.detail}.)` }; return; }
   writeGame({ path: p, checkedAt: new Date().toISOString() });
-  gameMsg = { tone: 'ok', text: `Jeu trouvé : ${showPath(p)}` };
+  gameSeen = { path: p, ok: true, detail: '' };
+  gameMsg = { tone: 'ok', text: `✓ Jeu trouvé : ${showPath(p)}` };
   ui.journal('installation', 'Dossier du jeu choisi.');
 }
 
@@ -137,7 +160,12 @@ async function gameAction(act, b) {
       const N = await loadClient();
       const dir = await N.os.showFolderDialog('Dossier de Cyberpunk 2077', readGame() ? { defaultPath: readGame().path } : {});
       if (dir) await setGame(dir);
-    } else if (act === 'check') await setGame(typed);
+    } else if (act === 'check') {
+      // Champ vide : on vérifie le dossier déjà choisi (c'est ce que l'utilisateur attend de « Vérifier »).
+      if (typed.trim()) await setGame(typed);
+      else if (readGame()) await setGame(readGame().path);
+      else gameMsg = { tone: 'bad', text: 'Choisis le dossier du jeu, ou colle son chemin dans le champ.' };
+    }
     else if (act === 'use') await setGame(b.dataset.gamePath);
     else if (act === 'search') {
       found = [];
