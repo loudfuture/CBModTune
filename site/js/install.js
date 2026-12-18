@@ -62,11 +62,33 @@ let gameBusy = false;
 async function stats(path) {
   try { const N = await loadClient(); return await N.filesystem.getStats(path); } catch { return null; }
 }
-async function hasGameExe(dir) {
+// Le dossier contient-il bin/x64/Cyberpunk2077.exe ? Deux façons de le voir (getStats, puis la liste de bin/x64,
+// sans tenir compte des majuscules) ; sinon, un détail de ce que MEM voit, pour que l'utilisateur sache quoi corriger.
+async function gameCheck(dir) {
   const p = C.joinPath(dir, C.GAME_EXE_REL);
-  const s = p ? await stats(p) : null;
-  return !!s?.isFile;
+  if (!p) return { ok: false, detail: 'chemin illisible' };
+  let N;
+  try { N = await loadClient(); } catch (e) { return { ok: false, detail: `fonctions de l'application indisponibles (${errText(e)}), relance l'application` }; }
+  let statErr = '';
+  try { if ((await N.filesystem.getStats(p))?.isFile) return { ok: true }; } catch (e) { statErr = errText(e); }
+  const x64 = C.joinPath(dir, 'bin/x64');
+  try {
+    const list = await N.filesystem.readDirectory(x64);
+    if (list.some((e) => e.type === 'FILE' && String(e.entry).toLowerCase() === 'cyberpunk2077.exe')) return { ok: true };
+  } catch { /* bin/x64 absent ou illisible : détail ci-dessous */ }
+  let seen = '';
+  try {
+    const top = (await N.filesystem.readDirectory(C.normPath(dir))).map((e) => e.entry).filter((n) => n !== '.' && n !== '..');
+    seen = top.length ? `dans ce dossier, MEM voit : ${top.slice(0, 8).join(', ')}${top.length > 8 ? '…' : ''}` : 'ce dossier est vide';
+  } catch (e) { seen = `MEM ne peut pas ouvrir ce dossier (${errText(e)})`; }
+  return { ok: false, detail: `${seen}${statErr ? ` ; ${statErr}` : ''}` };
 }
+function errText(e) {
+  const code = e && typeof e === 'object' && typeof e.code === 'string' ? e.code : '';
+  const msg = e instanceof Error ? e.message : (e && typeof e.message === 'string' ? e.message : '');
+  return [code, msg && msg !== code ? msg : ''].filter(Boolean).join(', ').slice(0, 200) || 'sans détail';
+}
+async function hasGameExe(dir) { return (await gameCheck(dir)).ok; }
 
 export function gameFolderSection() {
   const g = readGame();
@@ -101,7 +123,8 @@ export function gameFolderSection() {
 async function setGame(path) {
   const p = C.normPath(String(path ?? '').trim().replace(/^"|"$/g, ''));
   if (!p || !(/^[A-Za-z]:\//.test(p) || p.startsWith('/'))) { gameMsg = { tone: 'bad', text: TXT.badGame }; return; }
-  if (!(await hasGameExe(p))) { gameMsg = { tone: 'bad', text: TXT.badGame }; return; }
+  const chk = await gameCheck(p);
+  if (!chk.ok) { gameMsg = { tone: 'bad', text: `${TXT.badGame} (Détail : ${showPath(p)} — ${chk.detail}.)` }; return; }
   writeGame({ path: p, checkedAt: new Date().toISOString() });
   gameMsg = { tone: 'ok', text: `Jeu trouvé : ${showPath(p)}` };
   ui.journal('installation', 'Dossier du jeu choisi.');
@@ -270,7 +293,7 @@ export async function launchGame() {
   if (running) return { error: TXT.installing };
   const gd = gameDir();
   if (!gd) return { error: TXT.noGame, settings: true };
-  if (!(await hasGameExe(gd))) return { error: TXT.badGame, settings: true };
+  { const chk = await gameCheck(gd); if (!chk.ok) return { error: `${TXT.badGame} (Détail : ${showPath(gd)} — ${chk.detail}.)`, settings: true }; }
   const r = await gameRunning();
   if (r === true) { gameOpen = true; ui.refreshBar(); return { error: TXT.alreadyRunning }; }
   const cmd = S.playCommand(window.NL_OS, gd);
@@ -315,7 +338,7 @@ export async function startSync(o) {
   if (running) return { error: TXT.installing };
   const gd = gameDir();
   if (!gd) return { error: TXT.noGame, settings: true };
-  if (!(await hasGameExe(gd))) return { error: TXT.badGame, settings: true };
+  { const chk = await gameCheck(gd); if (!chk.ok) return { error: `${TXT.badGame} (Détail : ${showPath(gd)} — ${chk.detail}.)`, settings: true }; }
   if (downloadsBusy()) return { error: TXT.busy, downloads: true };
   const run = await gameRunning();
   if (run === true) { gameOpen = true; ui.refreshBar(); return { error: TXT.gameRunning }; }

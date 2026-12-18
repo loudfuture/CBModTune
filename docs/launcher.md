@@ -312,6 +312,15 @@ Demande de l'utilisateur : « que les téléchargements de mod, parties de mods 
 Code : `site/js/install-core.js` (tout ce qui décide, **pur**, `tests/install.test.mjs`), `site/js/install.js` (disque,
 processus, fenêtres), branché dans `main.js` (bouton « Installer ») et `downloads.js` (fichiers téléchargés).
 
+
+### Vérification du dossier du jeu (correctif du 18/12/2026)
+
+Premier essai sous Windows : `M:\CYBERPUNK\Cyberpunk 2077` refusé sans explication. MEM vérifie maintenant de deux
+façons (`filesystem.getStats` du fichier, puis la liste de `bin\x64` sans tenir compte des majuscules) et, en cas
+d'échec, dit ce qu'il voit : « dans ce dossier, MEM voit : … » (8 premiers noms), ou « MEM ne peut pas ouvrir ce
+dossier », avec le code Neutralino (`NE_FS_…`). Vérifié avec le binaire Linux (bon dossier, mauvais dossier,
+dossier absent).
+
 ### Le parcours
 
 1. **Réglages → Dossier du jeu** : « Choisir le dossier… » (`os.showFolderDialog`), « Chercher le jeu » (essaie
