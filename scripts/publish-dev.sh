@@ -8,7 +8,9 @@
 #   bash scripts/publish-dev.sh
 #
 # Écrit directement dans la racine servie par nginx (MEM_WWW, par défaut /var/www/cyberlauncher1) :
-# MEM.exe.b64 d'abord, manifest.json en dernier (son empreinte doit correspondre au fichier en place).
+# CBModTune.exe.b64 (et sa copie MEM.exe.b64, ancien nom) d'abord, manifest.json en dernier (son empreinte doit
+# correspondre au fichier en place). Un ancien MEM.exe du PC de dev suit le manifeste dev : il télécharge le nouvel exe,
+# qui se renomme en CBModTune.exe au premier lancement (docs/launcher.md « Renommage en CBModTune »).
 # La prochaine publication normale (scripts/publish.sh) remet le canal dev à la version normale.
 #
 set -euo pipefail
@@ -20,6 +22,8 @@ WWW="${MEM_WWW:-/var/www/cyberlauncher1}"
 MEM_CHANNEL=dev bash "$ROOT/scripts/build-launcher.sh"
 DEV="$ROOT/dist/launcher-dev"
 mkdir -p "$WWW/update/dev"
-cp "$DEV/MEM.exe.b64" "$WWW/update/dev/MEM.exe.b64.tmp" && mv "$WWW/update/dev/MEM.exe.b64.tmp" "$WWW/update/dev/MEM.exe.b64"
+for f in CBModTune.exe.b64 MEM.exe.b64; do
+  cp "$DEV/$f" "$WWW/update/dev/$f.tmp" && mv "$WWW/update/dev/$f.tmp" "$WWW/update/dev/$f"
+done
 cp "$DEV/manifest.json" "$WWW/update/dev/manifest.json.tmp" && mv "$WWW/update/dev/manifest.json.tmp" "$WWW/update/dev/manifest.json"
 echo "publish-dev: canal dev en ligne, version $(node -p 'require(process.argv[1]).version' "$DEV/manifest.json")"

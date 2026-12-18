@@ -54,7 +54,7 @@ L'exe n'est pas encore signé. Une seule fois :
 - **Windows** : « Windows a protégé votre ordinateur » → **Informations complémentaires** → **Exécuter quand même**.
 - Rien ne s'ouvre : clic droit sur l'exe → **Propriétés** → **Débloquer**.
 
-Pour repartir de zéro : `Reinitialiser-MEM.cmd` (dans la release), à côté de l'exe.
+Pour repartir de zéro : `Reinitialiser-CBModTune.cmd` (dans la release), à côté de l'exe.
 </details>
 
 <details>

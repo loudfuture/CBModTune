@@ -6,7 +6,6 @@
 .nx-key { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 12px; }
 .nx-key label { color: var(--faint); font-size: 13px; }
 .nx-key input { flex: 1 1 220px; min-width: 0; max-width: 420px; background: var(--raise); border: 1px solid var(--line-2); border-radius: 4px; padding: 5px 8px; }
-.nx-facts { margin: 0 0 12px; padding-left: 18px; color: var(--muted); font-size: 13px; }
 .nx-actions { margin: 0 0 12px; }
 .nx-page code, .dl-page code { font-size: 12.5px; overflow-wrap: anywhere; }
 .notice b.ok { color: var(--ok); font-weight: 600; }

@@ -9,14 +9,14 @@
 //   cliquant « Mod Manager Download » sur le site de Nexus. On l'explique, on ne contourne rien.
 // La clé ne va jamais ailleurs qu'à l'API Nexus, n'est jamais écrite dans le profil ni dans le journal.
 // Elle est gardée dans localStorage sous « mem.nexus.v1 » (dans l'application : recopiée en clair dans le
-// stockage Neutralino du dossier de MEM). Pas de coffre de l'OS avec Neutralino.
+// stockage Neutralino du dossier de CBModTune). Pas de coffre de l'OS avec Neutralino.
 //
 // Ce fichier ne lit rien au chargement : tout est lu après le démarrage (le stockage de l'application
 // est remis en place avant boot).
 import { inLauncher, loadClient } from './updater.js';
 
 export const API_BASE = 'https://api.nexusmods.com';
-export const APP_NAME = 'MEM';
+export const APP_NAME = 'CBModTune';
 const APP_VERSION_FALLBACK = '0.1.0'; // version de package.json, pour le prototype web
 // Page officielle où chacun trouve sa clé personnelle (documentation de l'API v1).
 export const KEY_PAGE = 'https://www.nexusmods.com/users/myaccount?tab=api%20access';
@@ -27,9 +27,9 @@ const QUOTA_STORE = 'mem.nexus.quota.v1';
 
 export const TXT = {
   required: 'Pas de compte Nexus : ajoute ta clé dans Réglages.',
-  premium: 'Premium : MEM télécharge chaque fichier directement, en un clic, à pleine vitesse.',
+  premium: 'Premium : CBModTune télécharge chaque fichier directement, en un clic, à pleine vitesse.',
   free: 'Compte gratuit : Nexus ne donne pas de lien direct aux comptes gratuits. Pour chaque fichier, '
-    + 'tu cliques « Mod Manager Download » sur le site de Nexus, puis tu colles le lien dans MEM. '
+    + 'tu cliques « Mod Manager Download » sur le site de Nexus, puis tu colles le lien dans CBModTune. '
     + 'La vitesse est limitée par Nexus.',
   badKey: 'Cette clé ne marche pas. Vérifie que tu l\'as copiée en entier.',
   keyRefused: 'Nexus refuse ta clé. Vérifie-la dans Réglages.',
@@ -159,7 +159,7 @@ export function sanitizeFileName(name, fallback = 'fichier-nexus') {
     const ext = dot > 0 && s.length - dot <= 10 ? s.slice(dot) : '';
     s = s.slice(0, 120 - ext.length).replace(/[ .]+$/, '') + ext;
   }
-  // .part est réservé au fichier en cours ; MEM.exe est le seul programme que MEM peut relancer.
+  // .part est réservé au fichier en cours ; CBModTune.exe est le seul programme que CBModTune peut relancer.
   if (/\.part$/i.test(s) || /mem\.exe$/i.test(s)) s += '_';
   if (!s || RESERVED.test(s)) return fallback === name ? 'fichier-nexus' : sanitizeFileName(fallback, 'fichier-nexus');
   return s;
@@ -413,9 +413,11 @@ export function settingsView(extra = '') {
   const acc = nexusAccount();
   const a = account();
   const msgHtml = msg ? `<p class="notice ${msg.tone === 'bad' ? 'bad' : ''}" role="${msg.tone === 'bad' ? 'alert' : 'status'}" data-nx-msg><b class="${msg.tone}">${esc(msg.text)}</b></p>` : '<p data-nx-msg hidden></p>';
+  // La sécurité de la clé, en une ligne (le détail est dans l'info-bulle).
   const where = inLauncher()
-    ? 'Ta clé reste sur cet ordinateur, dans les données de MEM (dossier de MEM.exe). Elle y est écrite en clair : MEM ne sait pas encore utiliser le coffre-fort de Windows.'
+    ? 'Ta clé reste sur cet ordinateur, dans les données de CBModTune (dossier de CBModTune.exe), écrite en clair : CBModTune ne sait pas encore utiliser le coffre-fort de Windows.'
     : 'Ta clé reste dans ce navigateur, sur cet ordinateur, écrite en clair.';
+  const safety = `<p class="note nx-safe" title="${esc(`${where} Elle n'est pas dans le fichier du profil, ni dans l'historique. « Se déconnecter » l'efface de cet ordinateur.`)}">Ta clé reste sur cet ordinateur, écrite en clair, et n'est envoyée qu'à Nexus (api.nexusmods.com).</p>`;
   const account_ = acc.connected
     ? `<dl class="kv big">
         <dt>Compte</dt><dd><b data-nx-name>${esc(acc.name)}</b></dd>
@@ -433,29 +435,19 @@ export function settingsView(extra = '') {
         <li>Si tu n'as pas encore de clé, clique <b>« Request Api Key »</b> dans ce cadre. Ta clé apparaît : une longue suite de lettres et de chiffres.</li>
         <li>Copie toute la clé, colle-la ci-dessous, puis clique <b>« Vérifier »</b>. Ton nom et ton type de compte s'affichent.</li>
       </ol>
-      <p class="note nx-warn">Prends uniquement la clé du cadre « Personal API Key ». Les autres clés de la page (Vortex, Mod Organizer 2…) appartiennent à d'autres logiciels et ne marchent pas dans MEM.</p>
+      <p class="note nx-warn">Prends uniquement la clé du cadre « Personal API Key ». Les autres clés de la page (Vortex, Mod Organizer 2…) appartiennent à d'autres logiciels et ne marchent pas dans CBModTune.</p>
       <div class="nx-key">
         <label for="nx-key">Ta clé Nexus</label>
         <input type="password" id="nx-key" autocomplete="off" spellcheck="false" placeholder="Colle ta clé ici">
         <button class="btn small" data-nx-action="verify" ${busy ? 'disabled' : ''}>${busy ? 'Vérification…' : 'Vérifier'}</button>
-      </div>
-      <p class="note">${esc(TXT.premium)}<br>${esc(TXT.free)}</p>`;
+      </div>`;
   return `<div class="page nx-page">
-    <header class="mhead"><div><h1>Réglages</h1><p>Ce qui permet à MEM de télécharger les mods pour toi.</p></div></header>
+    <header class="mhead"><div><h1>Réglages</h1></div></header>
     <section class="sec nx-sec">
       <h2>Compte Nexus Mods <span>${acc.connected ? 'connecté' : 'pas connecté'}</span></h2>
-      <p class="intro">MEM télécharge les mods avec ton compte Nexus Mods. Il lui faut ta clé personnelle.</p>
       ${msgHtml}
       ${account_}
-      <p class="note" data-nx-quota>${esc(quotaLine())}</p>
-      <h2 class="h2b">Ta clé, en sécurité</h2>
-      <ul class="nx-facts">
-        <li>${esc(where)}</li>
-        <li>Elle n'est envoyée qu'à Nexus (api.nexusmods.com), jamais ailleurs.</li>
-        <li>Elle n'est pas dans le fichier du profil, ni dans l'historique.</li>
-        <li>« Se déconnecter » l'efface de cet ordinateur.</li>
-      </ul>
-      <p class="note">MEM est un outil personnel : Nexus accepte la clé personnelle pour ton propre usage. Pour le donner à d'autres joueurs, MEM devra d'abord être enregistré auprès de Nexus.</p>
+      ${safety}
     </section>
     ${extra}
   </div>`;

@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Télécharger MEM · Cyberpunk 2077</title>
+<title>Télécharger CBModTune · Cyberpunk 2077</title>
 <meta name="description" content="Le launcher qui choisit pour toi le meilleur combo de mods Cyberpunk 2077. Pour Windows 10 et 11.">
 <!-- Gabarit : scripts/build-web.sh garde les blocs « disponible » ou « absent »
-     selon que MEM.exe existe, le bloc « sources » si l'archive des sources existe,
+     selon que CBModTune.exe existe, le bloc « sources » si l'archive des sources existe,
      et remplace @VERSION@, @TAILLE@ et @SOURCES_TAILLE@.
      Les captures (../img/) sont produites par scripts/screens.mjs. -->
 <link rel="stylesheet" href="../landing.css">
@@ -14,18 +14,18 @@
 <body>
 <div class="wrap wide">
   <header class="top">
-    <a class="logo" href="../">MEM</a>
+    <a class="logo" href="../">CBModTune</a>
     <span class="game">Cyberpunk 2077</span>
   </header>
 
   <main class="pres">
     <section class="hero">
       <h1>Le launcher qui choisit pour toi le meilleur combo de mods Cyberpunk&nbsp;2077</h1>
-      <p class="lead">Tu dis ce que tu veux changer dans le jeu. MEM garde les mods qui vont bien ensemble, et il t'explique pourquoi il met les autres de côté.</p>
+      <p class="lead">Tu dis ce que tu veux changer dans le jeu. CBModTune garde les mods qui vont bien ensemble, et il t'explique pourquoi il met les autres de côté.</p>
 
       <!-- @disponible -->
       <div class="download" id="download" data-state="disponible">
-        <a class="btn" id="download-exe" href="MEM.exe" download="MEM.exe">Télécharger MEM.exe (@TAILLE@)</a>
+        <a class="btn" id="download-exe" href="CBModTune.exe" download="CBModTune.exe">Télécharger CBModTune.exe (@TAILLE@)</a>
         <p class="version">Version <strong id="version">@VERSION@</strong> · Windows 10 et 11, 64&nbsp;bits · un seul fichier, rien à dézipper · <a href="#premier-lancement">premier lancement</a></p>
       </div>
       <!-- /@disponible -->
@@ -36,7 +36,7 @@
       </div>
       <!-- /@absent -->
       <!-- @sources -->
-      <p class="sources"><a class="btn ghost" id="download-sources" href="MEM-sources.zip" download>Code source (zip, @SOURCES_TAILLE@)</a>
+      <p class="sources"><a class="btn ghost" id="download-sources" href="CBModTune-sources.zip" download>Code source (zip, @SOURCES_TAILLE@)</a>
         <span class="version">Le projet complet à jour (version <strong>@VERSION@</strong>)&nbsp;: application, moteur, catalogue, tests et docs, dont la fiche technique pour construire l'exe (<code>docs/fiche-technique-desktop.md</code>).</span></p>
       <!-- /@sources -->
     </section>
@@ -47,10 +47,10 @@
     </section>
 
     <section class="block">
-      <h2>MEM t'aide en 3 étapes</h2>
+      <h2>CBModTune t'aide en 3 étapes</h2>
       <ol class="howto">
         <li><strong>Choisis ce que tu veux changer.</strong> Plus de vie dans les rues, des combats plus durs, une plus belle image.</li>
-        <li><strong>MEM active le combo parfait.</strong> Il garde les meilleurs mods et met les autres sur OFF, en disant pourquoi&nbsp;: moins bon, doublon, remplacé ou ne marche pas.</li>
+        <li><strong>CBModTune active le combo parfait.</strong> Il garde les meilleurs mods et met les autres sur OFF, en disant pourquoi&nbsp;: moins bon, doublon, remplacé ou ne marche pas.</li>
         <li><strong>Installe.</strong> Un seul bouton montre tout ce qu'il faut installer, et ce qui bloque.</li>
       </ol>
     </section>
@@ -64,32 +64,32 @@
           <p>Gens et gangs, personnages, combat, véhicules… Chaque page montre ses mods, cochés ou non, et combien de points chacun fait gagner.</p>
           <p>À droite, «&nbsp;Ce qui change dans le jeu&nbsp;» compare avec le jeu de base, sur quatre niveaux&nbsp;: Rien, Basique, Boosté, Max.</p>
         </div>
-        <figure><a href="../img/launcher-module.png"><img src="../img/launcher-module.png" width="1200" height="750" alt="Écran d'un module de MEM : à gauche la liste des mods avec leurs points, à droite ce qui change dans le jeu par rapport au jeu de base."></a></figure>
+        <figure><a href="../img/launcher-module.png"><img src="../img/launcher-module.png" width="1200" height="750" alt="Écran d'un module de CBModTune : à gauche la liste des mods avec leurs points, à droite ce qui change dans le jeu par rapport au jeu de base."></a></figure>
       </div>
 
       <div class="feature flip">
         <div class="text">
           <h3>Des listes toutes prêtes</h3>
           <p>ESSENTIALS pour bien commencer, COMPLETE pour aller plus loin, Custom pour tout permettre.</p>
-          <p>Dans chaque liste, MEM n'allume que le meilleur combo. Le reste est visible, sur OFF, avec la raison.</p>
+          <p>Dans chaque liste, CBModTune n'allume que le meilleur combo. Le reste est visible, sur OFF, avec la raison.</p>
         </div>
-        <figure><a href="../img/launcher-presets.png"><img src="../img/launcher-presets.png" width="1200" height="750" loading="lazy" alt="Onglet Presets de MEM : les offres ESSENTIALS, COMPLETE et Custom, puis les mods ON et OFF de la liste choisie."></a></figure>
+        <figure><a href="../img/launcher-presets.png"><img src="../img/launcher-presets.png" width="1200" height="750" loading="lazy" alt="Onglet Presets de CBModTune : les offres ESSENTIALS, COMPLETE et Custom, puis les mods ON et OFF de la liste choisie."></a></figure>
       </div>
 
       <div class="feature">
         <div class="text">
           <h3>Une belle image, selon ta carte graphique</h3>
-          <p>Trois modes&nbsp;: Beau, Superbe et Spectaculaire. MEM regarde ta carte graphique et te conseille le bon.</p>
+          <p>Trois modes&nbsp;: Beau, Superbe et Spectaculaire. CBModTune regarde ta carte graphique et te conseille le bon.</p>
           <p>Pour chaque mod, tu vois ce qu'il rend plus beau et ce qu'il coûte en fluidité.</p>
         </div>
-        <figure><a href="../img/launcher-graphismes.png"><img src="../img/launcher-graphismes.png" width="1200" height="750" loading="lazy" alt="Écran Graphismes de MEM : les modes Beau, Superbe et Spectaculaire, les mods choisis et ce qui change à l'image."></a></figure>
+        <figure><a href="../img/launcher-graphismes.png"><img src="../img/launcher-graphismes.png" width="1200" height="750" loading="lazy" alt="Écran Graphismes de CBModTune : les modes Beau, Superbe et Spectaculaire, les mods choisis et ce qui change à l'image."></a></figure>
       </div>
     </section>
 
     <section class="block">
       <h2>Il dit quand il ne sait pas</h2>
       <ul class="plain say">
-        <li>Quand une information manque, MEM l'écrit au lieu de deviner.</li>
+        <li>Quand une information manque, CBModTune l'écrit au lieu de deviner.</li>
         <li>Il ne dit jamais que deux mods marchent ensemble sans preuve.</li>
         <li>Il te prévient quand deux mods se disputent, et il dit lequel passe avant l'autre.</li>
       </ul>
@@ -98,14 +98,15 @@
     <section class="block">
       <h2>Les mises à jour en un clic</h2>
       <p class="say">Pas besoin de revenir ici pour les mises à jour&nbsp;: le bouton Mettre à jour du launcher s'en occupe.</p>
+      <p class="say note">Tu as déjà <strong>MEM.exe</strong>, l'ancien nom de CBModTune&nbsp;? Clique sur Mettre à jour dedans&nbsp;: il devient CBModTune.exe, ton profil, ta clé Nexus et tes mods installés restent.</p>
     </section>
 
     <section class="block" id="installer">
-      <h2>Installer MEM en 3 étapes</h2>
+      <h2>Installer CBModTune en 3 étapes</h2>
       <div class="cols">
         <ol class="steps">
-          <li>Télécharge <strong>MEM.exe</strong>. C'est un seul fichier, il n'y a rien à dézipper.</li>
-          <li>Range-le dans un dossier à toi, par exemple <em>Documents\MEM</em>. Garde le nom <strong>MEM.exe</strong>&nbsp;: les mises à jour le remplacent.</li>
+          <li>Télécharge <strong>CBModTune.exe</strong>. C'est un seul fichier, il n'y a rien à dézipper.</li>
+          <li>Range-le dans un dossier à toi, par exemple <em>Documents\CBModTune</em>. Garde le nom <strong>CBModTune.exe</strong>&nbsp;: les mises à jour le remplacent.</li>
           <li>Double-clique dessus. La première fois, Windows peut te bloquer&nbsp;: voir juste en dessous.</li>
         </ol>
         <div>
@@ -117,10 +118,10 @@
         </div>
       </div>
       <!-- @disponible -->
-      <p class="again"><a class="btn" href="MEM.exe" download="MEM.exe">Télécharger MEM.exe (@TAILLE@)</a></p>
+      <p class="again"><a class="btn" href="CBModTune.exe" download="CBModTune.exe">Télécharger CBModTune.exe (@TAILLE@)</a></p>
       <!-- /@disponible -->
       <!-- @sources -->
-      <p class="again"><a class="btn ghost" href="MEM-sources.zip" download>Code source (zip, @SOURCES_TAILLE@)</a></p>
+      <p class="again"><a class="btn ghost" href="CBModTune-sources.zip" download>Code source (zip, @SOURCES_TAILLE@)</a></p>
       <!-- /@sources -->
       <!-- @absent -->
       <p class="again absent">Pas encore disponible</p>
@@ -129,13 +130,13 @@
 
     <section class="block" id="premier-lancement">
       <h2>Premier lancement&nbsp;: passer les avertissements</h2>
-      <p class="say">MEM n'est pas encore signé par un éditeur connu de Microsoft. Ton navigateur et Windows te demandent donc de confirmer, <strong>une seule fois</strong>. Ensuite, MEM s'ouvre normalement.</p>
+      <p class="say">CBModTune n'est pas encore signé par un éditeur connu de Microsoft. Ton navigateur et Windows te demandent donc de confirmer, <strong>une seule fois</strong>. Ensuite, CBModTune s'ouvre normalement.</p>
       <div class="cols">
         <div>
           <h3>1. Dans le navigateur</h3>
           <ol class="steps">
-            <li>Si Edge ou Chrome dit que <em>MEM.exe n'est pas souvent téléchargé</em>, ouvre la liste des téléchargements.</li>
-            <li>Clique sur les trois points à côté de MEM.exe, puis sur <strong>Conserver</strong>.</li>
+            <li>Si Edge ou Chrome dit que <em>CBModTune.exe n'est pas souvent téléchargé</em>, ouvre la liste des téléchargements.</li>
+            <li>Clique sur les trois points à côté de CBModTune.exe, puis sur <strong>Conserver</strong>.</li>
             <li>Si on te le redemande, clique sur <strong>Conserver quand même</strong>.</li>
           </ol>
         </div>
@@ -144,19 +145,19 @@
           <ol class="steps">
             <li>Si une fenêtre bleue dit <em>Windows a protégé votre ordinateur</em>, clique sur <strong>Informations complémentaires</strong>.</li>
             <li>Clique sur <strong>Exécuter quand même</strong>.</li>
-            <li>C'est fait. Les fois suivantes, MEM s'ouvre directement.</li>
+            <li>C'est fait. Les fois suivantes, CBModTune s'ouvre directement.</li>
           </ol>
         </div>
       </div>
-      <p class="say note">Si rien ne s'ouvre, Windows a peut-être bloqué le fichier&nbsp;: clic droit sur MEM.exe, <strong>Propriétés</strong>, coche <strong>Débloquer</strong> en bas, puis <strong>OK</strong>.</p>
+      <p class="say note">Si rien ne s'ouvre, Windows a peut-être bloqué le fichier&nbsp;: clic droit sur CBModTune.exe, <strong>Propriétés</strong>, coche <strong>Débloquer</strong> en bas, puis <strong>OK</strong>.</p>
       <!-- @disponible -->
-      <p class="say note" id="remise-a-zero">Pour revoir MEM comme la toute première fois&nbsp;: pose <a href="Reinitialiser-MEM.cmd" download>Reinitialiser-MEM.cmd</a> à côté de MEM.exe, ferme MEM, double-clique dessus. Il montre ce qu'il va effacer (ton profil et le cache, dans le dossier de MEM) et te demande O ou N. Il ne touche ni au jeu, ni à MEM.exe.</p>
+      <p class="say note" id="remise-a-zero">Pour revoir CBModTune comme la toute première fois&nbsp;: pose <a href="Reinitialiser-CBModTune.cmd" download>Reinitialiser-CBModTune.cmd</a> à côté de CBModTune.exe, ferme CBModTune, double-clique dessus. Il montre ce qu'il va effacer (ton profil et le cache, dans le dossier de CBModTune) et te demande O ou N. Il ne touche ni au jeu, ni à CBModTune.exe.</p>
       <!-- /@disponible -->
     </section>
 
     <section class="block honest">
       <h2>À savoir</h2>
-      <p class="say">Les notes et les compatibilités sont calculées par MEM et ne sont pas encore vérifiées sur chaque version du jeu. Avant d'installer, MEM te montre ce qui sera copié, et où.</p>
+      <p class="say">Les notes et les compatibilités sont calculées par CBModTune et ne sont pas encore vérifiées sur chaque version du jeu. Après chaque installation, CBModTune te montre ce qui a été copié, et où.</p>
     </section>
   </main>
 

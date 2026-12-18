@@ -1,4 +1,4 @@
-# MEM : fiche technique complète, pour construire l'application de bureau (exe Windows)
+# CBModTune : fiche technique complète, pour construire l'application de bureau (exe Windows)
 
 **Destinataire :** un LLM développeur qui reprend le projet pour en faire le vrai launcher de bureau.
 **Date :** 18/12/2026. **État du dépôt décrit :** commit `5a24341` et suivants, branche `main`.
@@ -21,14 +21,14 @@ En cas de doute entre ce fichier et le §20 de la spec, **le §20 gagne** (c'est
 
 ## 1. Le produit en 30 secondes
 
-MEM (Mod Experience Manager) est un launcher de mods pour **Cyberpunk 2077** qui **choisit à la place du
+CBModTune (anciennement MEM, Mod Experience Manager ; renommé le 18/12/2026, spec §20 point 35) est un launcher de mods pour **Cyberpunk 2077** qui **choisit à la place du
 joueur le meilleur combo de mods** pour l'expérience qu'il veut. Le joueur ne parcourt plus des centaines de
-fiches : il choisit ce qu'il veut changer (des « modules » : gens et gangs, combat, graphismes…), et MEM :
+fiches : il choisit ce qu'il veut changer (des « modules » : gens et gangs, combat, graphismes…), et CBModTune :
 
 1. garde les mods qui vont bien ensemble et apportent vraiment quelque chose ;
 2. met les autres sur **OFF en disant pourquoi** (moins bon, doublon, remplacé, ne marche pas) ;
 3. montre ce que le jeu devient par rapport au **jeu de base** (Delta Stats) ;
-4. installe le tout (dans MEM.exe depuis le 18/12/2026 : copie réelle avec sauvegarde, manifeste et désinstallation ;
+4. installe le tout (dans CBModTune.exe depuis le 18/12/2026 : copie réelle avec sauvegarde, manifeste et désinstallation ;
    le navigateur n'installe rien).
 
 Principe directeur (spec §19) : *ne pas aider le joueur à collectionner des mods, l'aider à construire,
@@ -97,17 +97,18 @@ Commandes : `npm test` (moteur, obligatoire avant chaque commit), `npm run test:
 C'est **le même `site/`** affiché dans une fenêtre native WebView2, plus la mise à jour en un clic. Il
 **n'installe aucun mod**. Détails complets : `docs/launcher.md`. Résumé :
 
-- Un seul fichier `MEM.exe` (~3,1 Mo, ressources intégrées), téléchargé directement, rien à dézipper.
+- Un seul fichier `CBModTune.exe` (~3,1 Mo, ressources intégrées), téléchargé directement, rien à dézipper.
   (Les premières versions étaient un zip `MEM.exe` + `resources.neu` ; elles se mettent encore à jour.)
 - Serveur local `127.0.0.1` sur un port libre différent à chaque lancement (correctif NE_CL_IVCTOKN), profil gardé
   par `site/js/persist.js` dans `Neutralino.storage` ; fenêtre 1440×900 (min 900×600), liens externes dans le navigateur.
-- Droits natifs minimaux : `app.exit`, `os.execCommand` (seulement `*MEM.exe`), `net.request`,
-  `filesystem.remove`, écriture **uniquement** de `MEM.exe`, `MEM.exe.new`, `MEM.exe.old`, `resources.neu`,
+- Droits natifs minimaux : `app.exit`, `os.execCommand` (seulement `*CBModTune.exe` et `*MEM.exe`), `net.request`,
+  `filesystem.remove`, écriture **uniquement** de `CBModTune.exe`, `CBModTune.exe.new`, `CBModTune.exe.old`, `resources.neu`,
   `resources.neu.new` dans le dossier de l'exe. `tokenSecurity: one-time`.
 - Mise à jour : lit `http://100.117.232.60:8328/update/manifest.json`, compare à `NL_APPVERSION`, télécharge
-  `MEM.exe.b64`, vérifie **taille + SHA-256**, écrit `MEM.exe.new`, renomme l'exe en cours en `MEM.exe.old`
+  `CBModTune.exe.b64`, vérifie **taille + SHA-256**, écrit `CBModTune.exe.new`, renomme l'exe en cours en `CBModTune.exe.old`
   (Windows permet de renommer un programme qui tourne), met le nouveau à sa place, relance ; `.old` est effacé
-  au lancement suivant. Le fichier doit s'appeler `MEM.exe`.
+  au lancement suivant. Noms acceptés : `CBModTune.exe` et l'ancien `MEM.exe`, qui se renomme seul en `CBModTune.exe`
+  au démarrage (`docs/launcher.md` « Renommage en CBModTune »).
 - Version = `<package.json version>+<commit court>` (ex. `0.1.0+5a24341`).
 - **Jamais testé sur un vrai Windows** (construit et vérifié depuis Linux avec le binaire Linux de la même
   version). Premier lancement réel, WebView2, relance par `cmd.exe` et reprise du port : à vérifier.
@@ -118,8 +119,8 @@ C'est **le même `site/`** affiché dans une fenêtre native WebView2, plus la m
 |---|---|
 | `/` | accueil : « Télécharger le launcher » (plus de version navigateur depuis le 18/12/2026) |
 | `/download/` | page de présentation et de téléchargement (captures réelles) |
-| `/download/` (fichiers) | `MEM.exe`, `MEM-sources.zip` (code source du commit publié) |
-| `/update/` | `manifest.json`, `MEM.exe.b64`, `resources.neu`, `resources.neu.b64` |
+| `/download/` (fichiers) | `CBModTune.exe`, `CBModTune-sources.zip` (code source du commit publié) |
+| `/update/` | `manifest.json`, `CBModTune.exe.b64` (+ `MEM.exe.b64`, même fichier), `resources.neu`, `resources.neu.b64` |
 
 Piège connu : nginx a `try_files … /index.html` → une adresse absente renvoie **l'accueil en HTML avec un
 code 200**, jamais un 404. Tout client doit traiter « pas du JSON / pas de `version` » comme « vérification
@@ -136,7 +137,7 @@ rediscutent pas sans lui ; (T) sont des choix techniques de l'équipe, révisabl
 
 | Décision | Pourquoi |
 |---|---|
-| (U) Modules d'expérience au lieu d'une liste de mods (spec §1) | Le problème est la **décision**, pas la gestion de fichiers. Les gestionnaires existants listent des fichiers ; MEM part de ce que le joueur veut vivre. |
+| (U) Modules d'expérience au lieu d'une liste de mods (spec §1) | Le problème est la **décision**, pas la gestion de fichiers. Les gestionnaires existants listent des fichiers ; CBModTune part de ce que le joueur veut vivre. |
 | (U) Thème sombre, plat, sobre ; pas de néon, ni d'image Cyberpunk, ni de cartes ombrées, ni d'icônes décoratives, ni de pastilles (spec §3, §20 pt 7) | L'utilisateur a jugé les premières versions « très IA » (cartes, icônes, tuiles, pastilles). Ce qui compte : lire et décider vite. |
 | (U) Couleurs à sens fixe : vert = gain, ambre = réserve, rouge = conflit, gris = inchangé/écarté, **bleu = sélection active**, magenta = seulement le bouton d'action principal ; **toujours un mot avec la couleur** | Accessibilité (daltonisme) et cohérence : une couleur ne doit jamais être la seule information. |
 | (U) **Référence unique : le jeu de base (vanilla)**, trait blanc sur chaque barre, texte « Jeu de base : X → avec tes mods : Y » partout (§20 pt 2, 17) | Une seule base de comparaison évite la confusion « par rapport à quoi ? ». L'utilisateur l'a exigé « peu importe où ». |
@@ -203,7 +204,7 @@ Ordre conseillé = ordre des sections. Chaque étape se termine par des tests et
 - Version du jeu : version de fichier de `bin\x64\Cyberpunk2077.exe`, ramenée à un build du catalogue
   (`game.builds`, aujourd'hui `2.5`, `2.1`). Build inconnu → le dire, ne rien bloquer en silence.
 - Inventaire en lecture seule des dossiers de mods connus (voir 4.5) pour signaler les **mods étrangers**
-  (installés hors MEM). Ne jamais les toucher.
+  (installés hors CBModTune). Ne jamais les toucher.
 - Verrouiller toute écriture si le jeu tourne (spec §14).
 
 ### 4.3 Résolveur de dépendances (générique, piloté par les données)
@@ -240,10 +241,10 @@ Spec §20 point 21 (a). À ajouter au moteur (pur, testé), pas au code natif :
   Annuler / Réessayer, Tout télécharger, quota) : `site/js/nexus.js`, `site/js/downloads.js` ;
 - API officielle v1 avec la clé de l'utilisateur (`users/validate.json`, `files.json`, `download_link.json`),
   en-têtes `Application-Name` / `Application-Version`, quotas `X-RL-*` lus, affichés et respectés, un appel par clic ;
-- premium : lien direct de l'API ; gratuit : lien `nxm://` du bouton « Mod Manager Download » **collé** dans MEM
+- premium : lien direct de l'API ; gratuit : lien `nxm://` du bouton « Mod Manager Download » **collé** dans CBModTune
   (`key` et `expires` transmis à l'API), rien n'est contourné ;
 - dans l'exe, curl.exe de Windows (commande fixe, demande sur l'entrée standard, https seulement) écrit dans
-  `<dossier de MEM.exe>/downloads/`, jamais dans le jeu ; taille vérifiée (Nexus ne donne pas d'empreinte dans la
+  `<dossier de CBModTune.exe>/downloads/`, jamais dans le jeu ; taille vérifiée (Nexus ne donne pas d'empreinte dans la
   liste des fichiers) ; dans le navigateur, un lien que le navigateur télécharge ;
 - fonctions prêtes pour la fenêtre d'installation : `nexusAccount()` → `{ connected, premium, name }` et
   `nexusRequiredMessage()` (erreur rouge « Pas de compte Nexus »). La liste à télécharger est générique
@@ -254,7 +255,7 @@ Reste à faire pour le vrai launcher :
 - **Coffre de l'OS** pour la clé (spec §14) : aujourd'hui elle est en clair dans le stockage de l'application
   (Neutralino n'a pas d'accès au Gestionnaire d'identifiants de Windows).
 - **Gestionnaire du protocole `nxm`** et **instance unique** (un lien cliqué sur Nexus arrive dans la fenêtre
-  ouverte) : pas fait avec Neutralino (il faudrait autoriser `reg.exe` et lancer un second MEM à chaque clic),
+  ouverte) : pas fait avec Neutralino (il faudrait autoriser `reg.exe` et lancer un second CBModTune à chaque clic),
   à faire avec Tauri 2 (§5.1) qui fournit les deux.
 - **Diffusion publique** : enregistrer l'application auprès de Nexus (`support@nexusmods.com`, version d'essai,
   nom, description, logo) puis utiliser leur **SSO** au lieu de la clé personnelle (interdite dans une application
@@ -274,13 +275,13 @@ d'après les choix d'installation (`defaultFileChoice`) ; détail des erreurs de
 
 - dossier du jeu dans Réglages (sélecteur, emplacements GOG / Steam / Epic courants, vérification de
   `bin\x64\Cyberpunk2077.exe`, clé `mem.game.v1`) ;
-- archives ouvertes par `tar.exe` de Windows (7-Zip en second choix) dans `<MEM>/staging/` ; racine du mod détectée
+- archives ouvertes par `tar.exe` de Windows (7-Zip en second choix) dans `<CBModTune>/staging/` ; racine du mod détectée
   d'après les dossiers connus (`archive`, `bin`, `r6`, `red4ext`, `engine`, `mods`) ou `.archive` seuls →
   `archive/pc/mod/` ; variantes, FOMOD, formes inconnues et chemins dangereux refusés et dits
   (`site/js/install-core.js`, pur et testé) ;
 - un clic sur Installer : téléchargement de ce qui manque, préparation, retrait de ce qui n'est plus choisi, copie,
   sans confirmation (fenêtre seulement s'il y a un problème, §20 point 32) ; ordre outils → mods → parties ; sauvegarde de tout
-  fichier remplacé (`<MEM>/backups/<date>/`), manifeste écrit avant la copie (`<MEM>/installs/`) ; jeu fermé exigé ;
+  fichier remplacé (`<CBModTune>/backups/<date>/`), manifeste écrit avant la copie (`<CBModTune>/installs/`) ; jeu fermé exigé ;
   arrêt et remise en état à la première erreur ;
 - récap réel (où a été copié quoi, dépendances présentes ou manquantes en rouge, choix) ; `profile.installed` =
   ce que les manifestes disent ; « Désinstaller » par mod et « Tout annuler » rendent l'état exact d'avant (un
@@ -288,7 +289,7 @@ d'après les choix d'installation (`defaultFileChoice`) ; détail des erreurs de
   fichiers).
 
 Reste à faire : FOMOD (aujourd'hui refusé), outils hors du jeu (non installés), empreintes dans le manifeste (taille
-et date seulement), vérification des outils déjà présents hors de MEM (seuls ceux installés par MEM comptent),
+et date seulement), vérification des outils déjà présents hors de CBModTune (seuls ceux installés par CBModTune comptent),
 Vanilla (§4.6) par les manifestes, essais sur un vrai Windows (tar.exe, tasklist.exe, 7-Zip, sélecteur de dossier,
 fichiers en lecture seule ou ouverts) et avec de vraies archives de Nexus.
 
@@ -328,7 +329,7 @@ Constat (§20 pt 24) : décocher « lancer avec les mods » dans GOG Galaxy ou l
 **REDmod** (`-modded`). Les archives de `archive/pc/mod`, CET, RED4ext, redscript, TweakXL/ArchiveXL,
 ReShade et les réglages modifiés se chargent quand même.
 
-Donc dans l'exe : choisir **Vanilla** = retirer de façon réversible **tous les fichiers gérés par MEM** (grâce
+Donc dans l'exe : choisir **Vanilla** = retirer de façon réversible **tous les fichiers gérés par CBModTune** (grâce
 au manifeste) puis lancer le jeu ; revenir à un preset = les redéployer. Si des mods étrangers sont présents,
 le dire clairement : « Vanilla » n'est alors pas complet. Ne pas tenter de système de fichiers virtuel
 (complexe et fragile) sans accord.
@@ -411,7 +412,7 @@ dossier puis page GitHub mais du VPS ». Or toute la mise à jour de cet essai p
 releases), sa construction n'est possible que sous Windows (pas de publication depuis le VPS), et l'exe Neutralino
 publié fait déjà la mise à jour automatique depuis le VPS, avec le canal dev du PC du développeur.
 Repris de cette session : correctifs des tests sous Windows (favicon, débordement du nom de carte graphique,
-Chrome/Edge trouvés par le banc), test des fins de ligne, `.gitattributes`, et `Reinitialiser-MEM.cmd` adapté à
+Chrome/Edge trouvés par le banc), test des fins de ligne, `.gitattributes`, et `Reinitialiser-MEM.cmd` (aujourd'hui `Reinitialiser-CBModTune.cmd`) adapté à
 Neutralino. Si l'on passe un jour à Tauri, repartir de cet essai, mais avec la mise à jour depuis le VPS.
 
 ### 5.2 Alternatives écartées ou possibles

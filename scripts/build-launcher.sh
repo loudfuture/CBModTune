@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 #
-# build-launcher.sh : construit le launcher Windows de MEM (Neutralinojs), voir docs/launcher.md.
+# build-launcher.sh : construit le launcher Windows de CBModTune (anciennement MEM, Neutralinojs), voir docs/launcher.md.
 #
 # Produit dans dist/launcher/ :
-#   MEM.exe                   l'application en UN SEUL fichier (ressources intégrées), Windows 10/11 x64
-#   MEM.exe.b64               le même en base64 (téléchargé par le bouton Mettre à jour de MEM.exe)
+#   CBModTune.exe             l'application en UN SEUL fichier (ressources intégrées), Windows 10/11 x64
+#   CBModTune.exe.b64         le même en base64 (téléchargé par le bouton Mettre à jour)
+#   MEM.exe.b64               copie identique, sous l'ancien nom (anciens clients ; le manifeste pointe vers
+#                             CBModTune.exe.b64, voir docs/launcher.md « Renommage en CBModTune »)
 #   resources.neu(.b64)       les ressources seules : mise à jour des anciennes installations en zip
 #   manifest.json             manifeste de mise à jour (+ tailles et empreintes SHA-256 dans data)
 #
@@ -13,6 +15,7 @@
 # la construction se fait sur une copie dans build/launcher/.
 #
 # Canal dev (bouton « Mettre à jour (dev) », visible seulement sur le PC du développeur, docs/launcher.md) :
+#   (les variables MEM_* gardent l'ancien nom : ce sont des noms internes)
 #   MEM_CHANNEL=dev  construit l'état ACTUEL du dossier (même non commité) dans dist/launcher-dev/,
 #                    version <version>+<commit>-dev.<horodatage>, fichiers servis sous /update/dev/.
 #                    L'exe garde le manifeste normal (/update/manifest.json) pour son bouton « Mettre à jour ».
@@ -90,9 +93,9 @@ JS
 
 # 3. Construction Neutralino, deux fois :
 #    a) normale : resources.neu seul, pour mettre à jour les anciennes installations (zip MEM.exe + resources.neu) ;
-#    b) --embed-resources : MEM.exe autonome, ressources intégrées dans l'exe (Neutralino lit alors
+#    b) --embed-resources : CBModTune.exe autonome, ressources intégrées dans l'exe (Neutralino lit alors
 #       uniquement ses ressources intégrées : sa mise à jour remplace l'exe entier, voir docs/launcher.md).
-BUILT="$STAGE/dist/MEM"
+BUILT="$STAGE/dist/CBModTune"
 rm -rf "$OUT"
 mkdir -p "$OUT"
 echo "== neu build (ressources seules)"
@@ -101,12 +104,13 @@ echo "== neu build (ressources seules)"
 cp "$BUILT/resources.neu" "$OUT/resources.neu"
 echo "== neu build --embed-resources (exe unique)"
 ( cd "$STAGE" && neu build --embed-resources )
-[ -f "$BUILT/MEM-win_x64.exe" ] || { echo "neu build --embed-resources n'a pas produit MEM-win_x64.exe" >&2; exit 1; }
-cp "$BUILT/MEM-win_x64.exe" "$OUT/MEM.exe"
+[ -f "$BUILT/CBModTune-win_x64.exe" ] || { echo "neu build --embed-resources n'a pas produit CBModTune-win_x64.exe" >&2; exit 1; }
+cp "$BUILT/CBModTune-win_x64.exe" "$OUT/CBModTune.exe"
 # Binaire Linux de la même construction : sert seulement aux essais (mêmes ressources intégrées).
-[ -f "$BUILT/MEM-linux_x64" ] && cp "$BUILT/MEM-linux_x64" "$STAGE/MEM-linux_x64-embedded"
+[ -f "$BUILT/CBModTune-linux_x64" ] && cp "$BUILT/CBModTune-linux_x64" "$STAGE/CBModTune-linux_x64-embedded"
 base64 -w0 "$OUT/resources.neu" > "$OUT/resources.neu.b64"
-base64 -w0 "$OUT/MEM.exe" > "$OUT/MEM.exe.b64"
+base64 -w0 "$OUT/CBModTune.exe" > "$OUT/CBModTune.exe.b64"
+cp "$OUT/CBModTune.exe.b64" "$OUT/MEM.exe.b64"   # ancien nom : même fichier, pour les anciens clients
 
 node - "$OUT" "$VERSION" "$FILES_BASE" <<'JS'
 const fs = require('fs');
@@ -114,10 +118,11 @@ const crypto = require('crypto');
 const [out, version, base] = process.argv.slice(2);
 const conf = JSON.parse(fs.readFileSync('neutralino.config.json', 'utf8'));
 const res = fs.readFileSync(`${out}/resources.neu`);
-const exe = fs.readFileSync(`${out}/MEM.exe`);
+const exe = fs.readFileSync(`${out}/CBModTune.exe`);
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 // sha256 / size / resourcesBase64URL : ressources seules (anciennes installations en zip, mode bundle).
-// exe : l'exe autonome (mode embedded), remplacé en entier par le bouton Mettre à jour.
+// exe : l'exe autonome (mode embedded), remplacé en entier par le bouton Mettre à jour. Les anciens clients (MEM.exe)
+// lisent aussi ce champ et écrivent le fichier sous MEM.exe ; le nouveau code se renomme alors en CBModTune.exe.
 const manifest = {
   applicationId: conf.applicationId,
   version,
@@ -126,8 +131,8 @@ const manifest = {
     sha256: sha(res),
     size: res.length,
     resourcesBase64URL: `${base}/resources.neu.b64`,
-    exe: { name: 'MEM.exe', sha256: sha(exe), size: exe.length, base64URL: `${base}/MEM.exe.b64` },
-    download: 'MEM.exe',
+    exe: { name: 'CBModTune.exe', sha256: sha(exe), size: exe.length, base64URL: `${base}/CBModTune.exe.b64` },
+    download: 'CBModTune.exe',
   },
 };
 fs.writeFileSync(`${out}/manifest.json`, JSON.stringify(manifest, null, 2) + '\n');

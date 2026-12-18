@@ -1,4 +1,4 @@
-// Barre d'action : écart entre les choix de MEM et le jeu, libellés, plan d'un clic sur Installer, commande Jouer.
+// Barre d'action : écart entre les choix de CBModTune et le jeu, libellés, plan d'un clic sur Installer, commande Jouer.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pendingChanges, actionState, syncPlan, keepFailedReinstalls, playCommand, PLAY_TXT } from '../site/js/sync-core.js';

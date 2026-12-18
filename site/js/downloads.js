@@ -6,10 +6,10 @@
 // optionnels, divers…), cochables : le dernier fichier principal est coché par défaut, plus les optionnels qui
 // portent le nom d'un choix d'installation. Chaque fichier coché est téléchargé, avec son propre état.
 //
-// - Premium : l'API donne le lien, MEM télécharge.
+// - Premium : l'API donne le lien, CBModTune télécharge.
 // - Compte gratuit : « Ouvrir sur Nexus », l'utilisateur clique « Mod Manager Download » pour chaque fichier,
-//   colle le lien nxm:// ici ; MEM demande alors le lien à l'API avec la clé du lien nxm (seule voie permise).
-// - Dans l'application : curl (programme de Windows) écrit dans <dossier de MEM.exe>/downloads/ ; taille vérifiée.
+//   colle le lien nxm:// ici ; CBModTune demande alors le lien à l'API avec la clé du lien nxm (seule voie permise).
+// - Dans l'application : curl (programme de Windows) écrit dans <dossier de CBModTune.exe>/downloads/ ; taille vérifiée.
 //   Dans le navigateur : un lien que le navigateur télécharge lui-même.
 // Une seule demande à la fois (file d'attente), chaque demande part d'un clic.
 import { inLauncher, loadClient } from './updater.js';
@@ -101,7 +101,7 @@ export function curlErrorText(code, done, stderr = '') {
     return `Le serveur de Nexus a refusé le fichier (code ${h || 'inconnu'}).`;
   }
   if ([5, 6, 7, 28, 35, 52, 55, 56].includes(code)) return 'La connexion s\'est coupée pendant le téléchargement. Réessaie.';
-  if (code === 23) return 'MEM n\'a pas pu écrire le fichier dans son dossier downloads.';
+  if (code === 23) return 'CBModTune n\'a pas pu écrire le fichier dans son dossier downloads.';
   if (code === 63) return 'Le fichier est plus gros que ce que Nexus annonçait. Il a été effacé.';
   if (code === 1) return 'Le lien n\'est pas sûr (pas en https). Rien n\'a été téléchargé.';
   return `Le téléchargement a échoué (code ${code}). Réessaie.`;
@@ -233,7 +233,7 @@ export function downloadedFor(item) {
 export const downloadsBusy = () => working || queue.length > 0;
 
 // Ce que l'utilisateur a choisi pour chaque élément : les fichiers cochés (identifiants Nexus), avec leur catégorie ;
-// files = null si la liste des fichiers n'est pas encore connue (MEM prendra le fichier principal).
+// files = null si la liste des fichiers n'est pas encore connue (CBModTune prendra le fichier principal).
 // [{ key, kind, label, nexusId, files: number[] | null, categories: { id: 'MAIN'… } }] — sert à la barre d'action.
 export function desiredFiles(items) {
   loadDone();
@@ -394,11 +394,15 @@ function buttons(r) {
 function rowHtml(r) {
   const it = r.item;
   statusOf(r);
-  const parent = Array.isArray(it.parent) ? it.parent.join(', ') : it.parent;
+  // Un seul mod : son nom ; plusieurs : leur nombre, la liste en info-bulle.
+  const parents = Array.isArray(it.parent) ? it.parent : it.parent ? [it.parent] : [];
+  const parentHtml = !parents.length ? ''
+    : parents.length === 1 ? `<span class="dl-for">Outil nécessaire pour ${esc(parents[0])}</span>`
+    : `<span class="dl-for" title="${attr(parents.join(', '))}">Outil nécessaire pour ${parents.length} mods</span>`;
   const choices = opts.choicesHtml(it) ?? ''; // choix d'installation du mod : sous sa ligne, au-dessus de ses fichiers
   return `<div class="dl-row" data-dl-row="${attr(r.key)}" data-dl-status="${r.status}">
     <div class="dl-main">
-      <div class="dl-name"><b>${esc(it.label)}</b>${it.nexusId ? ` <span class="faint">Nexus n°${it.nexusId}</span>` : ''}${parent ? `<span class="dl-for">Outil nécessaire pour ${esc(parent)}</span>` : ''}</div>
+      <div class="dl-name"><b>${esc(it.label)}</b>${it.nexusId ? ` <span class="faint">Nexus n°${it.nexusId}</span>` : ''}${parentHtml}</div>
       ${choices ? '' : filesHtml(r)}
     </div>
     <div class="dl-state" data-dl-state>${stateHtml(r)}</div>
@@ -444,9 +448,8 @@ export function downloadsView() {
   const items = allItems();
   const list = items.map((it) => rowHtml(rowFor(it))).join('');
   const dir = downloadDir();
-  const tools = items.filter((i) => i.kind !== 'mod').length;
   return `<div class="page dl-page">
-    <header class="mhead"><div><h1>Téléchargements</h1><p>Une ligne par mod de ta sélection${tools ? ' et par outil dont ils ont besoin' : ''}, avec ses fichiers.</p></div>
+    <header class="mhead"><div><h1>Téléchargements</h1></div>
       <div class="actions-group"><button class="btn primary" data-dl-action="all">Tout télécharger</button></div></header>
     <div data-dl-banner>${bannerHtml()}</div>
     <dl class="kv dl-facts">
@@ -454,7 +457,6 @@ export function downloadsView() {
       <dt>Dossier</dt><dd>${dir ? `<code>${esc(showPath(dir))}</code>` : 'le dossier Téléchargements de ton navigateur'}</dd>
       <dt>Quota</dt><dd data-dl-quota>${esc(quotaLine().replace(/^Demandes restantes chez Nexus : /, ''))}</dd>
     </dl>
-    <p class="note">Les fichiers restent dans ce dossier : rien n'est copié dans le jeu tant que tu ne cliques pas « Installer ».${inLauncher() ? '' : ' Dans le navigateur, MEM prépare les liens ; le téléchargement suivi ligne par ligne et l\'installation sont dans l\'application MEM.exe.'}</p>
     ${pasteHtml()}
     <div class="dl-list" data-dl-list>${list || '<p class="empty">Ta sélection est vide : coche des mods pour les voir ici.</p>'}</div>
     ${opts.extraHtml()}
@@ -649,7 +651,7 @@ async function curlDownload(r, fileId, url) {
   f.procId = null;
   const info = parseCurlDone(res.out);
   const removePart = async () => { try { await N.filesystem.remove(part); } catch { /* absent */ } };
-  if (code === -1) throw new NexusError(`MEM n'a pas pu lancer le téléchargement (programme curl refusé ou absent). (Détail : ${res.err || 'aucun'})`);
+  if (code === -1) throw new NexusError(`CBModTune n'a pas pu lancer le téléchargement (programme curl refusé ou absent). (Détail : ${res.err || 'aucun'})`);
   if (f.cancelled) { await removePart(); f.status = 'cancelled'; return; }
   if (code !== 0 || !info || info.http < 200 || info.http >= 300) {
     await removePart();
@@ -662,7 +664,7 @@ async function curlDownload(r, fileId, url) {
   try { await N.filesystem.remove(final); } catch { /* pas d'ancien fichier */ }
   try { await N.filesystem.move(part, final); } catch {
     await removePart();
-    throw new NexusError('MEM n\'a pas pu ranger le fichier dans son dossier downloads.');
+    throw new NexusError('CBModTune n\'a pas pu ranger le fichier dans son dossier downloads.');
   }
   const at = new Date().toISOString();
   Object.assign(f, { status: 'done', path: final, progress: 100, doneAt: at });
@@ -711,7 +713,7 @@ async function showFiles(key) {
 function useNxm(text) {
   const link = parseNxm(text);
   if (link.error) { pasteMsg = { tone: 'bad', text: link.error }; refreshHead(); return; }
-  if (link.game !== opts.game) { pasteMsg = { tone: 'bad', text: `Ce lien est pour un autre jeu (${link.game}). MEM ne gère que ${opts.game}.` }; refreshHead(); return; }
+  if (link.game !== opts.game) { pasteMsg = { tone: 'bad', text: `Ce lien est pour un autre jeu (${link.game}). CBModTune ne gère que ${opts.game}.` }; refreshHead(); return; }
   if (nxmExpired(link)) { pasteMsg = { tone: 'bad', text: TXT.linkExpired }; refreshHead(); return; }
   let item = allItems().find((i) => i.nexusId === link.modId);
   if (!item) {
@@ -755,7 +757,7 @@ export function initDownloads(o) {
       const items = allItems().map(rowFor).filter((r) => r.item.nexusId && !BUSY.has(r.status) && r.status !== 'listing' && r.status !== 'done');
       const acc = nexusAccount();
       banner = items.length
-        ? (acc.premium ? null : { tone: 'warn', text: 'Compte gratuit : MEM lit la liste des fichiers, puis il faut ouvrir chaque fichier sur Nexus (« Mod Manager Download ») et coller le lien ici.' })
+        ? (acc.premium ? null : { tone: 'warn', text: 'Compte gratuit : CBModTune lit la liste des fichiers, puis il faut ouvrir chaque fichier sur Nexus (« Mod Manager Download ») et coller le lien ici.' })
         : { tone: 'ok', text: 'Rien à télécharger : tout est déjà fait, ou aucun mod n\'a de lien Nexus.' };
       refreshHead();
       for (const r of items) enqueue(r.key);

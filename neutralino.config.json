@@ -36,6 +36,7 @@
     "filesystem.writeFile"
   ],
   "commandAllowList": [
+    "*CBModTune.exe",
     "*MEM.exe",
     "C:\\Windows\\System32\\curl.exe",
     "C:\\Windows\\System32\\tar.exe",
@@ -45,7 +46,7 @@
   ],
   "modes": {
     "window": {
-      "title": "MEM · Cyberpunk 2077",
+      "title": "CBModTune · Cyberpunk 2077",
       "width": 1440,
       "height": 900,
       "minWidth": 900,
@@ -60,10 +61,10 @@
       "extendUserAgentWith": "MEM-launcher/neutralino"
     }
   },
-  "applicationName": "MEM",
-  "description": "MEM, Mod Experience Manager pour Cyberpunk 2077 (prototype) : choisir, télécharger et installer des mods",
+  "applicationName": "CBModTune",
+  "description": "CBModTune (anciennement MEM), gestionnaire de mods pour Cyberpunk 2077 : choisir, télécharger et installer des mods",
   "cli": {
-    "binaryName": "MEM",
+    "binaryName": "CBModTune",
     "resourcesPath": "/site/",
     "extensionsPath": "/extensions/",
     "clientLibrary": "/site/js/neutralino.js",

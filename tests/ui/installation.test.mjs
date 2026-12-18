@@ -45,7 +45,7 @@ describe('interface : choix d\'installation', { skip: skip ?? false }, () => {
     assert.match(await page.innerText('[data-dl-row="fw:omni-voices-engine"]'), /Outil nécessaire pour AI Companions : Omni Voices/);
     assert.match(await rowText(page), /Tu as choisi autre chose/);
     assert.equal((await stored(page)).installChoices[AIC].voice, 'omni');
-    assert.equal(await page.$eval('#statusbar [data-install]', (e) => Number(e.dataset.count)), n0, 'un outil hors du jeu ne compte pas : MEM ne l\'installe pas');
+    assert.equal(await page.$eval('#statusbar [data-install]', (e) => Number(e.dataset.count)), n0, 'un outil hors du jeu ne compte pas : CBModTune ne l\'installe pas');
     const on = [];
     for (const id of ['fr', 'en', 'de', 'es']) if (await lang(page, id).isChecked()) on.push(id);
     for (const id of on.slice(0, -1)) { await lang(page, id).uncheck(); await page.waitForTimeout(50); }

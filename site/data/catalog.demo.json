@@ -141,11 +141,11 @@
         "demo": true,
         "files": [
           {
-            "to": "%LOCALAPPDATA%\\MEM\\tools\\ia-locale",
+            "to": "%LOCALAPPDATA%\\CBModTune\\tools\\ia-locale",
             "what": "le programme qui fait tourner l'IA sur ton PC"
           },
           {
-            "to": "%LOCALAPPDATA%\\MEM\\tools\\ia-locale\\modeles",
+            "to": "%LOCALAPPDATA%\\CBModTune\\tools\\ia-locale\\modeles",
             "what": "le modèle d'IA (un gros fichier de plusieurs Go)"
           }
         ]
@@ -162,7 +162,7 @@
         "demo": true,
         "files": [
           {
-            "to": "%LOCALAPPDATA%\\MEM\\tools\\omni-voices",
+            "to": "%LOCALAPPDATA%\\CBModTune\\tools\\omni-voices",
             "what": "le moteur de voix et ses voix de base"
           }
         ]

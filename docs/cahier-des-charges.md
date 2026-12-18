@@ -1,9 +1,9 @@
-# MOD EXPERIENCE MANAGER
+# CBModTune (anciennement MOD EXPERIENCE MANAGER, MEM)
 ## Cahier des charges fonctionnel et technique — dossier de transmission à un LLM
 
 **Version du document :** 1.0 — 12 décembre 2026  
 **Statut :** conception, aucun moteur de décision ni installateur opérationnel validé.  
-**Nom de travail :** Mod Experience Manager (MEM), modifiable.  
+**Nom :** CBModTune depuis le 18/12/2026 (§20 point 35) ; nom de travail d'origine : Mod Experience Manager (MEM). Les points datés du §20 gardent le nom de leur époque.  
 **Cible initiale :** Cyberpunk 2077, Windows 10/11, profil de référence Cyberpunk 2.5 (version cible demandée, à détecter et vérifier réellement).  
 **Ambition ultérieure :** moteur réutilisable pour d'autres jeux, sans développer le multijeu dans le MVP.
 
@@ -17,7 +17,7 @@ Priorité absolue : faire comprendre rapidement **ce que le jeu devient, quelle 
 
 Aujourd'hui, le joueur parcourt des centaines de fiches, compare des promesses, vérifie les versions, dépendances, conflits et recoupements, installe manuellement, puis recommence après quelques mois. Les gestionnaires traditionnels traitent principalement des fichiers et des listes de mods. Le problème est en amont : la décision fonctionnelle.
 
-MEM inverse cette logique : le joueur sélectionne des **modules d'expérience**, puis le logiciel compose et explique un ensemble de mods adapté à ses intentions, à son installation et à ses contraintes. Il conserve les décisions dans un profil évolutif. Le joueur peut reprendre le contrôle à tout moment.
+CBModTune inverse cette logique : le joueur sélectionne des **modules d'expérience**, puis le logiciel compose et explique un ensemble de mods adapté à ses intentions, à son installation et à ses contraintes. Il conserve les décisions dans un profil évolutif. Le joueur peut reprendre le contrôle à tout moment.
 
 Cas fondateur : jouer à Cyberpunk avec AI Companions (LLM), éventuellement enrichir les interactions, la population, les conséquences des actions et les événements. La fidélité absolue au vanilla n'est pas une obligation : les transformations sont bienvenues lorsqu'elles sont pertinentes. Le joueur ne veut ni fonctionnalités marketing sans effet tangible, ni dix mods qui réalisent la même chose, ni une campagne spoilée par le catalogue.
 
@@ -69,7 +69,7 @@ Cas fondateur : jouer à Cyberpunk avec AI Companions (LLM), éventuellement enr
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ MEM — Cyberpunk 2077                       Version du jeu : détectée     _ □ × │
+│ CBModTune — Cyberpunk 2077                 Version du jeu : détectée     _ □ × │
 ├──────────────────────────────────────────────────────────────────────────────┤
 │ Profil     Modules     Combinaisons     Impact global     Évolution          │
 ├──────────────┬───────────────────────────────────┬───────────────────────────┤
@@ -477,7 +477,7 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     (`nexus_id: null`, id `demo:…`), avec des niveaux de démonstration, hors presets. L'identifiant n'est pas cherché sur Nexus (§12).
 
 15. **Lisible par un enfant de 8 ans** (§4) : textes de l'interface et du catalogue en mots simples, tutoiement,
-    une phrase d'usage par section, aide « Comment ça marche » masquable. Les termes techniques restent en infobulle,
+    une phrase d'usage par section, aide « Comment ça marche » masquable (phrases d'usage et aide retirées au point 34). Les termes techniques restent en infobulle,
     dans la fiche et dans « Comment la note est calculée » ; aucune donnée retirée. Les avis de l'étude gardent
     les mots de l'utilisateur.
 16. **Échelle des niveaux** (§8) : Rien / Basique / Boosté / Max au lieu de absent / limité / développé / majeur
@@ -680,6 +680,53 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     « 2.5 · version prévue » / « 2.1 · ancienne » (info-bulle : MEM est pensé pour la 2.5 ; un jeu plus ancien écarte
     les mods qui n'y marchent pas). La souris ne surligne plus le texte ni les images de l'application ; les champs
     (clé Nexus, chemin du jeu) restent sélectionnables.
+
+34. **Désencombrement** (18/12/2026, demande de l'utilisateur : « retirer les mentions ou éléments inutiles pour la
+    compréhension, qui surchargent un poil trop le launcher ; on veut du fonctionnel et pas que de l'explicatif
+    partout »). Règle : garder ce qui sert à agir ou à décider ; retirer les phrases qui expliquent l'interface, les
+    doublons et les lignes « pareil ». Un texte utile mais secondaire passe en info-bulle. Retirés :
+    - **partout** : l'aide « Comment ça marche » (et son lien), les phrases d'intro sous les titres, les sous-titres
+      des pages (Presets, Vue d'ensemble, Profil, Téléchargements, Réglages) ; la légende des barres ne reste que sur
+      Vue d'ensemble ;
+    - **Delta Stats** : le préfixe « Jeu de base : X → avec tes mods : Y » (la barre le montre, l'info-bulle le dit) ;
+      les lignes inchangées, « + N autres choses : pareil », « Histoire principale … (pareil) » ; si rien ne change :
+      « Rien ne change par rapport au jeu de base. » ;
+    - **Modules** : « note de ton choix » (gardé : « ton choix · conseillé : N » quand ils diffèrent) ; le lien
+      « Comment la note est calculée » (un clic sur la note l'ouvre) ; l'étiquette « à installer » de la ligne
+      dépliée ; la note « Tes N mods n'ont jamais été testés tous ensemble » ; la paire tient en « X et Y se
+      complètent. » (raison en info-bulle ; un conflit garde sa raison, en rouge) ;
+    - **Graphismes** : « Lui seul apporte : … » (restent les cas à surveiller : « À deux », « Fait doublon ») ;
+      Fluidité et Mémoire sur une ligne ; « Rien n'est vérifié… » ; « Qui passe avant qui » n'apparaît que s'il y a
+      un lien ;
+    - **Presets** : « N dans la liste · N sur off » sous les cartes ; « Dans le combo parfait » sur les mods ON ;
+      raison courte sur les mods OFF (« Fait doublon avec X », « Remplacé par X », « Moins utile que ceux choisis »),
+      la raison complète en info-bulle ; « Par catégorie » sans les catégories à 0 ;
+    - **Vue d'ensemble** : « C'est une estimation… » passe en info-bulle ;
+    - **Profil** : « gardés dans ce navigateur », la ligne « Ton jeu » (doublon du haut), les phrases sous Mods
+      installés, Toujours gardés, Mis de côté, Historique (en info-bulle) ;
+    - **Téléchargements** : « Les fichiers restent dans ce dossier… » ; « Outil nécessaire pour A, B, C, D » devient
+      « pour N mods » (liste en info-bulle ; un seul mod reste nommé) ;
+    - **Réglages** : la note Premium / gratuit avant connexion (dite après, « Ce que ça change ») ; le quota (déjà dans
+      Téléchargements) ; « Ta clé, en sécurité » et ses 4 puces deviennent une ligne (« écrite en clair » reste
+      visible) ; « MEM est un outil personnel… » ; dans Dossier du jeu, l'intro et la note de sécurité passent en
+      info-bulle.
+    Gardés : le tuto de la clé Nexus, les erreurs rouges, les informations de la barre d'action, « pas encore
+    vérifiées » sur la page de téléchargement. Test : `tests/ui/navigation.test.mjs` (« désencombrement »).
+
+35. **Renommage en CBModTune** (18/12/2026, demande de l'utilisateur : « REBRANDE POUR "CBModTune" et non plus
+    "MEM" » ; nom vérifié libre, aucun logiciel ni mod de ce nom). Partout où l'utilisateur le voit : titre de la
+    fenêtre et de la page, logo, messages, info-bulles, récap, accueil et page de téléchargement, en-tête Nexus
+    `Application-Name`, Neutralino (`applicationName`, titre, `description`, `cli.binaryName`), README, CLAUDE.md, docs.
+    L'exe s'appelle `CBModTune.exe` (`/download/CBModTune.exe`, `/update/CBModTune.exe.b64`, plus `/update/MEM.exe.b64`,
+    copie identique) ; `Reinitialiser-CBModTune.cmd` remplace `Reinitialiser-MEM.cmd` et reconnaît les deux noms.
+    - **Gardés sous l'ancien nom** (sinon profil perdu ou mise à jour cassée) : clés `mem.*`, `mem_local`,
+      `applicationId` `mem.cyberlauncher1.launcher`, marque `MEM-launcher/neutralino`, variables `MEM_*` des scripts,
+      dossiers `downloads/ installs/ backups/ staging/ .storage/ .tmp/`, manifestes d'installation.
+    - **Migration en un clic** : l'ancien `MEM.exe` installe le nouvel exe sous `MEM.exe` (son code n'a pas changé) ;
+      au démarrage, le nouvel exe voit qu'il s'appelle `MEM.exe` (ou « MEM (1).exe »), se renomme en `CBModTune.exe`
+      si ce nom est libre, se relance ; `MEM.exe.old` est effacé au lancement suivant. La mise à jour accepte les
+      deux noms et installe toujours sous `CBModTune.exe` ; `commandAllowList` : `*CBModTune.exe` et `*MEM.exe`.
+    Détails : `docs/launcher.md` « Renommage en CBModTune ».
 
 ### Non fait / en attente
 
