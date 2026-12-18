@@ -86,6 +86,9 @@ describe('interface : compte Nexus et téléchargements', { skip: skip ?? false 
     assert.equal((await page.innerText('.page h1')).trim(), 'Réglages');
     assert.equal(await page.locator('#nx-key').isVisible(), true);
     assert.equal(await page.locator('a[href*="nexusmods.com/users/myaccount"]').count(), 1, 'lien vers la page de la clé');
+    const steps = await page.innerText('.nx-steps');
+    for (const t of ['API Keys', 'tout en bas', 'Personal API Key', 'Request Api Key', 'Vérifier']) assert.ok(steps.includes(t), `tuto : « ${t} » absent`);
+    assert.match(await page.innerText('.nx-warn'), /uniquement la clé du cadre « Personal API Key »/);
     assert.deepEqual(calls, [], 'aucun appel à Nexus sans clé');
     assert.deepEqual(jsErrors(page), []);
   });

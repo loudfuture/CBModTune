@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {
+import { errorDetail,
   parseNxm, nxmExpired, pickMainFile, visibleFiles, fileSize, sizeMatches, formatSize, sanitizeFileName,
   normalizeHeaders, readQuota, quotaBlockedUntil, allowedDownloadUrl, nexusFilesPage, interpretResponse,
   nexusAccount, nexusRequiredMessage, NexusError,
@@ -166,4 +166,11 @@ test('liste à télécharger : les outils demandés d\'abord, puis les mods ; sa
   assert.deepEqual(items[0].parent, ['AI Companions']);
   assert.equal(items[0].label, 'Cyber Engine Tweaks');
   assert.deepEqual(itemsFromSelection(catalog, []), []);
+});
+
+test('errorDetail : code et message de l\'erreur réseau, jamais la clé', () => {
+  assert.equal(errorDetail({ code: 'NE_NW_SSLLOAD', message: 'SSL certificate loading failed: -0x2700' }), 'Détail : NE_NW_SSLLOAD, SSL certificate loading failed: -0x2700.');
+  assert.equal(errorDetail(new TypeError('Failed to fetch')), 'Détail : Failed to fetch.');
+  assert.equal(errorDetail({ message: 'url ?apikey=SECRET123' }, 'SECRET123'), 'Détail : url ?apikey=•••.');
+  assert.equal(errorDetail(undefined), 'Détail : aucun message.');
 });

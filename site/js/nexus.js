@@ -252,6 +252,17 @@ function appVersion() {
   return /^\d+\.\d+\.\d+/.test(v) ? v : APP_VERSION_FALLBACK;
 }
 
+// Détail technique d'une erreur réseau, pour l'afficher : « Détail : NE_NW_SSLCONN, SSL connection failed ».
+// La clé n'y figure jamais (remplacée si un message la contenait).
+export function errorDetail(e, key = '') {
+  const code = e && typeof e === 'object' && typeof e.code === 'string' ? e.code : '';
+  let text = e instanceof Error ? e.message : (e && typeof e === 'object' && typeof e.message === 'string' ? e.message : String(e ?? ''));
+  if (key) text = text.split(key).join('•••');
+  text = text.replace(/\s+/g, ' ').trim().slice(0, 300);
+  const parts = [code, text && text !== code ? text : ''].filter(Boolean);
+  return `Détail : ${parts.join(', ') || 'aucun message'}.`;
+}
+
 // Un appel GET à l'API. Dans l'application : requête native (pas de CORS, en-têtes de quota lisibles) ;
 // dans le navigateur : fetch (l'API autorise toute origine, mais n'expose pas les en-têtes de quota).
 async function apiGet(path, key, params = {}) {
@@ -260,6 +271,13 @@ async function apiGet(path, key, params = {}) {
   const url = apiBase() + path;
   const headers = { apikey: key, 'Application-Name': APP_NAME, 'Application-Version': appVersion(), Accept: 'application/json' };
   let status, body, rawHeaders;
+  const viaFetch = async () => {
+    const u = new URL(url);
+    for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null) u.searchParams.set(k, String(v));
+    const h = { ...headers }; delete h['User-Agent'];
+    const r = await fetch(u.href, { headers: h, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+    status = r.status; body = await r.text(); rawHeaders = r.headers;
+  };
   try {
     if (inLauncher()) {
       const N = await loadClient();
@@ -267,17 +285,23 @@ async function apiGet(path, key, params = {}) {
       const p = {};
       for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null) p[k] = String(v);
       // Client 6.11 : net.get(url, options) → net.request { url, method, headers, params, timeout }.
-      const r = await N.net.get(url, { headers, params: p, timeout: 30000 });
-      ({ status, body } = r);
-      rawHeaders = r.headers;
+      try {
+        const r = await N.net.get(url, { headers, params: p, timeout: 30000 });
+        ({ status, body } = r);
+        rawHeaders = r.headers;
+      } catch (native) {
+        // Requête native refusée (ex. certificats HTTPS sous Windows) : seconde voie, le réseau du navigateur
+        // intégré (WebView2, pile réseau de Windows). Les en-têtes de quota n'y sont pas lisibles.
+        try { await viaFetch(); } catch (web) {
+          throw { message: `${errorDetail(native, key).replace(/^Détail : |\.$/g, '')} ; navigateur intégré : ${errorDetail(web, key).replace(/^Détail : |\.$/g, '')}` };
+        }
+      }
     } else {
-      const u = new URL(url);
-      for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null) u.searchParams.set(k, String(v));
-      const r = await fetch(u.href, { headers, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
-      status = r.status; body = await r.text(); rawHeaders = r.headers;
+      await viaFetch();
     }
-  } catch {
-    throw new NexusError(TXT.offline, 0);
+  } catch (e) {
+    // Erreur affichée en entier (code Neutralino NE_… et message), sans la clé : l'utilisateur peut la transmettre.
+    throw new NexusError(`${TXT.offline} ${errorDetail(e, key)}`, 0);
   }
   const quota = readQuota(rawHeaders);
   if (quota) writeStore(QUOTA_STORE, { ...quota, at: new Date().toISOString() });
@@ -366,10 +390,12 @@ export function settingsView() {
         <button class="btn small" data-nx-action="logout" ${busy ? 'disabled' : ''}>Se déconnecter</button>
       </div>`
     : `<ol class="nx-steps">
-        <li>Ouvre <a href="${KEY_PAGE}" target="_blank" rel="noopener noreferrer">la page de ta clé sur Nexus Mods</a> (connecte-toi si Nexus le demande).</li>
-        <li>Copie ta clé personnelle (« Personal API Key »), tout en bas de la page.</li>
-        <li>Colle-la ici, puis clique « Vérifier ».</li>
+        <li>Ouvre <a href="${KEY_PAGE}" target="_blank" rel="noopener noreferrer">la page « API Keys » de Nexus Mods</a>. Connecte-toi si Nexus le demande.</li>
+        <li>Descends <b>tout en bas</b> de la page, jusqu'au cadre <b>« Personal API Key »</b>.</li>
+        <li>Si tu n'as pas encore de clé, clique <b>« Request Api Key »</b> dans ce cadre. Ta clé apparaît : une longue suite de lettres et de chiffres.</li>
+        <li>Copie toute la clé, colle-la ci-dessous, puis clique <b>« Vérifier »</b>. Ton nom et ton type de compte s'affichent.</li>
       </ol>
+      <p class="note nx-warn">Prends uniquement la clé du cadre « Personal API Key ». Les autres clés de la page (Vortex, Mod Organizer 2…) appartiennent à d'autres logiciels et ne marchent pas dans MEM.</p>
       <div class="nx-key">
         <label for="nx-key">Ta clé Nexus</label>
         <input type="password" id="nx-key" autocomplete="off" spellcheck="false" placeholder="Colle ta clé ici">

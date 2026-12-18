@@ -277,6 +277,20 @@ officiel : `key`, `expires`, `user_id`) et façon de le copier sur la page de Ne
 `curl.exe`, passage de l'entrée standard à travers `cmd.exe /c`, événements de processus, Annuler, chemins avec `/`,
 ouverture des liens `target=_blank` dans le navigateur par défaut. Les `nexus_id` du catalogue de démo ne sont pas vérifiés.
 
+### Connexion à l'API : deux voies, erreur affichée en entier (18/12/2026)
+
+Premier essai réel sous Windows : « Pas de réponse de Nexus », sans détail. Avec le binaire Linux, la même requête
+native (`net.request`, TLS par mbedtls) répond normalement (401 pour une fausse clé) ; sous Windows, Neutralino charge
+les certificats racine du magasin Windows (`CertOpenSystemStoreW`) dans mbedtls, ce qui peut échouer (antivirus qui
+inspecte le HTTPS, certificat illisible…). Donc :
+- si la requête native échoue, MEM réessaie par `fetch` du navigateur intégré (WebView2, pile réseau de Windows).
+  L'API Nexus l'autorise (`Access-Control-Allow-Origin: *`, en-têtes `apikey`, `application-name`,
+  `application-version` permis) ; les en-têtes de quota n'y sont pas lisibles ;
+- si les deux échouent, le message montre le détail des deux (`Détail : NE_NW_…, message ; navigateur intégré : …`),
+  sans jamais la clé (`errorDetail` dans `site/js/nexus.js`).
+Vérifié avec le binaire Linux : requête native forcée en échec → la seconde voie répond (clé refusée, message
+normal) ; les deux en échec → détail affiché. Pas encore vérifié sous Windows.
+
 ## Ce que le launcher a le droit de faire (`neutralino.config.json`)
 
 - `nativeAllowList` : `app.exit`, `os.execCommand`, `net.request`, `filesystem.writeBinaryFile`, `filesystem.move`,
