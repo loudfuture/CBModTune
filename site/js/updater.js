@@ -66,12 +66,17 @@ class UpdateError extends Error {
 let clientPromise = null;
 // Le client est chargé au démarrage de l'application : le serveur Neutralino préfixe js/neutralino.js
 // par les variables NL_* et ne donne le jeton d'accès qu'une fois (tokenSecurity one-time).
-function loadClient() {
+// Exporté : un seul chargement du client pour toute l'application (persist.js, téléchargements…).
+// L'adresse change à chaque chargement (?t=…) : jamais de copie en cache portant le jeton d'un ancien lancement.
+// Sans jeton (page rechargée alors que le serveur l'a déjà donné), on n'appelle pas init() : le client
+// afficherait sa barre rouge NE_CL_IVCTOKN ; MEM reste utilisable, sans les fonctions natives.
+export function loadClient() {
   if (!clientPromise) {
     clientPromise = new Promise((resolve, reject) => {
       const s = document.createElement('script');
-      s.src = new URL('./neutralino.js', import.meta.url).href;
+      s.src = `${new URL('./neutralino.js', import.meta.url).href}?t=${Date.now()}`;
       s.onload = () => {
+        if (!window.NL_TOKEN && !sessionStorage.getItem('NL_TOKEN')) { reject(new Error('jeton Neutralino absent')); return; }
         try { window.Neutralino.init(); resolve(window.Neutralino); } catch (e) { reject(e); }
       };
       s.onerror = () => reject(new Error('client Neutralino introuvable'));

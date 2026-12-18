@@ -143,8 +143,31 @@ fichiers absents ou non JSON (tests locaux qui servent `site/`) → « Vérifica
 - `commandAllowList` : seul un programme dont le nom finit par `MEM.exe` peut être lancé ; les commandes avec
   `;`, `|`, `&`, `>`, `$`… sont refusées.
 - `tokenSecurity: one-time` : un autre client (navigateur) ne peut pas utiliser l'API native.
-- Serveur local sur `127.0.0.1:47328` (port fixe, pour que le profil enregistré dans le navigateur intégré
-  survive aux relances).
+- `nativeAllowList` comprend aussi `storage.getData` et `storage.setData` (profil gardé, voir ci-dessous).
+
+## Port et données (correctif NE_CL_IVCTOKN, 18/12/2026)
+
+Symptôme signalé sous Windows : barre rouge « NE_CL_IVCTOKN: Neutralinojs application cannot connect with the
+framework core using NL_TOKEN ». Cause : le port était fixe (47328) et le serveur de Neutralino ouvre son port avec
+`set_reuse_addr(true)` (vérifié dans `server/neuserver.cpp` de la 6.11). Sous Windows, cette option laisse une
+deuxième instance prendre le même port (MEM lancé deux fois, ou relance après mise à jour pendant que l'ancienne
+instance se ferme) : la fenêtre parle alors au mauvais serveur, son jeton est refusé.
+
+Correctif :
+- `"port": 0` : un port libre différent à chaque lancement, donc jamais deux serveurs sur le même port ;
+- `localStorage` dépend de l'adresse (port compris) et repart donc vide à chaque lancement : `site/js/persist.js`
+  recopie toutes les clés `mem.*` dans `Neutralino.storage` (fichier dans `.storage/`, à côté de l'exe) à chaque
+  écriture, et les remet au démarrage avant que l'application ne lise son profil. Dans le navigateur, rien ne change ;
+- le client `neutralino.js` est chargé avec une adresse unique (`?t=…`, jamais de copie en cache portant un ancien
+  jeton) ; sans jeton (page rechargée alors que le serveur l'a déjà donné), il n'est pas initialisé : pas de barre
+  rouge, MEM reste utilisable sans ses fonctions natives (« Vérification impossible ici » sur le bouton).
+
+Vérifié avec le binaire Linux de la même construction : deux lancements simultanés sur deux ports, aucune barre
+rouge, page rechargée sans jeton sans barre rouge, profil gardé après relance sur un autre port. Le chevauchement de
+ports lui-même n'est pas reproductible sous Linux (`SO_REUSEADDR` n'y permet pas deux serveurs) : c'est la lecture
+du code de Neutralino et le comportement documenté de Windows qui l'expliquent.
+
+Le profil des versions précédentes (gardé à l'adresse `127.0.0.1:47328`) n'est pas repris : il repart à zéro une fois.
 
 ## Ce qui est vérifié, ce qui ne l'est pas
 
@@ -161,7 +184,7 @@ mise à jour → l'exe est remplacé par le nouveau, relancé, nouvelle version 
 Le test vérifie qu'elle vise le bon fichier, puis relance à sa place.)
 
 Non vérifié : l'exe Windows lui-même (pas de Windows ici), en particulier WebView2, la relance par `cmd.exe`
-la reprise du port 47328 par la nouvelle instance au redémarrage, et le renommage de l'exe en cours
+et le renommage de l'exe en cours
 d'exécution (comportement documenté de Windows, utilisé par d'autres outils qui se mettent à jour seuls).
 
 ## Limites
@@ -172,8 +195,7 @@ d'exécution (comportement documenté de Windows, utilisé par d'autres outils q
 - `MEM.exe` se met à jour en entier (binaire compris). Les anciennes installations en zip ne remplacent que leurs
   ressources : pour passer à l'exe unique, il faut télécharger `MEM.exe` une fois.
 - Chaque mise à jour télécharge l'exe entier (~3 Mo, ~4 Mo en base64).
-- WebView2 garde son profil (stockage du navigateur intégré, cache) dans `%APPDATA%\MEM.exe` ; Neutralino garde
-  la taille de la fenêtre dans `.tmp/` à côté de l'exe. Rien d'autre n'est écrit, et rien dans le jeu.
-- Si le port 47328 est déjà pris, le launcher ne démarre pas (message d'erreur Neutralino).
+- WebView2 garde son cache dans `%APPDATA%\MEM.exe` ; Neutralino garde la taille de la fenêtre dans `.tmp/` et le
+  profil de MEM dans `.storage/`, à côté de l'exe. Rien d'autre n'est écrit, et rien dans le jeu.
 - Exe non signé (SmartScreen au premier lancement) ; pas d'installeur ni de raccourci créé ; Windows x64 seulement
   (les autres binaires construits ne sont pas livrés).

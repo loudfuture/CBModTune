@@ -97,7 +97,8 @@ C'est **le même `site/`** affiché dans une fenêtre native WebView2, plus la m
 
 - Un seul fichier `MEM.exe` (~3,1 Mo, ressources intégrées), téléchargé directement, rien à dézipper.
   (Les premières versions étaient un zip `MEM.exe` + `resources.neu` ; elles se mettent encore à jour.)
-- Serveur local `127.0.0.1:47328` (port fixe), fenêtre 1440×900 (min 900×600), liens externes dans le navigateur.
+- Serveur local `127.0.0.1` sur un port libre différent à chaque lancement (correctif NE_CL_IVCTOKN), profil gardé
+  par `site/js/persist.js` dans `Neutralino.storage` ; fenêtre 1440×900 (min 900×600), liens externes dans le navigateur.
 - Droits natifs minimaux : `app.exit`, `os.execCommand` (seulement `*MEM.exe`), `net.request`,
   `filesystem.remove`, écriture **uniquement** de `MEM.exe`, `MEM.exe.new`, `MEM.exe.old`, `resources.neu`,
   `resources.neu.new` dans le dossier de l'exe. `tokenSecurity: one-time`.
@@ -168,9 +169,9 @@ rediscutent pas sans lui ; (T) sont des choix techniques de l'équipe, révisabl
 | (T) **Moteur pur** (`engine.js`), l'UI ne recalcule rien | Spec §13 : la logique doit être testable seule et réutilisable par n'importe quelle interface (web, exe, plus tard un autre jeu). |
 | (T) Prototype **web statique sans build** au lieu de Qt/PySide6 prévu par la spec §13 | Itérer vite sur l'UX avec l'utilisateur (20+ décisions d'écran en quelques jours), publier une URL, tester avec Playwright. **Le choix final Qt ou web n'a pas été tranché par l'utilisateur** (spec §18 « stack et licence » ouvert) ; voir §5.1. |
 | (T) Exe actuel en **Neutralinojs** | Contraintes du serveur de développement : ~5 Go libres (Electron/Tauri + chaînes de compilation trop lourds), Linux sans Windows ni wine. Neutralino fournit des binaires Windows précompilés (~2,5 Mo), utilise WebView2 déjà présent sur Windows 10/11, et réutilise `site/` sans aucune modification. C'était le plus court chemin vers « un exe qui se met à jour ». |
-| (T) Mise à jour maison au lieu de `Neutralino.updater` | Vérifié : le mécanisme officiel passe par `fetch()` depuis `127.0.0.1:47328` vers un autre domaine sans CORS → échec `NE_UP_CUPDERR`. `Neutralino.net` contourne CORS mais rend du texte → fichier `.b64`. `app.restartProcess()` ne met pas de guillemets au chemin → refusé par `commandAllowList` → relance maison. |
+| (T) Mise à jour maison au lieu de `Neutralino.updater` | Vérifié : le mécanisme officiel passe par `fetch()` depuis `127.0.0.1:<port>` vers un autre domaine sans CORS → échec `NE_UP_CUPDERR`. `Neutralino.net` contourne CORS mais rend du texte → fichier `.b64`. `app.restartProcess()` ne met pas de guillemets au chemin → refusé par `commandAllowList` → relance maison. |
 | (T) Empreinte SHA-256 + taille vérifiées avant d'écrire, écriture `.new` puis renommage | Ne jamais laisser un launcher cassé par un téléchargement incomplet. |
-| (T) Port fixe 47328 | Le profil est en `localStorage`, dont l'origine inclut le port : un port aléatoire ferait perdre le profil à chaque lancement. |
+| (T) Port libre à chaque lancement + profil recopié dans `Neutralino.storage` | D'abord un port fixe (47328) pour garder `localStorage` (son origine inclut le port). Erreur NE_CL_IVCTOKN sous Windows : Neutralino ouvre le port avec `reuse_addr`, une 2e instance prenait le même port. Port 0 + `persist.js` garde le profil sans ce risque. |
 | (T) Version = `package.json` + commit court | Chaque commit publié est une version distincte que le bouton sait détecter, sans gestion manuelle de numéros. |
 | (U) **Pas de Vortex** ; installation générique, **aucun code par mod** (§20 pt 21) | L'utilisateur : « on veut que le launcher installe tout parfaitement » et « comment avoir un truc auto et pas un truc ficelé par mod ». Une exception = une règle de données, jamais du code. |
 | (U) La mise à jour se fait **dans le launcher** ; la page de téléchargement sert à la première installation (§20 pt 22) | L'utilisateur : « à jour ou non on s'en fout, la maj se fait dans le launcher ». |

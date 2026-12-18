@@ -2,6 +2,7 @@
 // engine/engine.js ; ce fichier n'affiche que ce que le moteur calcule.
 import * as E from '../engine/engine.js';
 import { initUpdater } from './updater.js';
+import { restoreLauncherStorage } from './persist.js';
 
 const STORE = 'mem.profile.v1';
 const UISTORE = 'mem.ui.v1';
@@ -1095,6 +1096,7 @@ function onChange(e) {
 // ------------------------------------------------------------ démarrage
 
 async function boot() {
+  await restoreLauncherStorage(); // application Windows : remet le profil gardé (persist.js)
   let cat;
   try {
     const res = await fetch('data/catalog.demo.json', { cache: 'no-cache' });

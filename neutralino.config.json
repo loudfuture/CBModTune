@@ -3,7 +3,7 @@
   "applicationId": "mem.cyberlauncher1.launcher",
   "version": "0.0.0-dev",
   "defaultMode": "window",
-  "port": 47328,
+  "port": 0,
   "documentRoot": "/site/",
   "url": "/",
   "enableServer": true,
@@ -21,7 +21,9 @@
     "net.request",
     "filesystem.writeBinaryFile",
     "filesystem.move",
-    "filesystem.remove"
+    "filesystem.remove",
+    "storage.getData",
+    "storage.setData"
   ],
   "commandAllowList": [
     "*MEM.exe"
