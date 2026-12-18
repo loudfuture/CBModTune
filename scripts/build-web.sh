@@ -7,6 +7,7 @@
 #   /download/             page de téléchargement (landing/download/index.html)
 #   /download/MEM.exe                       l'exe autonome, si dist/launcher/ le contient
 #   /download/MEM-sources.zip               le code source du commit publié (git archive HEAD)
+#   /download/Reinitialiser-MEM.cmd         remise à zéro « premier lancement » (scripts/)
 #   /update/manifest.json, MEM.exe.b64, resources.neu(.b64)  si dist/launcher/ les contient
 #   /update/dev/           canal dev (dist/launcher-dev/, sinon copie du canal normal), lu par le
 #                          bouton « Mettre à jour (dev) » ; refait par scripts/publish-dev.sh
@@ -55,6 +56,7 @@ if [ -d "$LAUNCHER" ]; then
   if [ -f "$LAUNCHER/$EXE_NAME" ]; then
     cp "$LAUNCHER/$EXE_NAME" "$OUT/download/$EXE_NAME"
     ZIP="$OUT/download/$EXE_NAME"
+    cp "$ROOT/scripts/Reinitialiser-MEM.cmd" "$OUT/download/Reinitialiser-MEM.cmd"
   else
     echo "build-web: avertissement: $LAUNCHER/$EXE_NAME absent, page « Pas encore disponible »." >&2
   fi

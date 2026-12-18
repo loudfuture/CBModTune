@@ -164,6 +164,15 @@ dit sur le PC de dev. Ce n'est pas une protection, seulement un aiguillage.
 Vérifié avec le binaire Linux (COMPUTERNAME simulé, version précédente à deux boutons ; l'aiguillage est le même) :
 reconnaissance du nom, installation du canal dev, relance, nouvelle version affichée, ancien exe effacé.
 
+## Remise à zéro « premier lancement »
+
+`scripts/Reinitialiser-MEM.cmd` (fins de ligne CRLF, `.gitattributes`), publié sur `/download/` à côté de `MEM.exe`.
+Posé à côté de l'exe et lancé : il montre ce qu'il va effacer, demande O / N (`/oui` pour ne rien demander), refuse si
+MEM est ouvert, puis efface `.storage\` (profil, clé Nexus), `.tmp\` (profil WebView2 `chromedata`, état de la
+fenêtre) et les restes d'une mise à jour (`MEM.exe.old`, `MEM.exe.new`, `resources.neu.new`). Ne touche ni au jeu,
+ni à `MEM.exe`, ni aux mods téléchargés. Repris de la session locale du 18/12/2026, où il visait l'exe Tauri
+(dossiers sous `%LOCALAPPDATA%`) ; adapté ici à Neutralino, qui range tout à côté de l'exe (`dataLocation: app`).
+
 ## Port et données (correctif NE_CL_IVCTOKN, 18/12/2026)
 
 Symptôme signalé sous Windows : barre rouge « NE_CL_IVCTOKN: Neutralinojs application cannot connect with the

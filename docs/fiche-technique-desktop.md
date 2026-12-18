@@ -343,6 +343,19 @@ Pourquoi :
 Coûts : chaîne Rust à installer, construction Windows à prévoir (le serveur actuel, Linux avec ~5 Go libres,
 ne convient pas : c'est la raison du choix de Neutralino au départ).
 
+### 5.2 Essai Tauri 2 de la session locale (18/12/2026) : non fusionné
+
+Une session sur le PC Windows de l'utilisateur a construit un exe Tauri 2 (`src-tauri/`, 5 Mo, 3 commandes, CSP
+stricte, 12 tests Rust), à partir de `5a24341`. Il est conservé hors du dépôt (zip
+`MEM-apport-session-locale-2026-12-18.zip` remis par l'utilisateur, patchs 0003 à 0010).
+**Pas fusionné**, parce que l'utilisateur a ensuite tranché (18/12/2026) : « Mettre à jour, c'est pas par le
+dossier puis page GitHub mais du VPS ». Or toute la mise à jour de cet essai passait par GitHub (ouvrir la page des
+releases), sa construction n'est possible que sous Windows (pas de publication depuis le VPS), et l'exe Neutralino
+publié fait déjà la mise à jour automatique depuis le VPS, avec le canal dev du PC du développeur.
+Repris de cette session : correctifs des tests sous Windows (favicon, débordement du nom de carte graphique,
+Chrome/Edge trouvés par le banc), test des fins de ligne, `.gitattributes`, et `Reinitialiser-MEM.cmd` adapté à
+Neutralino. Si l'on passe un jour à Tauri, repartir de cet essai, mais avec la mise à jour depuis le VPS.
+
 ### 5.2 Alternatives écartées ou possibles
 
 | Option | Verdict | Raison |
@@ -382,7 +395,8 @@ ne convient pas : c'est la raison du choix de Neutralino au départ).
 
 ## 8. Questions encore ouvertes (à poser à l'utilisateur, pas à deviner)
 
-1. Pile de l'exe : Tauri 2 recommandé (§5) ; accord ?
+1. Pile de l'exe : Tauri 2 recommandé (§5) et essayé (§5.2), mais la mise à jour doit venir du VPS ; on reste en
+   Neutralino tant que la construction Windows de Tauri n'est pas possible depuis le VPS.
 2. Les 4 décisions du mode autonome (§4.9).
 3. Liste réelle des dépendances d'AI Companions et de ses alternatives (voix Omni Voices / Pocket, packs de langue,
    service d'IA) : le mécanisme existe (spec §20 point 26), les données de démo sont inventées.

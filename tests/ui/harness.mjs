@@ -31,9 +31,19 @@ function startServer() {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 
-// MEM_CHROME, sinon le chrome-headless-shell le plus récent du cache Playwright.
+// MEM_CHROME, sinon (Windows) Chrome ou Edge installés, sinon le chrome-headless-shell le plus récent du cache Playwright.
+const WINDOWS_BROWSERS = [
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
+];
 function findChrome() {
   if (process.env.MEM_CHROME) return fs.existsSync(process.env.MEM_CHROME) ? process.env.MEM_CHROME : null;
+  if (process.platform === 'win32') {
+    const found = WINDOWS_BROWSERS.find((p) => fs.existsSync(p));
+    if (found) return found;
+  }
   const cache = path.join(os.homedir(), '.cache/ms-playwright');
   let dirs = [];
   try { dirs = fs.readdirSync(cache).filter((d) => d.startsWith('chromium_headless_shell-')); } catch { return null; }
