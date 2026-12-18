@@ -139,7 +139,7 @@ fichiers absents ou non JSON (tests locaux qui servent `site/`) → « Vérifica
 Code : `site/js/nexus.js` (compte, appels à l'API, fonctions pures), `site/js/downloads.js` (gestionnaire par mod),
 `site/css/downloads.css`. Deux pages, liens en bas de la barre latérale : **Réglages** (compte Nexus) et
 **Téléchargements** (une ligne par mod, avec ses fichiers). Télécharger n'écrit rien dans le jeu : c'est
-« Installer la sélection » qui copie (section « Installation dans le jeu »).
+le bouton « Installer » de la barre d'action qui copie (sections « Installation dans le jeu » et « Le bouton Installer et le bouton Jouer »).
 
 ### Règles suivies (documentation Nexus lue le 18/12/2026)
 
@@ -319,19 +319,21 @@ processus, fenêtres), branché dans `main.js` (bouton « Installer ») et `down
    `C:\Program Files (x86)\Steam\steamapps\common\Cyberpunk 2077`, `C:\Program Files\Epic Games\Cyberpunk2077` et ne
    propose que ceux qui contiennent le jeu), ou coller le chemin. Accepté seulement s'il contient
    `bin\x64\Cyberpunk2077.exe`, sinon message rouge. Gardé dans `mem.game.v1` (recopié par `persist.js`).
-2. **Installer la sélection → Installer** : vérifie dans l'ordre le compte Nexus (erreur rouge existante), le
+2. **Installer** (barre d'action ; depuis le 18/12/2026 un seul clic, sans confirmation : voir « Le bouton Installer et
+   le bouton Jouer ») : vérifie dans l'ordre le compte Nexus (erreur rouge existante), le
    dossier du jeu (rouge « Choisis le dossier du jeu dans Réglages. » + bouton), qu'aucun téléchargement ne tourne,
    que le jeu est fermé (rouge sinon), qu'il y a des fichiers téléchargés (rouge + bouton Téléchargements).
 3. **Préparation** (rien n'est écrit dans le jeu) : chaque fichier téléchargé et coché est ouvert dans
    `<MEM>/staging/<date>/<n°>/` ; la racine du mod est détectée (`detectLayout`) ; chaque fichier cible est comparé
    au jeu (déjà là ou pas).
-4. **Confirmation** : la liste **exacte** des fichiers qui seront copiés, élément par élément, dans l'ordre, avec
+4. ~~**Confirmation**~~ (retirée le 18/12/2026, spec §20 point 32 : une fenêtre « à vérifier » ne s'ouvre que s'il y a
+   un problème ; ce qui suit décrit l'ancienne fenêtre) : la liste **exacte** des fichiers qui seront copiés, élément par élément, dans l'ordre, avec
    pour chacun « remplace un fichier du jeu (sauvegardé) », « remplace un fichier installé avant par MEM » ou
    « remplace un fichier copié juste avant : <autre mod> » ; ce qui ne sera pas installé et pourquoi (forme
    d'archive non reconnue, variantes, FOMOD) ; les outils manquants en rouge ; les garde-fous en clair. Remplace,
    dans l'application, la section « Ce qui sera copié, et où » faite des fichiers inventés du catalogue (le
    navigateur la garde, présentée comme « prévu par la liste de MEM »). « Annuler » efface le dossier de travail.
-5. **Copie** (« Copier dans le jeu ») : outils d'abord (dans l'ordre du moteur), puis le fichier principal de
+5. **Copie** (après le retrait de ce qui n'est plus choisi) : outils d'abord (dans l'ordre du moteur), puis le fichier principal de
    chaque mod, puis leurs parties (optionnels, correctifs : ils peuvent remplacer des fichiers du principal)
    (`installOrder`). À la première erreur, l'élément en cours est remis comme avant et la copie s'arrête.
 6. **Récap** : « Installé : N fichiers copiés », fichiers du jeu remplacés (sauvegardés), ce qui a échoué et
@@ -359,12 +361,12 @@ processus, fenêtres), branché dans `main.js` (bouton « Installer ») et `down
   1803+ et 11 = libarchive : zip, 7z, rar le plus souvent ; refuse `..` et les chemins absolus par défaut). Si tar
   échoue et que `C:\Program Files\7-Zip\7z.exe` existe : `"…7z.exe" x -y -o"staging/…" -- "downloads/<nom>"`.
   Sinon : « Format non pris en charge : installe 7-Zip (7-zip.org), puis réessaie. » suivi du détail (code, sortie).
-- Les chemins variables sont **relatifs** au dossier de MEM, passé en `cwd` à `os.spawnProcess` (donné directement
-  au système, pas à `cmd.exe`), et faits seulement de lettres, chiffres, espace et `. _ - ( ) + /` (noms nettoyés par
+- Les chemins variables sont **relatifs** au dossier de MEM, passé en `cwd` à `os.spawnProcess` (que Neutralino passe
+  à `cmd.exe /c "…"` sous Windows, d'après ses sources 6.11), et faits seulement de lettres, chiffres, espace et `. _ - ( ) + /` (noms nettoyés par
   `sanitizeFileName`) : rien que `cmd.exe /c` puisse interpréter (`% & ^ ! "`). `extractCommand` refuse tout le reste.
 - Jeu ouvert : `"C:\Windows\System32\tasklist.exe" /FI "IMAGENAME eq Cyberpunk2077.exe" /FO CSV /NH`, commande
   entièrement fixe ; une ligne `"Cyberpunk2077.exe",…` = ouvert (refus) ; réponse illisible = avertissement dans la
-  confirmation. Revérifié juste avant la copie et avant une désinstallation.
+  fenêtre « à vérifier ». Revérifié juste avant la copie et avant une désinstallation.
 
 ### Garde-fous
 
@@ -420,6 +422,7 @@ droits de fichiers se règlent à l'exécution.
 | `commandAllowList` : `C:\Windows\System32\tar.exe` | ouvrir les archives (programme de Windows) |
 | `commandAllowList` : `C:\Program Files\7-Zip\7z.exe` | second choix si tar n'y arrive pas (7-Zip déjà installé par l'utilisateur) |
 | `commandAllowList` : `C:\Windows\System32\tasklist.exe` | savoir si le jeu est ouvert (commande fixe) |
+| `commandAllowList` : `*\bin\x64\Cyberpunk2077.exe` | bouton Jouer (18/12/2026, voir « Le bouton Installer et le bouton Jouer ») |
 | retrait de `filesystemScopes` | écrire dans le dossier du jeu choisi à l'exécution (voir ci-dessus) |
 
 Pas de `reg.exe`, pas de PowerShell, pas de `cmd.exe` autorisé en tant que programme.
@@ -465,6 +468,120 @@ Neutralino (`C:/…`), casse des chemins NTFS, `filesystem.copy` sur un fichier 
 vitesse sur de grosses archives (le serveur Neutralino traite une demande à la fois : la fenêtre reste utilisable,
 les autres appels natifs attendent).
 
+## Le bouton Installer et le bouton Jouer (18/12/2026, spec §20 point 32)
+
+Demande de l'utilisateur : un seul bouton Installer (plus de « Installer la sélection » ni de « Appliquer »), deux
+boutons Jouer, et que ces boutons seuls fassent comprendre si le jeu suit les choix du launcher. Code :
+`site/js/sync-core.js` (**pur**, `tests/sync.test.mjs`), `site/js/install.js` (`startSync`, `launchGame`),
+`site/js/downloads.js` (`desiredFiles`, `ensureDownloads`), barre dans `main.js` (`statusbar()`).
+
+### Le nombre N
+
+`pendingChanges(choisi, installé)` compare, élément par élément (outils dans le jeu, puis mods, comme la liste de
+Téléchargements), les fichiers Nexus cochés aux manifestes de MEM (élément + `fileId`) :
+
+| Cas | Compte |
+|---|---|
+| élément pas dans le jeu | ses fichiers cochés (au moins 1 ; liste des fichiers pas encore lue = 1, le principal) |
+| élément dans le jeu, plus choisi | ses fichiers installés |
+| des deux côtés | fichiers ajoutés + retirés ; **un fichier remplacé par un autre compte 1** (variante, voix : un seul choix changé) |
+| installation interrompue (« en cours ») | 1 (à refaire) |
+| outil hors du jeu, mod ajouté par lien `nxm://` collé | 0 (MEM ne l'installe pas / on ne peut pas le décocher) |
+
+Exemple : AI Companions installé avec « Principal » et « Pocket voices » ; l'utilisateur prend la voix Omni (Pocket
+décoché, Omni coché tout seul) et coche « Patch audio » → 1 remplacement + 1 ajout = 2 → « Réinstaller (2) ».
+Dans le navigateur, « installé » = `profile.installed` (on ne connaît pas les fichiers : un élément présent est conforme).
+
+### Les libellés (`actionState`)
+
+| Écart | Bouton principal | À côté |
+|---|---|---|
+| rien d'installé par MEM, N > 0 | **Installer (N)** (rose, N en badge) | Jouer sans les modifications (discret), Installer puis Jouer |
+| seulement des ajouts | **Installer en + (N)** | idem |
+| au moins un retrait ou un remplacement | **Réinstaller (N)** | idem |
+| N = 0 | **✓ Installé** (calme, vert ; rouvre le dernier récap) | un seul gros **Jouer** vert |
+
+Grisés : Installer et Installer puis Jouer s'il y a un problème bloquant (« Règle d'abord les problèmes en rouge. ») ;
+tout ce qui lance ou copie si le jeu tourne (« Le jeu est déjà ouvert. », « Ferme le jeu pour installer. ») ; tout
+pendant une installation. Le compteur est recalculé à chaque rendu : cocher un mod, changer de preset, de mode
+graphique, de variante, de choix, cocher une partie dans Téléchargements, finir de lire une liste de fichiers.
+
+### Un clic sur Installer
+
+1. Vérifications : compte Nexus, application, dossier du jeu (avec `bin\x64\Cyberpunk2077.exe`), aucun
+   téléchargement en cours, jeu fermé. Sinon, erreur rouge au-dessus de la barre, avec le bouton vers Réglages.
+2. `syncPlan` : quoi retirer, quoi ajouter. Un manifeste plus récent, gardé, qui a écrasé un fichier d'un manifeste
+   retiré est **retiré puis remis** (sans cela la désinstallation exacte serait impossible, `uninstallBlockers`) ; une
+   partie gardée est remise après un nouveau fichier principal du même mod (`installOrder`).
+3. Téléchargement de ce qui manque (`ensureDownloads` : la file habituelle, un appel à la fois, liste des fichiers
+   d'abord) avec la progression dans la fenêtre « Installation ». Compte gratuit : les fichiers restent « À ouvrir sur
+   Nexus » (seule voie permise) et sont signalés.
+4. Préparation (archives ouvertes dans `staging/`, rien n'est écrit dans le jeu). Si quelque chose ne va pas (archive
+   non reconnue, variantes, FOMOD, pas téléchargé, outil manquant, fichier à remettre impossible à préparer) : fenêtre
+   « Installation : à vérifier », « Installer le reste » / « Annuler ». Un fichier à remettre qui n'a pas pu être
+   préparé n'est pas retiré, ni ce qu'il a écrasé (`keepFailedReinstalls`).
+5. Sans problème, ou après « Installer le reste » : retrait (désinstallation exacte, du plus récent au plus ancien),
+   puis copie, puis récap (avec « Retiré du jeu »). **Pas de fenêtre de confirmation** : le nombre sur le bouton dit
+   ce qui va changer, le récap dit ce qui a changé, « Tout annuler » et les sauvegardes rendent tout réversible.
+6. « Installer puis Jouer » : le jeu n'est lancé que si rien n'a échoué et rien n'a été laissé de côté ; sinon le
+   récap commence par « Jeu pas lancé : l'installation n'a pas tout fait. »
+
+### Jouer : comment le jeu est lancé, et pourquoi ainsi
+
+`launchGame` lance `<dossier du jeu>\bin\x64\Cyberpunk2077.exe`, dossier de travail `bin\x64` (comme le raccourci
+du jeu), par `os.spawnProcess`. Le chemin est **reconstruit** par `playCommand` depuis le dossier du jeu vérifié dans
+Réglages (jamais une chaîne venue d'ailleurs) et revérifié (`getStats`) juste avant.
+
+Pistes étudiées dans les sources de Neutralino 6.11 (`api/os/os.cpp`, `helpers.cpp`, `auth/permission.cpp`) :
+
+| Piste | Verdict |
+|---|---|
+| `os.open(chemin)` | Windows : `ShellExecute(0, 0, chemin, …)`, lancerait bien l'exe, mais il faudrait autoriser `os.open`, qui ouvre **n'importe quel** fichier ou programme ; Linux : `xdg-open`, qui n'exécute pas. Écarté |
+| `explorer.exe "…\Cyberpunk2077.exe"` | même portée que `os.open` (n'importe quoi), écarté |
+| `os.spawnProcess` + `commandAllowList` avec un chemin exact | impossible : le dossier est choisi à l'exécution |
+| **`os.spawnProcess` + motif `*\bin\x64\Cyberpunk2077.exe`** | **retenu** : `hasCommandExecutionAccess` compare le premier mot de la commande aux motifs par `globalMatch` (`*` = n'importe quoi, le reste littéral) ; seul un fichier nommé `Cyberpunk2077.exe` dans un dossier `bin\x64` peut être lancé |
+
+Précautions : sous Windows, Neutralino passe toute commande à `cmd.exe /c "…"` (`os::spawnProcess`, y compris pour
+tar, curl et tasklist) ; le chemin est entre guillemets et `playCommand` refuse tout dossier qui contient
+`% ! ^ & " < > |`, `` ` `` ou `$` (message rouge : renommer le dossier) ; le découpage de Neutralino refuse déjà `\`,
+`;`, `|`, `&`… hors guillemets. Jeu ouvert ? : `tasklist.exe` (déjà autorisé) au démarrage, quand MEM revient au
+premier plan, toutes les 10 s et juste après un lancement.
+
+Limites, écrites : (1) un script étranger dans la page pourrait lancer un autre `…\bin\x64\Cyberpunk2077.exe` (pas
+pire que curl, déjà autorisé) ; (2) version Epic : le jeu lancé directement peut demander le lanceur d'Epic, la
+version Steam peut passer par Steam (non vérifié) ; (3) le jeu est un processus enfant de `cmd.exe`, lui-même lancé par
+MEM : sous Windows il continue quand MEM se ferme (pas de « job object » dans la bibliothèque de processus de
+Neutralino), **non vérifié** faute de Windows ; (4) `REDprelauncher.exe` (lanceur de CD Projekt) n'est pas utilisé,
+comme Vortex et Mod Organizer.
+
+### Dans le navigateur
+
+Installer : erreur rouge du compte Nexus s'il manque, sinon « L'installation se fait dans l'application MEM.exe. » ;
+Jouer : « Le jeu se lance depuis l'application MEM.exe. » La barre marche avec `profile.installed`.
+
+### Essais
+
+- `npm test` : `tests/sync.test.mjs` (chaque cas de `pendingChanges`, libellés, grisés, `syncPlan` avec écrasement
+  et parties, `keepFailedReinstalls`, `playCommand` Windows et Linux et caractères refusés, variante parmi plusieurs
+  fichiers principaux, choix qui changent les cases).
+- `npm run test:ui` : `tests/ui/barre.test.mjs` (même barre partout, plus d'ancien bouton, compteur qui bouge avec un
+  mod, un mode graphique, un preset, une partie cochée ; vert « ✓ Installé » + « Jouer » ; « Réinstaller » ; erreurs
+  du navigateur ; problème bloquant ; 390 px) et `installation.test.mjs` (choix dans Téléchargements).
+- Bout en bout (18/12/2026, script et captures dans `~/.claude/jobs/d72c6104/tmp/boutons/`), binaire Linux de la
+  version d'essai (motif `*/bin/x64/Cyberpunk2077.exe` en plus), faux Nexus servant de vraies archives zip, faux jeu
+  dont l'exe est un script : « Installer (16) » → un clic télécharge tout seul (progression), fenêtre « à vérifier »
+  (variantes, archive non reconnue), rien d'écrit avant « Installer le reste », récap → « Installer en + (2) » ;
+  graphismes Vanilla → « Réinstaller (1) » → un clic retire → « ✓ Installé » + « Jouer » ; décocher Night City Alive →
+  retiré, Crowd Gangers (installé après, qui l'avait écrasé) remis ; partie cochée → « Installer en + (1) » ; partie
+  décochée → « Réinstaller (1) » ; voix changée → « Réinstaller (1) » ; « Installer puis Jouer » → installé puis faux
+  jeu lancé dans `bin/x64` ; Jouer grisé tant que le jeu tourne, puis cliquable ; Installer grisé jeu ouvert ;
+  « Jouer sans les modifications » ne copie rien ; Tout annuler → jeu identique octet par octet ; 1440 et 390 px sans
+  débordement ; aucune erreur JS.
+
+**Non vérifié** (pas de Windows) : le lancement réel de `Cyberpunk2077.exe` par `cmd.exe /c` (motif de
+`commandAllowList`, dossier de travail, jeu qui survit à la fermeture de MEM), Steam/Epic/GOG lancés directement,
+`tasklist.exe` réel.
+
 ## Ce que le launcher a le droit de faire (`neutralino.config.json`)
 
 - `nativeAllowList` : `app.exit`, `os.execCommand`, `net.request`, `filesystem.writeBinaryFile`, `filesystem.move`,
@@ -477,7 +594,8 @@ les autres appels natifs attendent).
   l'exe (`MEM.exe`, `MEM.exe.new`, `MEM.exe.old`, `resources.neu`, `resources.neu.new`) et `downloads/`.
 - `commandAllowList` : seul un programme dont le nom finit par `MEM.exe`, ou exactement `C:\Windows\System32\curl.exe`
   (téléchargements), `C:\Windows\System32\tar.exe`, `C:\Program Files\7-Zip\7z.exe` (ouvrir les archives),
-  `C:\Windows\System32\tasklist.exe` (jeu ouvert ?) peut être lancé ; les commandes avec
+  `C:\Windows\System32\tasklist.exe` (jeu ouvert ?), ou un fichier `Cyberpunk2077.exe` dans un dossier `bin\x64`
+  (motif `*\bin\x64\Cyberpunk2077.exe`, bouton Jouer) peut être lancé ; les commandes avec
   `;`, `|`, `&`, `>`, `$`… hors guillemets sont refusées. Neutralino ne vérifie que le nom du programme, pas ses
   arguments : MEM n'envoie que des commandes fixes ou des chemins relatifs nettoyés.
 - `tokenSecurity: one-time` : un autre client (navigateur) ne peut pas utiliser l'API native.
@@ -567,6 +685,6 @@ d'exécution (comportement documenté de Windows, utilisé par d'autres outils q
 - WebView2 garde son cache dans `%APPDATA%\MEM.exe` ; Neutralino garde la taille de la fenêtre dans `.tmp/` et le
   profil de MEM dans `.storage/`, à côté de l'exe. Les mods téléchargés vont dans `downloads/`, les manifestes dans
   `installs/`, les sauvegardes dans `backups/`, le travail d'installation dans `staging/`, à côté de l'exe. Dans le
-  jeu, seulement ce que la fenêtre de confirmation a montré, après clic sur « Copier dans le jeu ».
+  jeu, seulement ce que le bouton Installer a annoncé (son nombre) et que le récap détaille, fichier par fichier.
 - Exe non signé (SmartScreen au premier lancement) ; pas d'installeur ni de raccourci créé ; Windows x64 seulement
   (les autres binaires construits ne sont pas livrés).

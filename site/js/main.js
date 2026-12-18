@@ -4,9 +4,10 @@ import * as E from '../engine/engine.js';
 import { initUpdater } from './updater.js';
 import { restoreLauncherStorage } from './persist.js';
 import { inLauncher } from './updater.js';
-import { settingsView, initSettings, nexusAccount, nexusRequiredMessage } from './nexus.js';
-import { downloadsView, initDownloads, downloadedFor } from './downloads.js';
-import { initInstall, startInstall, gameFolderSection, installedSectionHtml, recapHtml, installedKeys, gameDir } from './install.js';
+import { settingsView, initSettings } from './nexus.js';
+import { downloadsView, initDownloads, desiredFiles } from './downloads.js';
+import { initInstall, startSync, launchGame, gameFolderSection, installedSectionHtml, recapHtml, installedKeys, installedFiles, installBusy, gameIsRunning, gameItems, gameDir } from './install.js';
+import { pendingChanges, actionState } from './sync-core.js';
 
 const STORE = 'mem.profile.v1';
 const UISTORE = 'mem.ui.v1';
@@ -121,6 +122,7 @@ function sanitizeLastInstall(x) {
     done: arr(x.done).map((d) => ({ label: str(d.label), kind: kind(d.kind), key: str(d.key), file: str(d.file), part: d.part === true, count: num(d.count), skipped: num(d.skipped),
       files: arr(d.files, 300).map((f) => ({ to: str(f.to), replaced: f.replaced === true })) })),
     failed: arr(x.failed).map((f) => ({ label: str(f.label), file: str(f.file), why: str(f.why) })),
+    removed: arr(x.removed).map((r) => ({ label: str(r.label), kind: kind(r.kind), file: str(r.file), count: num(r.count), kept: num(r.kept) })),
     notInstalled: arr(x.notInstalled).map((n) => ({ label: str(n.label), kind: kind(n.kind), why: str(n.why) })),
     deps: arr(x.deps).map((d) => ({ label: str(d.label), present: d.present === true, place: d.place === 'outside' ? 'outside' : 'game', neededBy: strs(d.neededBy) })),
     choices: arr(x.choices).map((c) => ({ modName: str(c.modName), label: str(c.label), selected: strs(c.selected), isDefault: c.isDefault === true })),
@@ -302,7 +304,7 @@ function sidebar() {
 function helpBox(gfx = false) {
   if (ui.help === false) return '';
   return `<div class="help"><b>Comment ça marche</b>
-      <ol><li>${gfx ? 'Choisis un mode, ou coche des mods.' : 'Coche des mods.'}</li><li>Regarde ce qui change dans le jeu.</li><li>Clique sur « ${gfx ? 'Appliquer' : 'Installer la sélection'} ».</li></ol>
+      <ol><li>${gfx ? 'Choisis un mode, ou coche des mods.' : 'Coche des mods.'}</li><li>Regarde ce qui change dans le jeu.</li><li>Clique sur « Installer », en bas.</li></ol>
       <button class="linkbtn" data-help="hide">Masquer</button></div>`;
 }
 
@@ -523,22 +525,6 @@ function gfxRelations(sel) {
     ...comp.map((r) => `<li>${esc(r.participants.map(nm).join(' et '))} se complètent. <span class="faint">${esc(r.reason)}.</span>${st(r)}</li>`),
     ...other.map((r) => `<li>${esc(r.participants.map(nm).join(' et '))} : <span class="faint">${esc(r.reason)}, ${esc(kindLabel[r.kind] ?? r.kind)}.</span>${st(r)}</li>`),
   ];
-}
-
-function gfxStatus() {
-  const sel = profile.selection.filter((x) => gfxIds().includes(x));
-  const tier = gpuTier();
-  const confirmed = E.pairsOf(idx, sel).filter((p) => p.tech === 'confirmed_conflict').length;
-  const toCheck = idx.cat.relations.filter((r) => r.priority && r.participants.every((p) => sel.includes(p))).length;
-  const premiumNeeded = sel.some((id) => gfxModes().every((md) => md.gpu === 'premium' || !md.mods.some((x) => x.mod === id)));
-  const gpuFit = !tier ? '<b class="faint">à préciser</b>' : premiumNeeded && tier !== 'premium' ? '<b class="bad" title="Il faut une carte très puissante (path tracing)">trop faible</b>' : '<b class="okc">assez puissante</b>';
-  return `<div class="facts">
-      <span><b>${sel.length}</b> mods graphiques</span>
-      <span title="GPU">Carte graphique : ${gpuFit}</span>
-      <span title="Conflits confirmés">Disputes : <b class="${confirmed ? 'badc' : ''}">${confirmed}</b>${toCheck ? ` · <b class="warnc">${toCheck}</b> priorité${toCheck > 1 ? 's' : ''} à vérifier` : ''}</span>
-      <span class="faint">${profile.selection.length} mods en tout</span>
-    </div>
-    <div class="buttons"><button class="btn primary" data-plan>Appliquer</button></div>`;
 }
 
 // Une « offre » à choisir : même composant pour les presets et les modes graphiques.
@@ -798,22 +784,68 @@ function openSheet(id) {
 // Ce que le moteur a besoin de savoir pour conseiller les choix d'installation : carte graphique et langue.
 const installCtx = () => ({ gpuTier: gpuTier(), lang: typeof navigator !== 'undefined' ? navigator.language : null });
 
-function profileFacts() {
-  const cmp = E.compare(idx, profile.installed, profile.selection, []);
-  const plan = E.preparePlan(idx, profile, installCtx());
-  return { adds: cmp.added.length, removes: cmp.removed.length, blocking: plan.blocking.length, plan };
+// La barre d'action, la même sur tous les écrans (spec §20 point 32). Les boutons seuls disent si le jeu suit les
+// choix de MEM : « Installer (N) », « Installer en + (N) », « Réinstaller (N) » (rose : il reste N changements) ou
+// « ✓ Installé » et « Jouer » (vert : le jeu est exactement comme tes choix). Le calcul est dans sync-core.js.
+let barMsg = null; // { error, settings?, downloads?, info? } : erreur rouge (ou info) d'un clic sur Installer / Jouer
+
+// Ce qui est dans le jeu : manifestes de MEM dans l'application ; dans le navigateur, ce que le profil note installé.
+function installedNow() {
+  if (inLauncher()) return installedFiles();
+  return [...profile.installed.map((key) => ({ key, fileId: null })), ...profile.installedDeps.map((id) => ({ key: `fw:${id}`, fileId: null }))];
+}
+
+function barState() {
+  const installed = installedNow();
+  const changes = pendingChanges(desiredFiles(gameItems(downloadItems())), installed ?? []);
+  const blocking = E.preparePlan(idx, profile, installCtx()).blocking.length;
+  return { changes, blocking, st: actionState(changes, { loading: installed === null, busy: installBusy(), running: gameIsRunning(), blocking, hasRecap: !!profile.lastInstall }) };
+}
+
+const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
+function installButton(i) {
+  const t = i.title ? ` title="${esc(i.title)}"` : '';
+  if (i.state === 'done') {
+    return `<button class="btn sb-done" data-install data-state="done" ${i.disabled ? 'aria-disabled="true"' : ''}${t}><span class="ck" aria-hidden="true">✓</span> ${esc(i.label)}</button>`;
+  }
+  const count = Number.isInteger(i.count) && i.count > 0
+    ? ` <b class="cnt" aria-label="${esc(plural(i.count, 'changement', 'changements'))}">${i.count}</b>` : '';
+  return `<button class="btn primary sb-install" data-install data-state="${i.state}" data-count="${i.count ?? ''}" ${i.disabled ? 'disabled' : ''}${t}><span class="lbl">${esc(i.label)}</span>${count}</button>`;
+}
+function playButton(p) {
+  const cls = { quiet: 'btn quiet', normal: 'btn', go: 'btn go' }[p.tone] ?? 'btn';
+  return `<button class="${cls} sb-play" data-play="${p.id}" ${p.disabled ? 'disabled' : ''}${p.title ? ` title="${esc(p.title)}"` : ''}>${p.id === 'play' ? '<span class="pl" aria-hidden="true">▶</span> ' : ''}${esc(p.label)}</button>`;
 }
 
 function statusbar() {
-  if (ui.tab === 'modules' && isModes(ui.domain)) return gfxStatus();
-  const f = profileFacts();
-  return `<div class="facts">
+  const { blocking, st } = barState();
+  const msg = barMsg ? `<div class="sb-msg notice ${barMsg.info ? '' : 'bad'}" role="${barMsg.info ? 'status' : 'alert'}" data-bar-msg="${barMsg.info ? 'info' : 'bad'}">
+      <b class="${barMsg.info ? '' : 'bad'}">${esc(barMsg.error)}</b>
+      ${barMsg.settings ? '<button class="btn small" data-tab="reglages">Ouvrir Réglages</button>' : barMsg.downloads ? '<button class="btn small" data-tab="telechargements">Ouvrir Téléchargements</button>' : ''}
+      <button class="linkbtn sb-msg-x" data-bar-msg-close aria-label="Fermer ce message">Fermer</button></div>` : '';
+  const done = st.install.state === 'done';
+  const buttons = done
+    ? installButton(st.install) + st.play.map(playButton).join('')
+    : st.play.map(playButton).join('') + installButton(st.install);
+  return `${msg}<div class="facts">
       <span><b>${profile.selection.length}</b> mods choisis</span>
-      ${f.adds ? `<span><b>${f.adds}</b> à installer</span>` : ''}
-      ${f.removes ? `<span class="warn"><b>${f.removes}</b> à enlever</span>` : ''}
-      ${f.blocking ? `<button class="sb-bad" data-plan>${f.blocking} ${f.blocking > 1 ? 'problèmes' : 'problème'} à régler</button>` : '<span class="sb-ok">aucun problème bloquant</span>'}
+      ${blocking ? `<button class="sb-bad" data-problems>${plural(blocking, 'problème', 'problèmes')} à régler</button>` : ''}
     </div>
-    <div class="buttons"><button class="btn primary" data-plan>Installer la sélection</button></div>`;
+    <div class="buttons sb-actions${done ? ' is-done' : ''}" data-bar="${done ? 'done' : 'pending'}">${buttons}</div>`;
+}
+function renderStatus() { if (idx && profile) $('#statusbar').innerHTML = statusbar(); }
+function showBarMsg(r) { barMsg = r?.error ? r : null; renderStatus(); }
+
+function doInstall(play) {
+  barMsg = null;
+  const ctx = () => { const i = E.resolveInstall(idx, profile, installCtx()); return { deps: i.deps, missing: i.missing, choices: i.choices }; };
+  const p = startSync({ items: downloadItems, ctx, play });
+  renderStatus();
+  p.then((r) => { if (r?.error) showBarMsg(r); else renderStatus(); });
+}
+function doPlay() {
+  barMsg = null;
+  launchGame().then((r) => showBarMsg(r));
 }
 
 // ------------------------------------------------------------ modales
@@ -839,10 +871,8 @@ function costOf(ids) {
   return { low: known, high: known + 0.5 * unk, unknown: unk, maint: mods.reduce((a, m) => a + (m.maintenance ?? 0), 0) };
 }
 
-// Installer = ce que l'utilisateur a choisi, et c'est tout. La fenêtre montre les choix, les outils nécessaires
-// et ce qui sera installé. « Installer » : dans l'application, MEM ouvre les archives téléchargées, montre la liste
-// EXACTE des fichiers et où ils vont, puis copie après confirmation (install.js) ; dans le navigateur, rien n'est
-// installé (l'installation se fait dans l'application MEM.exe).
+// Points de choix d'un mod (voix, langues…) : sous sa ligne, dans Téléchargements. Ils pré-cochent, par leur nom,
+// les fichiers Nexus du mod qui leur correspondent (hints, downloads.js).
 const PLACE_WORD = { game: 'dans le jeu', outside: 'hors du jeu' };
 const optLabels = (c, ids) => c.options.filter((o) => ids.includes(o.id)).map((o) => o.label).join(' + ');
 
@@ -864,73 +894,20 @@ function choiceHtml(c) {
       ${many}<div class="iopts">${opts}</div></div>`;
 }
 
-function depsHtml(install) {
-  const rows = install.deps.map((d) => `<li>
-      <span class="dname">${esc(d.label)}</span>
-      <span class="dmeta">${esc(PLACE_WORD[d.place])} · ${d.status === 'installed' ? '<span class="faint">déjà installé</span>' : '<b>sera installé</b>'}${d.nexus_id ? ` · <span class="faint" title="${esc(d.nexus_id_note ?? '')}">Nexus n° ${d.nexus_id}${d.nexus_id_note ? ' (à vérifier)' : ''}</span>` : ''}</span>
-      <small>nécessaire pour ${esc(d.neededBy.join(', '))}</small></li>`).join('');
-  const miss = install.missing.map((m) => `<li class="blk"><span class="dname bad">${esc(m.id)}</span><span class="dmeta bad">manque : pas dans la liste des outils</span><small>nécessaire pour ${esc(m.neededBy.join(', '))}</small></li>`).join('');
-  return `<ol class="deplist">${rows}${miss}${rows || miss ? '' : '<li class="empty">Aucun outil en plus.</li>'}</ol>
-    ${install.reserves.length ? `<div class="notice warn"><b>À vérifier</b><ul>${install.reserves.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>` : ''}`;
+let choicesByMod = new Map(); // rempli par downloadItems()
+function choicesHtml(item) {
+  const list = item.kind === 'mod' ? choicesByMod.get(item.key) ?? [] : [];
+  return list.length ? `<div class="dl-choices" data-dl-choices="${esc(item.key)}"><div class="dl-ch-h">Tes choix</div>${list.map(choiceHtml).join('')}</div>` : '';
 }
 
-// Récap par dossier : dans le jeu, hors du jeu, puis ce que l'installateur trouvera en ouvrant l'archive.
-function foldersHtml(byFolder, { done = false } = {}) {
-  const part = (place, title, intro = '') => {
-    const groups = byFolder.filter((f) => f.place === place);
-    if (!groups.length) return '';
-    return `<h4 class="fpart">${title}</h4>${intro ? `<p class="faint fintro">${intro}</p>` : ''}${groups.map((f) => `<div class="fgrp">
-        ${f.folder ? `<div class="fname">${esc(f.folder)}</div>` : ''}
-        <ul>${f.entries.map((e) => `<li>${esc(e.what)} <span class="faint">· ${esc(e.from)}${!done && e.status === 'installed' ? ' · déjà là' : ''}</span></li>`).join('')}</ul></div>`).join('')}`;
-  };
-  const det = byFolder.find((f) => f.place === 'detected');
-  return part('game', 'Dans le dossier du jeu') + part('outside', 'Hors du jeu', 'Dans un dossier de MEM, pas dans le jeu.') +
-    (det ? `<h4 class="fpart">Dossiers trouvés à l'installation</h4>
-      <p class="faint fintro">On ne sait pas encore où vont leurs fichiers : l'installateur regardera dans chaque archive.</p>
-      <p class="fdet">${esc(det.entries.map((e) => e.from).join(', '))}</p>` : '');
-}
-
-function openPlan() {
+// « N problèmes à régler » : ce qui empêche d'installer (deux mods qui se disputent, version du jeu non prise en charge).
+function openProblems() {
   const plan = E.preparePlan(idx, profile, installCtx());
-  const install = plan.install;
   const blk = selectionBlockers();
-  // Ce qui bloque d'abord, puis par ordre alphabétique.
-  const byName = (x, y) => (blk.has(y.mod) - blk.has(x.mod)) || x.name.localeCompare(y.name, 'fr');
-  const toAdd = plan.actions.filter((a) => a.type === 'ajouter').sort(byName);
-  const toKeep = plan.actions.filter((a) => a.type === 'conserver').sort(byName);
-  const toRemove = plan.actions.filter((a) => a.type === 'retirer').sort(byName);
-  // Une seule marque visible : le rouge, en toutes lettres, pour ce qui bloque l'installation.
-  const meta = (a) => {
-    const v = E.variantOf(idx, a.mod, profile.variants);
-    const parts = [
-      v ? `réglage ${esc(v.name)}` : '',
-      idx.mods.get(a.mod).nexus_id ? '' : 'pas de lien Nexus',
-    ].filter(Boolean);
-    return (blk.has(a.mod) ? `<span class="bad">bloque : ${esc(blk.get(a.mod).text)}</span>` : '') +
-      (parts.length ? `<span class="faint">${parts.join(' · ')}</span>` : '');
-  };
-  const item = (a) => `<li class="${blk.has(a.mod) ? 'blk' : ''}"><span class="iname">${esc(a.name)}</span>${meta(a)}</li>`;
-  const lead = inLauncher()
-    ? 'MEM installe les fichiers téléchargés. Avant de copier quoi que ce soit, il te montre la liste exacte des fichiers et où ils vont.'
-    : 'Voici ce qui sera installé. L\'installation se fait dans l\'application MEM.exe : le navigateur ne peut rien copier dans le jeu.';
-  const body = `<p class="lead">${lead}</p>
-    ${plan.blocking.length ? `<div class="notice bad"><b>À régler avant d'installer</b><ul>${plan.blocking.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></div>` : ''}
-    ${install.choices.length ? `<h3 class="sub">Tes choix <span>${install.choices.length}</span></h3>
-    <p class="intro">Certains mods ont plusieurs façons de s'installer. On te conseille la meilleure pour ton PC ; tu peux changer.</p>
-    ${install.choices.map(choiceHtml).join('')}` : ''}
-    <h3 class="sub">Les outils nécessaires <span>dépendances</span></h3>
-    <p class="intro">Installés en premier, dans cet ordre.</p>${depsHtml(install)}
-    ${toAdd.length || !toKeep.length ? `<h3 class="sub">À installer <span>${toAdd.length}</span></h3>
-    <ul class="inst">${toAdd.map(item).join('') || `<li class="empty">${toKeep.length ? 'Rien de nouveau.' : 'Aucun mod choisi.'}</li>`}</ul>` : ''}
-    ${toKeep.length ? `<h3 class="sub">Déjà installés <span>${toKeep.length}</span></h3><ul class="inst">${toKeep.map(item).join('')}</ul>` : ''}
-    ${toRemove.length ? `<h3 class="sub">À enlever <span>${toRemove.length}</span></h3><ul class="inst">${toRemove.map((a) => `<li><span class="iname">${esc(a.name)}</span></li>`).join('')}</ul>` : ''}
-    <h3 class="sub">Ce qui sera copié, et où</h3>
-    ${inLauncher() ? downloadedHtml() : `<p class="intro">Prévu par la liste de MEM. Dans l'application, MEM ouvre les vraies archives et montre la liste exacte avant de copier.</p>
-    <div class="folders">${foldersHtml(install.byFolder)}</div>`}`;
-  const foot = `<button class="btn" data-export-plan title="Fichier JSON">Enregistrer la liste</button>
-    <button class="btn" data-tab="telechargements" title="Télécharger les fichiers de ces mods et de leurs outils avec ton compte Nexus">Télécharger les fichiers</button>
-    <button class="btn primary" data-commit-profile ${plan.blocking.length ? 'disabled title="Règle d\'abord les problèmes en rouge"' : 'title="Ouvre les fichiers téléchargés et montre ce qui sera copié dans le jeu, avant de rien écrire"'}>Installer</button>`;
-  openModal('Installer la sélection', body, foot);
+  const mods = profile.selection.filter((id) => blk.has(id));
+  openModal('À régler avant d\'installer', `${plan.blocking.length ? `<div class="notice bad" data-problems-list><b>À régler avant d'installer</b><ul>${plan.blocking.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></div>` : '<p class="empty">Aucun problème bloquant.</p>'}
+    ${mods.length ? `<h3 class="sub">Mods concernés</h3><ul class="inst">${mods.map((id) => `<li class="blk"><span class="iname">${esc(nm(id))}</span><span class="bad">bloque : ${esc(blk.get(id).text)}</span> <button class="linkbtn" data-sheet="${id}">fiche</button></li>`).join('')}</ul>` : ''}`,
+  '<button class="btn" data-close>Fermer</button>');
 }
 
 // Liste du gestionnaire de téléchargements = le plan d'installation : outils dans l'ordre, puis les mods.
@@ -939,27 +916,26 @@ function openPlan() {
 function downloadItems() {
   const inst = E.resolveInstall(idx, profile, installCtx());
   const needed = new Map(inst.deps.map((d) => [d.id, d.neededBy]));
+  const place = new Map(inst.deps.map((d) => [d.id, d.place]));
   const hints = new Map();
-  for (const c of inst.choices) hints.set(c.mod, [...(hints.get(c.mod) ?? []), ...c.options.filter((o) => o.selected).map((o) => o.label)]);
+  choicesByMod = new Map();
+  for (const c of inst.choices) {
+    hints.set(c.mod, [...(hints.get(c.mod) ?? []), ...c.options.filter((o) => o.selected).map((o) => o.label)]);
+    choicesByMod.set(c.mod, [...(choicesByMod.get(c.mod) ?? []), c]);
+  }
+  // La variante d'un mod graphique (« Balanced », « Ultra »…) coche aussi, par son nom, le fichier qui lui correspond.
+  for (const id of profile.selection) {
+    const v = (idx.mods.get(id)?.variants ?? []).length ? (profile.variants[id] ?? defaultVariant(id)) : null;
+    if (v) hints.set(id, [...(hints.get(id) ?? []), v]);
+  }
   return inst.items.filter((i) => i.kind !== 'option').map((i) => ({
     key: i.kind === 'mod' ? i.key : `fw:${i.key}`, // même clé que itemsFromSelection (downloads.js)
     kind: i.kind === 'mod' ? 'mod' : 'framework',
     label: i.label,
     nexusId: Number.isInteger(i.nexus_id) && i.nexus_id > 0 ? i.nexus_id : null,
+    place: i.kind === 'mod' ? 'game' : place.get(i.key) ?? 'game',
     ...(i.kind === 'mod' ? { hints: hints.get(i.key) ?? [] } : { parent: needed.get(i.key) ?? [] }),
   }));
-}
-
-// Dans l'application : les archives téléchargées pour chaque élément (la liste exacte des fichiers vient à la confirmation).
-function downloadedHtml() {
-  const rows = downloadItems().map((it) => {
-    const files = downloadedFor(it);
-    return `<li class="${files.length ? '' : 'blk'}"><span class="iname">${esc(it.label)}</span>${files.length
-      ? `<span class="faint">${esc(files.map((f) => f.label ?? f.fileName).join(' + '))}</span>`
-      : `<span class="${it.kind === 'mod' ? 'faint' : 'bad'}">${it.nexusId ? 'pas encore téléchargé' : 'pas de lien Nexus'}</span>`}</li>`;
-  }).join('');
-  return `<p class="intro">MEM ouvrira ces archives téléchargées et te montrera la liste exacte des fichiers, et où ils vont, avant de rien copier.</p>
-    <ul class="inst">${rows || '<li class="empty">Rien.</li>'}</ul>`;
 }
 
 function openRecap(li) {
@@ -987,6 +963,7 @@ function viewProfil() {
     <header class="mhead"><div><h1>Profil</h1><p>Tes réglages, gardés dans ce navigateur.</p></div>
       <div class="actions-group" role="group" aria-label="Sauvegarde du profil">
         <button class="btn small" data-export-profile title="Fichier JSON">Enregistrer dans un fichier</button>
+        <button class="btn small" data-export-plan title="La liste des mods, de leurs outils et de tes choix (fichier JSON)">Enregistrer la liste</button>
         <label class="btn small">Ouvrir un fichier <input type="file" id="import-file" accept="application/json,.json" hidden></label>
         <button class="btn small" data-reset>Tout remettre à zéro</button>
       </div></header>
@@ -1121,7 +1098,14 @@ function onClick(e) {
     ui.selectedMod = id;
     return update();
   }
-  if (ds.tab) { if ($('#modal').open) $('#modal').close(); ui.tab = ds.tab; save(); return render(); }
+  if (ds.tab) { if ($('#modal').open) $('#modal').close(); barMsg = null; ui.tab = ds.tab; save(); return render(); }
+  if ('install' in ds) {
+    if (ds.state === 'done') return profile.lastInstall && openRecap(profile.lastInstall);
+    return doInstall(false);
+  }
+  if (ds.play) return ds.play === 'after' ? doInstall(true) : doPlay();
+  if ('barMsgClose' in ds) { barMsg = null; return renderStatus(); }
+  if ('problems' in ds) return openProblems();
   if (ds.help) { ui.help = ds.help === 'show'; save(); return render(); }
   if (ds.mode) { applyMode(ds.mode); return update(); }
   if (ds.setVariant) { profile.variants[ds.setVariant] = ds.value; journal('graphismes', `${nm(ds.setVariant)} : réglage ${ds.value}.`); return update(); }
@@ -1159,21 +1143,7 @@ function onClick(e) {
     return update();
   }
   if (ds.preset !== undefined) { applyPreset(ds.preset); return update(); }
-  if ('plan' in ds) return openPlan();
   if ('exportPlan' in ds) return download(`mem-plan-${profile.build}.json`, { ...E.preparePlan(idx, profile, installCtx()), variants: profile.variants, installChoices: profile.installChoices });
-  if ('commitProfile' in ds) {
-    // Installer demande un compte Nexus (les fichiers viennent de là), puis l'application et le dossier du jeu.
-    // Sinon : message dans la fenêtre (rouge pour ce qui manque), avec un bouton vers la bonne page.
-    const showErr = (r) => {
-      $('#modal-body .nexus-required')?.remove();
-      const btn = r.settings ? ' <button class="btn small" data-tab="reglages">Ouvrir Réglages</button>' : r.downloads ? ' <button class="btn small" data-tab="telechargements">Ouvrir Téléchargements</button>' : '';
-      $('#modal-body').insertAdjacentHTML('afterbegin', `<div class="notice ${r.info ? '' : 'bad'} nexus-required" role="${r.info ? 'status' : 'alert'}" data-install-msg="${r.info ? 'info' : 'bad'}"><b>${esc(r.error)}</b>${btn}</div>`);
-      $('#modal-body').scrollTop = 0;
-    };
-    const inst = E.resolveInstall(idx, profile, installCtx());
-    startInstall({ items: downloadItems(), deps: inst.deps, missing: inst.missing, choices: inst.choices }).then((r) => { if (r?.error) showErr(r); });
-    return;
-  }
   if ('openLastInstall' in ds) return profile.lastInstall && openRecap(profile.lastInstall);
   if (ds.ichoiceReset) {
     const m = idx.mods.get(ds.ichoiceReset);
@@ -1181,7 +1151,7 @@ function onClick(e) {
     if (!c) return;
     if (profile.installChoices[m.id]) delete profile.installChoices[m.id][c.id];
     journal('installation', `${m.name}, ${c.label} : retour au conseil.`);
-    return refreshPlan();
+    return update();
   }
   if ('exportProfile' in ds) return download(`mem-profil-${profile.name.replace(/\W+/g, '-')}.json`, { ...profile, exported_at: now(), catalog_version: idx.cat.catalog_version });
   if ('reset' in ds) {
@@ -1208,14 +1178,6 @@ function onKey(e) {
   }
 }
 
-// Après un changement de choix : on garde la position dans la fenêtre.
-function refreshPlan() {
-  const y = $('#modal-body').scrollTop;
-  update();
-  openPlan();
-  $('#modal-body').scrollTop = y;
-}
-
 // Un point de choix d'installation change : « un parmi » = la case cochée ; « plusieurs » = toutes les cases cochées,
 // jamais moins que le minimum (la case se recoche).
 function onInstallChoice(t) {
@@ -1232,7 +1194,7 @@ function onInstallChoice(t) {
   (profile.installChoices[m.id] ??= {})[c.id] = val;
   const labels = c.options.filter((o) => (Array.isArray(val) ? val : [val]).includes(o.id)).map((o) => o.label).join(' + ');
   journal('installation', `${m.name}, ${c.label} : ${labels}.`);
-  refreshPlan();
+  update();
 }
 
 function onChange(e) {
@@ -1289,9 +1251,9 @@ async function boot() {
   document.addEventListener('keydown', onKey);
   document.addEventListener('change', onChange);
   initSettings({ rerender: render });
-  initDownloads({ getItems: downloadItems, game: cat.game.id, rerender: render, extraHtml: installedSectionHtml });
+  initDownloads({ getItems: downloadItems, game: cat.game.id, rerender: render, extraHtml: installedSectionHtml, changed: renderStatus, choicesHtml });
   initInstall({ openModal, closeModal: () => $('#modal').open && $('#modal').close(), rerender: render, onChanged: onInstallChanged,
-    journal: (type, text) => { journal(type, text); save(); } });
+    refreshBar: renderStatus, journal: (type, text) => { journal(type, text); save(); } });
   update();
 }
 

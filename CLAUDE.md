@@ -19,9 +19,13 @@
 - **Données** : catalogue fictif (`fixture: true`). Plus de mention « démo » dans l'interface (choix de l'utilisateur, 18/12/2026) ;
   ne jamais affirmer qu'une compatibilité, une version ou un score est vérifié (la page de téléchargement dit « pas encore vérifiées »).
   Pas de scraping Nexus ni d'analyse automatisée de leurs données (§12).
-- **Installation réelle, seulement dans MEM.exe, avec garde-fous** (spec §20 point 30) : rien n'est écrit dans le jeu
-  avant la confirmation qui liste les vrais fichiers ; sauvegarde de tout fichier remplacé (`backups/`), manifeste
+- **Installation réelle, seulement dans MEM.exe, avec garde-fous** (spec §20 points 30 et 32) : un clic sur Installer
+  (barre d'action) télécharge, prépare, retire ce qui n'est plus choisi puis copie, sans confirmation ; rien n'est écrit
+  dans le jeu avant que tout soit préparé, et une fenêtre arrête tout s'il y a un problème ; sauvegarde de tout fichier remplacé (`backups/`), manifeste
   (`installs/`), désinstallation exacte ; jamais d'écriture hors du dossier du jeu choisi et du dossier de MEM, jamais
   d'effacement hors du manifeste, jeu fermé. Le navigateur n'installe rien. Détails : `docs/launcher.md` « Installation dans le jeu ».
+- **Barre d'action** (spec §20 point 32) : un seul bouton Installer dont le libellé et le nombre disent l'écart entre
+  les choix de MEM et le jeu (« Installer (N) », « Installer en + (N) », « Réinstaller (N) », « ✓ Installé » + « Jouer ») ;
+  calcul pur dans `site/js/sync-core.js`. Ne pas ajouter de phrase « à jour » : les boutons suffisent.
 - **Commits** : toute passe (auto ou manuelle) se termine par un commit dont le message dit le type de passe.
   Ne rien pousser sans demande explicite.

@@ -433,6 +433,7 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
    au jeu sans mod. Le choix « profil actuel / vanilla » est supprimé, ainsi que tout bouton « Comparer » (la fenêtre
    Alternatives dit en une ligne ce que chaque alternative change, gagne ou perd).
 3. **Un seul bouton « Installer la sélection »** (§4 schéma, §4.F, §5 étape 6) au lieu de « Comparer » et « Préparer le plan ».
+   (Remplacé le 18/12/2026 par le bouton Installer de la barre d'action, point 32.)
    La fenêtre liste les mods (avec variante), les retraits, les dépendances et les points bloquants ; export JSON ;
    « Marquer comme installé » est une simulation qui met à jour la liste des mods déclarés installés. Rien n'est téléchargé ni écrit dans le jeu.
    Sur l'écran Graphismes, le même bouton s'intitule « Appliquer ».
@@ -615,7 +616,8 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     - **Dossier du jeu** dans Réglages : sélecteur, emplacements GOG et Steam courants, vérification de
       `bin\x64\Cyberpunk2077.exe`, gardé dans `mem.game.v1`.
     - **Installation** : archives ouvertes par tar.exe (7-Zip en second choix), racine du mod détectée (fonction
-      pure testée), ordre outils → mods → parties ; confirmation qui liste les vrais fichiers et où ils vont ;
+      pure testée), ordre outils → mods → parties ; confirmation qui liste les vrais fichiers et où ils vont (retirée
+      au point 32 : un clic installe, une fenêtre ne s'ouvre qu'en cas de problème) ;
       sauvegarde de tout fichier remplacé (`<MEM>/backups/<date>/`), manifeste (`<MEM>/installs/`) ;
       « Désinstaller » par mod et « Tout annuler » rendent l'état exact d'avant ; jamais rien effacé hors du
       manifeste, jamais d'écriture hors du dossier du jeu et de celui de MEM, jeu fermé exigé.
@@ -633,6 +635,46 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     bouton (télécharger), la page de téléchargement ne renvoie plus au navigateur. Rien de perdu : `MEM.exe` affiche
     la même interface (`site/`), avec en plus ce que le navigateur ne peut pas faire (téléchargements Nexus, mise à
     jour automatique, installation). Le mode navigateur reste dans le code pour les tests et les captures.
+
+32. **Un seul bouton Installer, compteur de changements, Jouer** (18/12/2026, demande de l'utilisateur : « je veux pas de
+    "Installer la sélection" et "Appliquer" [mais] un unique bouton, Installer. Deux autres boutons Jouer. Le bouton Installer
+    change en "Réinstaller/Installer en +" (nombre de changements, compte aussi les sous-changements pour les variantes/choix
+    au sein d'un mod en différents fichiers d'un mod) […] BIEN FAIRE COMPRENDRE AU USER CE QUI A ÉTÉ MODIFIÉ DANS LE
+    LAUNCHER OU NON, SI BIEN EN CONCORDANCE AVEC LES CHOIX DU LAUNCHER, JUSTE VIA CES BOUTONS SANS LE DIRE ! »).
+    Remplace les points 3 (« Installer la sélection », « Appliquer » sur Graphismes) et 26 (fenêtre « Installer la sélection »),
+    et la confirmation avant copie du point 30.
+    - **Une seule barre d'action**, la même sur tous les écrans : « N mods choisis », les problèmes bloquants (bouton
+      « N problèmes à régler », qui ouvre leur liste, et qui grise Installer), puis les boutons. Retirés : « N à installer »,
+      « N à enlever », les faits propres à Graphismes.
+    - **N = écart entre les choix de MEM et le jeu** (`pendingChanges`, `site/js/sync-core.js`, pur et testé). Choisi =
+      pour chaque élément de la liste de Téléchargements (outils dans le jeu, puis mods), les fichiers Nexus cochés (par
+      défaut le fichier principal ; liste pas encore lue = 1 fichier). Installé = manifestes de MEM (élément + fichier) ;
+      dans le navigateur, `profile.installed`. Par élément : absent du jeu → ses fichiers choisis (au moins 1) ; plus choisi
+      → ses fichiers installés ; des deux côtés → fichiers ajoutés + retirés, **un fichier remplacé par un autre (variante,
+      voix) compte une fois** : c'est un seul choix changé ; installation interrompue → 1. Exemple : AI Companions installé
+      avec le principal et « Pocket voices » ; l'utilisateur prend la voix Omni et coche « Patch audio » → 2 (un
+      remplacement, un ajout) → « Réinstaller (2) ». Ne comptent pas : les outils hors du jeu (MEM ne les installe pas) et
+      un mod ajouté par un lien `nxm://` collé (on ne peut pas le décocher, seulement le désinstaller).
+    - **Libellés** (`actionState`), le seul langage : rien d'installé par MEM → « Installer (N) » ; seulement des ajouts →
+      « Installer en + (N) » ; un retrait ou un remplacement → « Réinstaller (N) » ; N en badge dans le bouton rose. À côté :
+      « Jouer sans les modifications » (discret) et « Installer puis Jouer ». N = 0 → « ✓ Installé » (calme, vert, rouvre
+      le dernier récap) et un seul gros bouton vert « Jouer ». Rose = il reste des changements, vert = le jeu suit les
+      choix ; aucune phrase « à jour ». Le compteur bouge tout de suite (mod, preset, mode graphique, variante, choix,
+      case d'une partie).
+    - **Installer, un clic, sans confirmation** : compte Nexus, dossier du jeu, jeu fermé (erreurs rouges au-dessus de la
+      barre, avec le bouton vers Réglages) → téléchargement de ce qui manque (progression) → préparation (rien n'est écrit)
+      → retrait de ce qui n'est plus choisi (désinstallation exacte, du plus récent au plus ancien ; un mod installé après
+      qui avait écrasé un fichier est retiré puis remis ; une partie gardée est remise après un nouveau fichier principal)
+      → copie → récap (avec « Retiré du jeu »). Une fenêtre ne s'ouvre avant la copie que s'il y a un problème (archive
+      non reconnue, variantes, FOMOD, outil manquant, pas téléchargé, compte gratuit) : « Installer le reste » / « Annuler ».
+    - **Tes choix** (voix, langues…) : sous la ligne du mod dans Téléchargements, au-dessus de ses fichiers ; changer un
+      choix décoche les fichiers de l'ancien et coche ceux du nouveau (`reapplyHints`). La variante d'un mod graphique coche
+      aussi, par son nom, le fichier qui lui correspond (et choisit parmi plusieurs fichiers principaux). Cases et liste
+      des fichiers gardées (`mem.downloads.v2`). « Enregistrer la liste » : page Profil.
+    - **Jouer** : lance `<dossier du jeu>\bin\x64\Cyberpunk2077.exe` (chemin reconstruit depuis le dossier vérifié), par
+      `os.spawnProcess` et le motif `*\bin\x64\Cyberpunk2077.exe` de `commandAllowList` ; grisé, avec info-bulle, si le jeu
+      tourne. « Installer puis Jouer » ne lance le jeu que si l'installation a tout fait. Navigateur : « Le jeu se lance
+      depuis l'application MEM.exe. » Détails et limites : `docs/launcher.md` « Le bouton Installer et le bouton Jouer ».
 
 33. **Version du jeu reformulée, contenu non surlignable** (18/12/2026). En haut : « Ton jeu » et, dans la liste,
     « 2.5 · version prévue » / « 2.1 · ancienne » (info-bulle : MEM est pensé pour la 2.5 ; un jeu plus ancien écarte

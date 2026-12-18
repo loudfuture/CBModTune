@@ -25,7 +25,7 @@ describe('interface : blocages', { skip: skip ?? false }, () => {
     assert.equal(await setMod(page, STREET, true), true);
     assert.ok(await problemCount(page) >= 1, 'un problème bloquant attendu dans la barre d\'état');
 
-    await page.locator('#statusbar [data-plan]').first().click();
+    await page.locator('#statusbar [data-problems]').first().click();
     await waitModal(page, true);
     const txt = await page.innerText('#modal');
     for (const id of [GANGS, STREET]) assert.ok(txt.includes(modName(id)), `${modName(id)} absent de la fenêtre d'installation`);
@@ -45,7 +45,7 @@ describe('interface : blocages', { skip: skip ?? false }, () => {
     assert.equal(await setMod(page, REINF, true), true);
     assert.equal(await problemCount(page), base + 1, 'Reinforcements doit ajouter un problème bloquant');
 
-    await page.locator('#statusbar [data-plan]').first().click();
+    await page.locator('#statusbar [data-problems]').first().click();
     await waitModal(page, true);
     const txt = await page.innerText('#modal');
     assert.ok(txt.includes(modName(REINF)), 'Reinforcements absent de la fenêtre d\'installation');

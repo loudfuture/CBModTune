@@ -83,26 +83,45 @@ export function visibleFiles(files) {
 }
 
 // Fichier par défaut : le dernier fichier MAIN mis en ligne ; aucun s'il n'y a pas de MAIN.
-export function pickMainFile(files) {
+// Avec des choix (hints : variante, voix, langue…) et plusieurs MAIN, le plus récent dont le nom contient un choix
+// (un mod qui met chaque variante dans son propre fichier principal : « Balanced », « Ultra »…).
+export function pickMainFile(files, hints = []) {
   const mains = visibleFiles(files).filter(isMain);
-  return mains[0] ?? null;
+  const hs = foldHints(hints);
+  return (hs.length ? mains.find((f) => nameHas(f, hs)) : null) ?? mains[0] ?? null;
 }
 
 // Fichiers cochés par défaut dans Téléchargements : le dernier fichier MAIN, plus les fichiers optionnels dont le
 // nom contient un choix d'installation de l'utilisateur (ex. « Omni Voices », « Français »). Rien d'inventé : seuls
 // les vrais fichiers de la liste de Nexus sont cochés, par leur vrai identifiant.
 const fold = (s) => String(s ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+function foldHints(hints) { return (hints ?? []).map(fold).filter((h) => h.length >= 3); }
+function nameHas(f, hs) {
+  const name = ` ${fold(`${f.name ?? ''} ${f.file_name ?? ''}`)} `;
+  return hs.some((h) => name.includes(` ${h} `));
+}
 export function defaultFileChoice(files, hints = []) {
   const out = new Set();
-  const main = pickMainFile(files);
+  const main = pickMainFile(files, hints);
   if (main) out.add(main.file_id);
-  const hs = (hints ?? []).map(fold).filter((h) => h.length >= 3);
+  const hs = foldHints(hints);
   if (!hs.length) return out;
   for (const f of visibleFiles(files)) {
     if (isMain(f)) continue;
-    const name = ` ${fold(`${f.name ?? ''} ${f.file_name ?? ''}`)} `;
-    if (hs.some((h) => name.includes(` ${h} `))) out.add(f.file_id);
+    if (nameHas(f, hs)) out.add(f.file_id);
   }
+  return out;
+}
+
+// Un choix change (voix, langue, variante) alors que la liste des fichiers est déjà connue : les fichiers que
+// l'ancien choix avait cochés tout seuls sont décochés, ceux du nouveau choix cochés ; les cases que
+// l'utilisateur a changées lui-même sur d'autres fichiers restent comme elles sont. Rend un nouveau Set.
+export function reapplyHints(files, checked, oldHints = [], newHints = []) {
+  const before = defaultFileChoice(files, oldHints);
+  const after = defaultFileChoice(files, newHints);
+  const out = new Set(checked ?? []);
+  for (const id of before) if (!after.has(id)) out.delete(id);
+  for (const id of after) if (!before.has(id)) out.add(id);
   return out;
 }
 

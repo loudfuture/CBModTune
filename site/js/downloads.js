@@ -14,7 +14,7 @@
 // Une seule demande à la fois (file d'attente), chaque demande part d'un clic.
 import { inLauncher, loadClient } from './updater.js';
 import {
-  nexusAccount, nexusRequiredMessage, listFiles, downloadLinks, defaultFileChoice, visibleFiles, fileSize, formatSize,
+  nexusAccount, nexusRequiredMessage, listFiles, downloadLinks, defaultFileChoice, reapplyHints, visibleFiles, fileSize, formatSize,
   sizeMatches, sanitizeFileName, parseNxm, nxmExpired, allowedDownloadUrl, downloadTestBase, nexusFilesPage,
   quotaLine, NexusError, TXT,
 } from './nexus.js';
@@ -147,7 +147,9 @@ export function rowStatus({ nexusId, listing, rowQueued, error, checked, states 
 
 // ---------------------------------------------------------------- état
 
-let opts = { getItems: () => [], game: 'cyberpunk2077', rerender: () => {}, extraHtml: () => '' };
+// changed : appelé quand les fichiers choisis ou leur état changent (la barre d'action recompte tout de suite) ;
+// choicesHtml(item) : les choix d'installation d'un mod (voix, langues…), affichés sous sa ligne.
+let opts = { getItems: () => [], game: 'cyberpunk2077', rerender: () => {}, extraHtml: () => '', changed: () => {}, choicesHtml: () => '' };
 const rows = new Map();   // key → état de la ligne
 const extra = [];         // éléments ajoutés par un lien nxm d'un mod hors de la liste
 const queue = [];         // { key, fileId|null, nxm, force }
@@ -185,16 +187,26 @@ function fstate(r, fileId) {
 function rowFor(item) {
   let r = rows.get(item.key);
   if (!r) {
-    r = { key: item.key, files: null, checked: new Set(), states: new Map(), listing: false, rowQueued: false, error: null, cancelled: false };
+    r = { key: item.key, files: null, checked: new Set(), states: new Map(), listing: false, rowQueued: false, error: null, cancelled: false, hints: item.hints ?? [] };
     const d = done[item.key];
-    if (inLauncher() && d && d.nexusId === item.nexusId) {
-      for (const [id, f] of Object.entries(d.files ?? {})) Object.assign(fstate(r, Number(id)), { status: 'done', path: f.path, doneAt: f.at });
+    if (d && d.nexusId === item.nexusId) {
+      // La liste des fichiers lue la dernière fois et les cases cochées sont gardées (mem.downloads.v2) : les choix
+      // de parties survivent à un redémarrage, sans redemander la liste à Nexus.
+      if (Array.isArray(d.listed)) r.files = d.listed;
+      if (inLauncher()) for (const [id, f] of Object.entries(d.files ?? {})) Object.assign(fstate(r, Number(id)), { status: 'done', path: f.path, doneAt: f.at });
       const ids = Array.isArray(d.checked) ? d.checked : Object.keys(d.files ?? {}).map(Number);
-      r.checked = new Set(ids.filter((id) => r.states.has(id)));
+      r.checked = new Set(ids.filter((id) => Number.isInteger(id) && (r.states.has(id) || r.files?.some((f) => f.file_id === id))));
+      if (Array.isArray(d.hints)) r.hints = d.hints;
     }
     rows.set(item.key, r);
   }
   r.item = item;
+  // Un choix d'installation (voix, langue, variante) a changé : les cases suivent, si la liste est connue.
+  const hints = item.hints ?? [];
+  if (JSON.stringify(hints) !== JSON.stringify(r.hints)) {
+    if (r.files) { r.checked = reapplyHints(r.files, r.checked, r.hints, hints); r.hints = hints; saveChecked(r); }
+    else r.hints = hints;
+  }
   r.status = rowStatus({ nexusId: item.nexusId, listing: r.listing, rowQueued: r.rowQueued, error: r.error, checked: r.checked, states: r.states });
   return r;
 }
@@ -219,6 +231,66 @@ export function downloadedFor(item) {
 }
 // Un téléchargement est-il en cours ? (l'installation attend qu'il n'y en ait plus)
 export const downloadsBusy = () => working || queue.length > 0;
+
+// Ce que l'utilisateur a choisi pour chaque élément : les fichiers cochés (identifiants Nexus), avec leur catégorie ;
+// files = null si la liste des fichiers n'est pas encore connue (MEM prendra le fichier principal).
+// [{ key, kind, label, nexusId, files: number[] | null, categories: { id: 'MAIN'… } }] — sert à la barre d'action.
+export function desiredFiles(items) {
+  loadDone();
+  return (items ?? []).map((it) => {
+    const base = { key: it.key, kind: it.kind, label: it.label, nexusId: it.nexusId ?? null };
+    if (!it.nexusId) return { ...base, files: null, categories: {} };
+    const r = rowFor(it);
+    const d = done[it.key]?.nexusId === it.nexusId ? done[it.key] : null;
+    if (!r.files && !r.checked.size) return { ...base, files: null, categories: {} };
+    const categories = {};
+    for (const id of r.checked) {
+      const f = r.files?.find((x) => x.file_id === id);
+      categories[id] = String(f?.category_name ?? d?.files?.[id]?.category ?? '').toUpperCase() || null;
+    }
+    return { ...base, files: [...r.checked], categories };
+  });
+}
+
+// Installer : télécharge tout seul ce qui manque pour ces éléments (liste des fichiers d'abord si besoin, puis
+// chaque fichier coché pas encore téléchargé), en suivant la file habituelle (un appel à la fois, quotas lus).
+// onProgress({ done, total, label, percent }) ; rend { problems: [{ key, label, why }] } une fois la file vide.
+export async function ensureDownloads(keys, onProgress = () => {}) {
+  loadDone();
+  const items = allItems();
+  const list = keys.map((k) => items.find((i) => i.key === k)).filter((i) => i && i.nexusId);
+  for (const it of list) {
+    const r = rowFor(it);
+    if (BUSY.has(statusOf(r)) || r.listing) continue;
+    const missing = !r.files || [...r.checked].some((id) => r.states.get(id)?.status !== 'done') || !r.checked.size;
+    if (missing) enqueue(it.key);
+  }
+  const report = () => {
+    const rs = list.map((it) => rows.get(it.key));
+    const finished = rs.filter((r) => !BUSY.has(statusOf(r)) && !r.listing);
+    const cur = rs.find((r) => BUSY.has(r.status) || r.listing);
+    const st = cur ? [...cur.checked].map((id) => cur.states.get(id)).filter(Boolean) : [];
+    const percent = st.length ? Math.floor(st.reduce((a, s) => a + (s.status === 'done' ? 100 : s.progress ?? 0), 0) / st.length) : null;
+    onProgress({ done: finished.length, total: rs.length, label: cur?.item.label ?? '', percent });
+  };
+  report();
+  while (working || queue.length) { await new Promise((res) => setTimeout(res, 250)); report(); }
+  const problems = [];
+  for (const it of list) {
+    const r = rows.get(it.key);
+    statusOf(r);
+    if (r.status === 'done') continue;
+    let why;
+    if (r.status === 'needs-nxm') why = 'compte gratuit : télécharge ce fichier dans Téléchargements (« Ouvrir sur Nexus », puis colle le lien)';
+    else if (r.status === 'error') why = r.error ?? [...r.checked].map((id) => r.states.get(id)).find((s) => s?.status === 'error')?.error ?? 'le téléchargement a échoué';
+    else if (r.status === 'cancelled') why = 'téléchargement annulé';
+    else if (r.status === 'link-ready') why = 'dans le navigateur, le fichier se télécharge à la main';
+    else if (!r.checked.size) why = 'aucun fichier coché';
+    else why = 'pas téléchargé';
+    problems.push({ key: it.key, label: it.label, why });
+  }
+  return { problems };
+}
 
 // ---------------------------------------------------------------- rendu
 
@@ -323,13 +395,15 @@ function rowHtml(r) {
   const it = r.item;
   statusOf(r);
   const parent = Array.isArray(it.parent) ? it.parent.join(', ') : it.parent;
+  const choices = opts.choicesHtml(it) ?? ''; // choix d'installation du mod : sous sa ligne, au-dessus de ses fichiers
   return `<div class="dl-row" data-dl-row="${attr(r.key)}" data-dl-status="${r.status}">
     <div class="dl-main">
       <div class="dl-name"><b>${esc(it.label)}</b>${it.nexusId ? ` <span class="faint">Nexus n°${it.nexusId}</span>` : ''}${parent ? `<span class="dl-for">Outil nécessaire pour ${esc(parent)}</span>` : ''}</div>
-      ${filesHtml(r)}
+      ${choices ? '' : filesHtml(r)}
     </div>
     <div class="dl-state" data-dl-state>${stateHtml(r)}</div>
     <div class="dl-btns">${buttons(r)}</div>
+    ${choices ? `<div class="dl-wide">${choices}${filesHtml(r)}</div>` : ''}
   </div>`;
 }
 
@@ -380,7 +454,7 @@ export function downloadsView() {
       <dt>Dossier</dt><dd>${dir ? `<code>${esc(showPath(dir))}</code>` : 'le dossier Téléchargements de ton navigateur'}</dd>
       <dt>Quota</dt><dd data-dl-quota>${esc(quotaLine().replace(/^Demandes restantes chez Nexus : /, ''))}</dd>
     </dl>
-    <p class="note">Les fichiers restent dans ce dossier : rien n'est copié dans le jeu tant que tu ne cliques pas « Installer la sélection ».${inLauncher() ? '' : ' Dans le navigateur, MEM prépare les liens ; le téléchargement suivi ligne par ligne et l\'installation sont dans l\'application MEM.exe.'}</p>
+    <p class="note">Les fichiers restent dans ce dossier : rien n'est copié dans le jeu tant que tu ne cliques pas « Installer ».${inLauncher() ? '' : ' Dans le navigateur, MEM prépare les liens ; le téléchargement suivi ligne par ligne et l\'installation sont dans l\'application MEM.exe.'}</p>
     ${pasteHtml()}
     <div class="dl-list" data-dl-list>${list || '<p class="empty">Ta sélection est vide : coche des mods pour les voir ici.</p>'}</div>
     ${opts.extraHtml()}
@@ -390,7 +464,7 @@ export function downloadsView() {
 // Met à jour une ligne (ou seulement les états) et l'en-tête, sans tout redessiner.
 function refresh(key, onlyState = false) {
   const view = document.querySelector('.dl-page');
-  if (!view) return;
+  if (!view) { if (!onlyState) opts.changed(); return; }
   const r = rows.get(key);
   const el = r && view.querySelector(`[data-dl-row="${CSS.escape(key)}"]`);
   if (el) {
@@ -410,6 +484,7 @@ function refresh(key, onlyState = false) {
     return;
   }
   refreshHead();
+  if (!onlyState) opts.changed();
 }
 function refreshHead() {
   const view = document.querySelector('.dl-page');
@@ -477,6 +552,8 @@ async function processJob(r, job) {
         r.files = await listFiles(opts.game, id);
         r.listing = false;
         for (const fid of defaultFileChoice(r.files, r.item.hints)) r.checked.add(fid);
+        r.hints = r.item.hints ?? [];
+        saveChecked(r);
         if (r.cancelled) { r.cancelled = false; return; }
       }
       if (job.nxm) r.checked.add(job.nxm.fileId);
@@ -591,8 +668,7 @@ async function curlDownload(r, fileId, url) {
   Object.assign(f, { status: 'done', path: final, progress: 100, doneAt: at });
   const d = (done[r.key] = done[r.key] && done[r.key].nexusId === r.item.nexusId ? done[r.key] : { nexusId: r.item.nexusId, files: {}, checked: [] });
   d.files[fileId] = { name, fileName: name, label: file?.name ?? name, category: file?.category_name ?? null, version: file?.version ?? null, path: final, size: info.size, at };
-  d.checked = [...r.checked];
-  saveDone();
+  saveChecked(r);
 }
 
 async function cancel(key) {
@@ -623,6 +699,8 @@ async function showFiles(key) {
   try {
     r.files = await listFiles(opts.game, r.item.nexusId);
     for (const fid of defaultFileChoice(r.files, r.item.hints)) r.checked.add(fid);
+    r.hints = r.item.hints ?? [];
+    saveChecked(r);
   } catch (e) {
     r.error = e instanceof NexusError ? e.userMessage : TXT.odd;
   }
@@ -648,9 +726,16 @@ function useNxm(text) {
   enqueue(item.key, { nxm: link });
 }
 
+// Garde les cases cochées, les choix qui les ont cochées et la liste des fichiers (sans l'appel à refaire).
+const LISTED_KEYS = ['file_id', 'category_id', 'category_name', 'name', 'version', 'file_name', 'size_kb', 'size_in_bytes', 'uploaded_timestamp'];
 function saveChecked(r) {
-  const d = done[r.key];
-  if (d && d.nexusId === r.item.nexusId) { d.checked = [...r.checked]; saveDone(); }
+  if (!r.item?.nexusId) return;
+  loadDone();
+  const d = (done[r.key] = done[r.key] && done[r.key].nexusId === r.item.nexusId ? done[r.key] : { nexusId: r.item.nexusId, files: {}, checked: [] });
+  d.checked = [...r.checked];
+  d.hints = [...(r.hints ?? [])];
+  if (r.files) d.listed = visibleFiles(r.files).map((f) => Object.fromEntries(LISTED_KEYS.filter((k) => f[k] !== undefined).map((k) => [k, f[k]])));
+  saveDone();
 }
 
 // ---------------------------------------------------------------- branchement
