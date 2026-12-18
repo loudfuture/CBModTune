@@ -3,9 +3,11 @@
 //
 // Idée : comparer ce que l'utilisateur a choisi dans CBModTune (les fichiers Nexus de chaque élément de la liste) avec ce
 // qui est vraiment dans le jeu (manifestes de CBModTune). L'écart donne un nombre de changements, et ce nombre, à lui
-// seul, décide des libellés : « Installer (N) », « Installer en + (N) », « Réinstaller (N) » ou « ✓ Installé ».
+// seul, décide des libellés : « Installer (N) », « Installer en + (N) », « Réinstaller (N) » ou « ✓ Installé »
+// (en anglais : Install, Install more, Reinstall, Installed ; libellés traduits à chaque appel, site/js/i18n.js).
 
 import { uninstallBlockers, relKey, normPath, catRank } from './install-core.js';
+import { tr } from './i18n.js';
 
 // Clés installées que la liste ne connaît pas mais qu'on garde : un mod ajouté par un lien nxm:// collé dans
 // Téléchargements (hors de la liste de CBModTune). Il n'y a pas de case pour le « décocher » : on ne le retire que par
@@ -72,11 +74,23 @@ export function pendingChanges(desired, installed) {
 //   tone  : 'pending' (rose : il reste des changements) | 'done' (vert : le jeu suit tes choix) | 'busy'
 //   play  : total > 0 → « Jouer sans les modifications » (raw, discret) puis « Installer puis Jouer » (after) ;
 //           total = 0 → un seul « Jouer » (play, vert).
+// Textes lus à chaque appel (la langue peut changer pendant l'exécution, site/js/i18n.js).
 export const PLAY_TXT = {
-  running: 'Le jeu est déjà ouvert.',
-  blocking: 'Règle d\'abord les problèmes en rouge.',
-  busy: 'Installation en cours.',
-  closeGame: 'Ferme le jeu pour installer.',
+  get running() { return tr('Le jeu est déjà ouvert.', 'The game is already running.'); },
+  get blocking() { return tr('Règle d\'abord les problèmes en rouge.', 'Fix the problems in red first.'); },
+  get busy() { return tr('Installation en cours.', 'Installation in progress.'); },
+  get closeGame() { return tr('Ferme le jeu pour installer.', 'Close the game to install.'); },
+};
+const L = {
+  get install() { return tr('Installer', 'Install'); },
+  get more() { return tr('Installer en +', 'Install more'); },
+  get reinstall() { return tr('Réinstaller', 'Reinstall'); },
+  get done() { return tr('Installé', 'Installed'); },
+  get busy() { return tr('Installation…', 'Installing…'); },
+  get play() { return tr('Jouer', 'Play'); },
+  get raw() { return tr('Jouer sans les modifications', 'Play without changes'); },
+  get after() { return tr('Installer puis Jouer', 'Install then Play'); },
+  get recap() { return tr('Revoir le récap de la dernière installation', 'See the summary of the last install'); },
 };
 export function actionState(changes, ctx = {}) {
   const total = changes?.total ?? 0;
@@ -84,33 +98,33 @@ export function actionState(changes, ctx = {}) {
   const blocked = (ctx.blocking ?? 0) > 0;
   if (ctx.busy) {
     return {
-      install: { state: 'busy', label: 'Installation…', count: null, tone: 'busy', disabled: true, title: PLAY_TXT.busy },
+      install: { state: 'busy', label: L.busy, count: null, tone: 'busy', disabled: true, title: PLAY_TXT.busy },
       play: total > 0
-        ? [{ id: 'raw', label: 'Jouer sans les modifications', tone: 'quiet', disabled: true, title: PLAY_TXT.busy },
-          { id: 'after', label: 'Installer puis Jouer', tone: 'normal', disabled: true, title: PLAY_TXT.busy }]
-        : [{ id: 'play', label: 'Jouer', tone: 'go', disabled: true, title: PLAY_TXT.busy }],
+        ? [{ id: 'raw', label: L.raw, tone: 'quiet', disabled: true, title: PLAY_TXT.busy },
+          { id: 'after', label: L.after, tone: 'normal', disabled: true, title: PLAY_TXT.busy }]
+        : [{ id: 'play', label: L.play, tone: 'go', disabled: true, title: PLAY_TXT.busy }],
     };
   }
   if (ctx.loading) {
     return {
-      install: { state: 'loading', label: 'Installer', count: null, tone: 'pending', disabled: true, title: '' },
-      play: [{ id: 'play', label: 'Jouer', tone: 'normal', disabled: true, title: '' }],
+      install: { state: 'loading', label: L.install, count: null, tone: 'pending', disabled: true, title: '' },
+      play: [{ id: 'play', label: L.play, tone: 'normal', disabled: true, title: '' }],
     };
   }
   if (total === 0) {
     return {
-      install: { state: 'done', label: 'Installé', count: 0, tone: 'done', disabled: !ctx.hasRecap, title: ctx.hasRecap ? 'Revoir le récap de la dernière installation' : '' },
-      play: [{ id: 'play', label: 'Jouer', tone: 'go', disabled: running, title: running ? PLAY_TXT.running : '' }],
+      install: { state: 'done', label: L.done, count: 0, tone: 'done', disabled: !ctx.hasRecap, title: ctx.hasRecap ? L.recap : '' },
+      play: [{ id: 'play', label: L.play, tone: 'go', disabled: running, title: running ? PLAY_TXT.running : '' }],
     };
   }
   const state = changes.nothingInstalled ? 'install' : (changes.removes + changes.swaps > 0 ? 'reinstall' : 'more');
-  const label = { install: 'Installer', more: 'Installer en +', reinstall: 'Réinstaller' }[state];
+  const label = L[state];
   const installTitle = blocked ? PLAY_TXT.blocking : running ? PLAY_TXT.closeGame : '';
   return {
     install: { state, label, count: total, tone: 'pending', disabled: blocked || running, title: installTitle },
     play: [
-      { id: 'raw', label: 'Jouer sans les modifications', tone: 'quiet', disabled: running, title: running ? PLAY_TXT.running : '' },
-      { id: 'after', label: 'Installer puis Jouer', tone: 'normal', disabled: blocked || running, title: running ? PLAY_TXT.running : installTitle },
+      { id: 'raw', label: L.raw, tone: 'quiet', disabled: running, title: running ? PLAY_TXT.running : '' },
+      { id: 'after', label: L.after, tone: 'normal', disabled: blocked || running, title: running ? PLAY_TXT.running : installTitle },
     ],
   };
 }

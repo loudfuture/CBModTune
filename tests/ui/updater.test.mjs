@@ -39,4 +39,46 @@ describe('interface : bouton de mise à jour', { skip: skip ?? false }, () => {
     const [u, g] = await Promise.all([page.locator('[data-update]').boundingBox(), gh.boundingBox()]);
     assert.ok(g.x > u.x && Math.abs((g.y + g.height / 2) - (u.y + u.height / 2)) < 4, `positions ${JSON.stringify({ u, g })}`);
   });
+
+  test('en anglais : « Update », message en anglais ; le sélecteur de langue change le bouton et son message tout de suite', async () => {
+    const page = await bench.open(undefined, { lang: 'en' });
+    const btn = page.locator('.topbar [data-update]');
+    assert.equal((await btn.innerText()).trim(), 'Update');
+    assert.match(await btn.getAttribute('title'), /^Click to check for a newer version\.$/);
+    await btn.click();
+    await page.waitForFunction(() => document.querySelector('[data-update-msg]').textContent.trim() !== '');
+    assert.equal((await page.innerText('[data-update-msg]')).trim(), 'Can\'t check for updates here.');
+
+    await page.selectOption('#lang-select', 'fr');
+    assert.equal((await btn.innerText()).trim(), 'Mettre à jour');
+    assert.equal((await page.innerText('[data-update-msg]')).trim(), 'Vérification impossible ici.');
+    assert.match(await btn.getAttribute('title'), /^Clique pour chercher/);
+    await page.selectOption('#lang-select', 'en');
+    assert.equal((await btn.innerText()).trim(), 'Update');
+    assert.equal((await page.innerText('[data-update-msg]')).trim(), 'Can\'t check for updates here.');
+    assert.deepEqual(page.errors.filter((e) => !/Failed to load resource/.test(e)), []);
+  });
+
+  test('changer de langue pendant une vérification ne l\'interrompt pas : le bouton reste occupé, dans la nouvelle langue', async () => {
+    const page = await bench.open();
+    let release;
+    const held = new Promise((r) => { release = r; });
+    await page.route('**/update/manifest.json', async (route) => { await held; await route.fulfill({ status: 200, contentType: 'application/json', body: '{"version":"9.9.9"}' }); });
+    await page.route('**/version.json', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"version":"9.9.9"}' }));
+    const btn = page.locator('.topbar [data-update]');
+    await btn.click();
+    await page.waitForFunction(() => document.querySelector('[data-update]').disabled);
+    assert.equal((await btn.innerText()).trim(), 'Recherche…');
+    await page.selectOption('#lang-select', 'en');
+    assert.equal((await btn.innerText()).trim(), 'Checking…');
+    assert.equal(await btn.isDisabled(), true, 'la vérification continue');
+    release();
+    await page.waitForFunction(() => !document.querySelector('[data-update]').disabled);
+    assert.equal((await btn.innerText()).trim(), 'Update');
+    assert.equal((await page.innerText('[data-update-msg]')).trim(), 'Up to date (version 9.9.9).');
+    await page.selectOption('#lang-select', 'fr');
+    assert.equal((await page.innerText('[data-update-msg]')).trim(), 'Déjà à jour (version 9.9.9).');
+    assert.match(await btn.getAttribute('title'), /^Ta version : 9\.9\.9\./);
+    assert.deepEqual(page.errors.filter((e) => !/Failed to load resource/.test(e)), []);
+  });
 });

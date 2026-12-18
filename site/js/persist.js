@@ -7,6 +7,7 @@
 // Neutralino (un fichier dans le dossier de l'application) à chaque écriture, et remises au démarrage,
 // avant que l'application ne lise son profil. Dans le navigateur, rien ne change.
 import { inLauncher, loadClient } from './updater.js';
+import { lang } from './i18n.js';
 
 const PREFIX = 'mem.';
 const BLOB = 'mem_local'; // clé Neutralino.storage : lettres, chiffres, _ et - seulement
@@ -26,10 +27,14 @@ export async function restoreLauncherStorage() {
   try { N = await loadClient(); } catch { return false; }
   const proto = Storage.prototype;
   const set = proto.setItem, rem = proto.removeItem;
+  const before = lang();
   try {
     const saved = JSON.parse(await N.storage.getData(BLOB));
     if (saved && typeof saved === 'object') for (const [k, v] of Object.entries(saved)) if (k.startsWith(PREFIX) && typeof v === 'string') set.call(localStorage, k, v);
   } catch { /* premier lancement : rien de gardé */ }
+  // La langue gardée (« mem.lang.v1 ») revient avec le reste : ce qui s'est affiché avant (bouton Mettre à jour,
+  // posé avant le démarrage) se remet dans la bonne langue (événement « mem:lang », site/js/i18n.js).
+  if (lang() !== before) document.dispatchEvent(new CustomEvent('mem:lang', { detail: lang() }));
   // Écritures enchaînées : la dernière gagne toujours, sans écritures concurrentes du fichier.
   let chain = Promise.resolve();
   const persist = () => { const data = JSON.stringify(snapshot()); chain = chain.then(() => N.storage.setData(BLOB, data)).catch(() => {}); };

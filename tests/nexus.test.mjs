@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { useLang } from '../site/js/i18n.js';
 import { errorDetail,
   parseNxm, nxmExpired, pickMainFile, visibleFiles, fileSize, sizeMatches, formatSize, sanitizeFileName,
   normalizeHeaders, readQuota, quotaBlockedUntil, allowedDownloadUrl, nexusFilesPage, interpretResponse,
@@ -11,6 +12,9 @@ import { errorDetail,
 import {
   buildCurlConfig, curlCommand, curlProgress, parseCurlDone, curlErrorText, itemsFromSelection, CURL_WINDOWS,
 } from '../site/js/downloads.js';
+
+// Les textes vérifiés ici sont en français ; l'anglais (langue par défaut) a ses tests à la fin du fichier.
+useLang('fr');
 
 const catalog = JSON.parse(fs.readFileSync(new URL('../site/data/catalog.demo.json', import.meta.url), 'utf8'));
 
@@ -173,4 +177,30 @@ test('errorDetail : code et message de l\'erreur réseau, jamais la clé', () =>
   assert.equal(errorDetail(new TypeError('Failed to fetch')), 'Détail : Failed to fetch.');
   assert.equal(errorDetail({ message: 'url ?apikey=SECRET123' }, 'SECRET123'), 'Détail : url ?apikey=•••.');
   assert.equal(errorDetail(undefined), 'Détail : aucun message.');
+});
+
+test('en anglais : erreurs, détail, tailles, lien nxm, compte requis', () => {
+  useLang('en');
+  try {
+    assert.equal(errorDetail({ code: 'NE_NW_SSLLOAD', message: 'SSL certificate loading failed: -0x2700' }), 'Details: NE_NW_SSLLOAD, SSL certificate loading failed: -0x2700.');
+    assert.equal(errorDetail({ message: 'url ?apikey=SECRET123' }, 'SECRET123'), 'Details: url ?apikey=•••.');
+    assert.equal(errorDetail(undefined), 'Details: no message.');
+    assert.equal(nexusRequiredMessage(), 'No Nexus account: add your key in Settings.');
+    assert.throws(() => interpretResponse(401, '{}', 'validate'), (e) => e.userMessage === 'This key doesn\'t work. Check that you copied all of it.');
+    assert.throws(() => interpretResponse(401, '{}', 'files'), (e) => e.userMessage === 'Nexus rejects your key. Check it in Settings.');
+    assert.throws(() => interpretResponse(403, '{}', 'link'), (e) => /^Your account is free: .*"Mod Manager Download"/.test(e.userMessage));
+    assert.throws(() => interpretResponse(410, '{}', 'link-nxm'), (e) => /no longer valid/.test(e.userMessage));
+    assert.throws(() => interpretResponse(404, '{}', 'files'), (e) => e.userMessage === 'Nexus can\'t find this mod or file.');
+    assert.throws(() => interpretResponse(500, '{}', 'files'), (e) => e.userMessage === 'Nexus returned an error (code 500). Try again later.');
+    assert.throws(() => interpretResponse(200, '<html>', 'files'), (e) => /unexpected/.test(e.userMessage));
+    assert.throws(() => interpretResponse(429, '{}', 'files'), (e) => e.userMessage === 'You\'ve made too many requests to Nexus. Try again later.');
+    assert.equal(formatSize(3 * 1024 * 1024 + 300000), '3.3 MB');
+    assert.equal(formatSize(2048), '2 KB');
+    assert.equal(formatSize(NaN), 'unknown size');
+    assert.match(parseNxm('https://www.nexusmods.com/x').error, /^That's not a complete Nexus "nxm:\/\/" link/);
+    assert.match(parseNxm('nxm://cyberpunk2077/mods/1/files/2').error, /download key/);
+    // Rien n'est figé au chargement : la langue se relit à chaque appel.
+    useLang('fr');
+    assert.equal(errorDetail(undefined), 'Détail : aucun message.');
+  } finally { useLang('fr'); }
 });
