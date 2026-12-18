@@ -76,6 +76,7 @@ em { font-style: normal; }
 .build { margin-left: auto; }
 .upd { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--faint); min-width: 0; }
 .upd-msg { color: var(--muted); }
+.upd .lang { font-size: 12.5px; padding: 1px 6px; }
 .upd-msg:empty { display: none; }
 .upd-msg:not(:empty) + .upd-ver { display: none; }
 select, input[type=text] { background: var(--raise); border: 1px solid var(--line-2); border-radius: 4px; padding: 4px 8px; }
