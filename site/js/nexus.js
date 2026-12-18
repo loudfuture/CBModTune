@@ -88,6 +88,24 @@ export function pickMainFile(files) {
   return mains[0] ?? null;
 }
 
+// Fichiers cochés par défaut dans Téléchargements : le dernier fichier MAIN, plus les fichiers optionnels dont le
+// nom contient un choix d'installation de l'utilisateur (ex. « Omni Voices », « Français »). Rien d'inventé : seuls
+// les vrais fichiers de la liste de Nexus sont cochés, par leur vrai identifiant.
+const fold = (s) => String(s ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+export function defaultFileChoice(files, hints = []) {
+  const out = new Set();
+  const main = pickMainFile(files);
+  if (main) out.add(main.file_id);
+  const hs = (hints ?? []).map(fold).filter((h) => h.length >= 3);
+  if (!hs.length) return out;
+  for (const f of visibleFiles(files)) {
+    if (isMain(f)) continue;
+    const name = ` ${fold(`${f.name ?? ''} ${f.file_name ?? ''}`)} `;
+    if (hs.some((h) => name.includes(` ${h} `))) out.add(f.file_id);
+  }
+  return out;
+}
+
 // Taille en octets : size_in_bytes si Nexus la donne, sinon size_kb (ou size) × 1024 (approchée).
 export function fileSize(f) {
   if (!f) return null;
@@ -347,7 +365,8 @@ export function quotaLine() {
   return `Demandes restantes chez Nexus : ${parts.join(', ')} (vu le ${fmtDate(q.at)}).${blocked ? ` Plus aucune demande ${fmtWhen(blocked).replace('après', 'avant')}.` : ''}`;
 }
 
-export function settingsView() {
+// extra : sections ajoutées sous le compte Nexus (dossier du jeu, install.js).
+export function settingsView(extra = '') {
   const acc = nexusAccount();
   const a = account();
   const msgHtml = msg ? `<p class="notice ${msg.tone === 'bad' ? 'bad' : ''}" role="${msg.tone === 'bad' ? 'alert' : 'status'}" data-nx-msg><b class="${msg.tone}">${esc(msg.text)}</b></p>` : '<p data-nx-msg hidden></p>';
@@ -393,6 +412,7 @@ export function settingsView() {
       </ul>
       <p class="note">MEM est un outil personnel : Nexus accepte la clé personnelle pour ton propre usage. Pour le donner à d'autres joueurs, MEM devra d'abord être enregistré auprès de Nexus.</p>
     </section>
+    ${extra}
   </div>`;
 }
 

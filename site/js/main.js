@@ -3,8 +3,10 @@
 import * as E from '../engine/engine.js';
 import { initUpdater } from './updater.js';
 import { restoreLauncherStorage } from './persist.js';
+import { inLauncher } from './updater.js';
 import { settingsView, initSettings, nexusAccount, nexusRequiredMessage } from './nexus.js';
-import { downloadsView, initDownloads } from './downloads.js';
+import { downloadsView, initDownloads, downloadedFor } from './downloads.js';
+import { initInstall, startInstall, gameFolderSection, installedSectionHtml, recapHtml, installedKeys, gameDir } from './install.js';
 
 const STORE = 'mem.profile.v1';
 const UISTORE = 'mem.ui.v1';
@@ -104,22 +106,24 @@ function sanitizeChoices(x) {
   return out;
 }
 
-// Dernier récap : une photo en mots (pas d'ids), relue prudemment ; illisible = oublié.
+// Dernier récap d'une VRAIE installation (install.js) : une photo en mots et en chemins, relue prudemment ;
+// illisible, ou ancien récap d'essai (avant l'installation réelle) = oublié.
 function sanitizeLastInstall(x) {
-  if (!x || typeof x !== 'object' || typeof x.date !== 'string' || Number.isNaN(Date.parse(x.date))) return null;
-  const arr = (a) => (Array.isArray(a) ? a.filter((y) => y && typeof y === 'object') : []);
+  if (!x || typeof x !== 'object' || x.real !== true || typeof x.date !== 'string' || Number.isNaN(Date.parse(x.date))) return null;
+  const arr = (a, n = 500) => (Array.isArray(a) ? a.filter((y) => y && typeof y === 'object').slice(0, n) : []);
   const str = (v) => (typeof v === 'string' ? v.slice(0, 300) : '');
   const strs = (a) => (Array.isArray(a) ? a.map(str).filter(Boolean) : []);
   const num = (n) => (Number.isInteger(n) && n >= 0 ? n : 0);
-  const place = (v, ok) => (ok.includes(v) ? v : ok[0]);
+  const kind = (k) => (['framework', 'tool', 'mod'].includes(k) ? k : 'mod');
   return {
-    date: x.date, build: str(x.build), added: num(x.added), removed: num(x.removed), demo: x.demo === true,
-    choices: arr(x.choices).map((c) => ({ modName: str(c.modName), label: str(c.label), selected: strs(c.selected), isDefault: c.isDefault === true, demo: c.demo === true })),
-    deps: arr(x.deps).map((d) => ({ label: str(d.label), place: place(d.place, ['game', 'outside']), present: d.present === true, neededBy: strs(d.neededBy) })),
-    missing: arr(x.missing).map((m) => ({ id: str(m.id), neededBy: strs(m.neededBy) })),
-    reserves: strs(x.reserves),
-    byFolder: arr(x.byFolder).map((f) => ({ folder: f.folder === null ? null : str(f.folder), place: place(f.place, ['game', 'outside', 'detected']),
-      entries: arr(f.entries).map((e) => ({ what: str(e.what), from: str(e.from), demo: e.demo === true })) })),
+    date: x.date, real: true, gameDir: str(x.gameDir), backups: num(x.backups),
+    stopped: x.stopped && typeof x.stopped === 'object' ? { label: str(x.stopped.label), why: str(x.stopped.why) } : null,
+    done: arr(x.done).map((d) => ({ label: str(d.label), kind: kind(d.kind), key: str(d.key), file: str(d.file), part: d.part === true, count: num(d.count), skipped: num(d.skipped),
+      files: arr(d.files, 300).map((f) => ({ to: str(f.to), replaced: f.replaced === true })) })),
+    failed: arr(x.failed).map((f) => ({ label: str(f.label), file: str(f.file), why: str(f.why) })),
+    notInstalled: arr(x.notInstalled).map((n) => ({ label: str(n.label), kind: kind(n.kind), why: str(n.why) })),
+    deps: arr(x.deps).map((d) => ({ label: str(d.label), present: d.present === true, place: d.place === 'outside' ? 'outside' : 'game', neededBy: strs(d.neededBy) })),
+    choices: arr(x.choices).map((c) => ({ modName: str(c.modName), label: str(c.label), selected: strs(c.selected), isDefault: c.isDefault === true })),
   };
 }
 
@@ -261,7 +265,7 @@ function render() {
   const scrolls = {};
   document.querySelectorAll('[data-scroll]').forEach((el) => { scrolls[el.dataset.scroll] = el.scrollTop; });
   $('#side').innerHTML = sidebar();
-  const views = { profil: viewProfil, modules: viewModules, impact: viewImpact, presets: viewPresets, telechargements: downloadsView, reglages: settingsView };
+  const views = { profil: viewProfil, modules: viewModules, impact: viewImpact, presets: viewPresets, telechargements: downloadsView, reglages: () => settingsView(gameFolderSection()) };
   $('#view').innerHTML = views[ui.tab]();
   $('#statusbar').innerHTML = statusbar();
   $('#build-select').value = profile.build;
@@ -835,9 +839,10 @@ function costOf(ids) {
   return { low: known, high: known + 0.5 * unk, unknown: unk, maint: mods.reduce((a, m) => a + (m.maintenance ?? 0), 0) };
 }
 
-// Installer = ce que l'utilisateur a choisi, et c'est tout. Le prototype web n'écrit rien dans le jeu :
-// la fenêtre montre les choix, les outils nécessaires et où irait chaque fichier ; « Installer (essai) »
-// note le profil comme installé (simulation) et ouvre le récap.
+// Installer = ce que l'utilisateur a choisi, et c'est tout. La fenêtre montre les choix, les outils nécessaires
+// et ce qui sera installé. « Installer » : dans l'application, MEM ouvre les archives téléchargées, montre la liste
+// EXACTE des fichiers et où ils vont, puis copie après confirmation (install.js) ; dans le navigateur, rien n'est
+// installé (l'installation se fait dans l'application MEM.exe).
 const PLACE_WORD = { game: 'dans le jeu', outside: 'hors du jeu' };
 const optLabels = (c, ids) => c.options.filter((o) => ids.includes(o.id)).map((o) => o.label).join(' + ');
 
@@ -905,7 +910,10 @@ function openPlan() {
       (parts.length ? `<span class="faint">${parts.join(' · ')}</span>` : '');
   };
   const item = (a) => `<li class="${blk.has(a.mod) ? 'blk' : ''}"><span class="iname">${esc(a.name)}</span>${meta(a)}</li>`;
-  const body = `<p class="lead">C'est un essai : rien n'est téléchargé, rien ne change dans le jeu. Voici ce qui serait installé.</p>
+  const lead = inLauncher()
+    ? 'MEM installe les fichiers téléchargés. Avant de copier quoi que ce soit, il te montre la liste exacte des fichiers et où ils vont.'
+    : 'Voici ce qui sera installé. L\'installation se fait dans l\'application MEM.exe : le navigateur ne peut rien copier dans le jeu.';
+  const body = `<p class="lead">${lead}</p>
     ${plan.blocking.length ? `<div class="notice bad"><b>À régler avant d'installer</b><ul>${plan.blocking.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></div>` : ''}
     ${install.choices.length ? `<h3 class="sub">Tes choix <span>${install.choices.length}</span></h3>
     <p class="intro">Certains mods ont plusieurs façons de s'installer. On te conseille la meilleure pour ton PC ; tu peux changer.</p>
@@ -917,59 +925,55 @@ function openPlan() {
     ${toKeep.length ? `<h3 class="sub">Déjà installés <span>${toKeep.length}</span></h3><ul class="inst">${toKeep.map(item).join('')}</ul>` : ''}
     ${toRemove.length ? `<h3 class="sub">À enlever <span>${toRemove.length}</span></h3><ul class="inst">${toRemove.map((a) => `<li><span class="iname">${esc(a.name)}</span></li>`).join('')}</ul>` : ''}
     <h3 class="sub">Ce qui sera copié, et où</h3>
-    <div class="folders">${foldersHtml(install.byFolder)}</div>`;
+    ${inLauncher() ? downloadedHtml() : `<p class="intro">Prévu par la liste de MEM. Dans l'application, MEM ouvre les vraies archives et montre la liste exacte avant de copier.</p>
+    <div class="folders">${foldersHtml(install.byFolder)}</div>`}`;
   const foot = `<button class="btn" data-export-plan title="Fichier JSON">Enregistrer la liste</button>
     <button class="btn" data-tab="telechargements" title="Télécharger les fichiers de ces mods et de leurs outils avec ton compte Nexus">Télécharger les fichiers</button>
-    <button class="btn primary" data-commit-profile ${plan.blocking.length ? 'disabled title="Règle d\'abord les problèmes en rouge"' : 'title="Pour de faux : rien n\'est écrit dans le jeu, la liste des mods installés est mise à jour"'}>Installer (essai)</button>`;
+    <button class="btn primary" data-commit-profile ${plan.blocking.length ? 'disabled title="Règle d\'abord les problèmes en rouge"' : 'title="Ouvre les fichiers téléchargés et montre ce qui sera copié dans le jeu, avant de rien écrire"'}>Installer</button>`;
   openModal('Installer la sélection', body, foot);
 }
 
 // Liste du gestionnaire de téléchargements = le plan d'installation : outils dans l'ordre, puis les mods.
-// Les options d'un mod (voix, langue…) sont des réglages du fichier du mod, pas des fichiers Nexus à part.
+// Les options choisies d'un mod (voix, langue…) servent à pré-cocher, par leur nom, les fichiers Nexus du mod
+// qui leur correspondent (hints) ; les vrais fichiers et leurs identifiants viennent toujours de l'API.
 function downloadItems() {
   const inst = E.resolveInstall(idx, profile, installCtx());
   const needed = new Map(inst.deps.map((d) => [d.id, d.neededBy]));
+  const hints = new Map();
+  for (const c of inst.choices) hints.set(c.mod, [...(hints.get(c.mod) ?? []), ...c.options.filter((o) => o.selected).map((o) => o.label)]);
   return inst.items.filter((i) => i.kind !== 'option').map((i) => ({
     key: i.kind === 'mod' ? i.key : `fw:${i.key}`, // même clé que itemsFromSelection (downloads.js)
     kind: i.kind === 'mod' ? 'mod' : 'framework',
     label: i.label,
     nexusId: Number.isInteger(i.nexus_id) && i.nexus_id > 0 ? i.nexus_id : null,
-    ...(i.kind === 'mod' ? {} : { parent: needed.get(i.key) ?? [] }),
+    ...(i.kind === 'mod' ? { hints: hints.get(i.key) ?? [] } : { parent: needed.get(i.key) ?? [] }),
   }));
 }
 
-// Récap d'une installation (essai) : où chaque chose a été copiée, outils vérifiés, choix faits.
-function recapHtml(li) {
-  const deps = li.deps.map((d) => `<li><span class="dname">${esc(d.label)}</span>
-      <span class="dmeta">${d.present ? '<span class="ok">présent</span>' : '<span class="bad">manque</span>'} · ${esc(PLACE_WORD[d.place])}</span>
-      <small>nécessaire pour ${esc(d.neededBy.join(', '))}</small></li>`).join('');
-  const miss = li.missing.map((m) => `<li class="blk"><span class="dname bad">${esc(m.id)}</span><span class="dmeta bad">manque : pas dans la liste des outils, rien n'a pu être installé</span>
-      <small>nécessaire pour ${esc(m.neededBy.join(', '))}</small></li>`).join('');
-  const choices = li.choices.map((c) => `<li><b>${esc(c.modName)} : ${esc(c.label)}</b> ${esc(c.selected.join(' + '))} <span class="faint">· ${c.isDefault ? 'conseillé pour toi' : 'ton choix'}</span></li>`).join('');
-  return `<div class="notice"><b>Essai : rien n'a été écrit dans le jeu.</b> Voici ce qui aurait été copié, et où.</div>
-    <p class="note">Le ${esc(fmtDate(li.date))}${li.build ? ` · jeu ${esc(li.build)}` : ''} · ${li.added} mod${li.added > 1 ? 's' : ''} ajouté${li.added > 1 ? 's' : ''}, ${li.removed} enlevé${li.removed > 1 ? 's' : ''}.</p>
-    <h3 class="sub">Copié où</h3>
-    <div class="folders">${foldersHtml(li.byFolder, { done: true }) || '<p class="empty">Rien à copier.</p>'}</div>
-    <h3 class="sub">Dépendances vérifiées</h3>
-    <ol class="deplist">${deps}${miss}${deps || miss ? '' : '<li class="empty">Aucun outil nécessaire.</li>'}</ol>
-    ${li.reserves.length ? `<div class="notice warn"><b>À vérifier</b><ul>${li.reserves.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>` : ''}
-    ${li.choices.length ? `<h3 class="sub">Tes choix</h3><ul class="recap-choices">${choices}</ul>` : ''}`;
+// Dans l'application : les archives téléchargées pour chaque élément (la liste exacte des fichiers vient à la confirmation).
+function downloadedHtml() {
+  const rows = downloadItems().map((it) => {
+    const files = downloadedFor(it);
+    return `<li class="${files.length ? '' : 'blk'}"><span class="iname">${esc(it.label)}</span>${files.length
+      ? `<span class="faint">${esc(files.map((f) => f.label ?? f.fileName).join(' + '))}</span>`
+      : `<span class="${it.kind === 'mod' ? 'faint' : 'bad'}">${it.nexusId ? 'pas encore téléchargé' : 'pas de lien Nexus'}</span>`}</li>`;
+  }).join('');
+  return `<p class="intro">MEM ouvrira ces archives téléchargées et te montrera la liste exacte des fichiers, et où ils vont, avant de rien copier.</p>
+    <ul class="inst">${rows || '<li class="empty">Rien.</li>'}</ul>`;
 }
 
 function openRecap(li) {
-  openModal('Récap de l\'installation (essai)', recapHtml(li), '<button class="btn" data-close>Fermer</button>');
+  openModal('Récap de l\'installation', recapHtml(li), '<button class="btn" data-close>Fermer</button>');
 }
 
-// Photo en mots de l'installation, gardée dans le profil (Profil, « Dernière installation »).
-function installSnapshot(inst, cmp) {
-  return {
-    date: now(), build: profile.build, added: cmp.added.length, removed: cmp.removed.length, demo: inst.demo,
-    choices: inst.choices.map((c) => ({ modName: c.modName, label: c.label, selected: c.options.filter((o) => o.selected).map((o) => o.label), isDefault: c.isDefault, demo: c.demo })),
-    deps: inst.deps.map((d) => ({ label: d.label, place: d.place, present: d.status === 'installed', neededBy: d.neededBy })),
-    missing: inst.missing.map((m) => ({ id: m.id, neededBy: m.neededBy })),
-    reserves: inst.reserves,
-    byFolder: inst.byFolder.map((f) => ({ folder: f.folder, place: f.place, entries: f.entries.map((e) => ({ what: e.what, from: e.from, demo: e.demo })) })),
-  };
+// Après une installation ou une désinstallation réelle : le profil suit ce qui est vraiment dans le jeu
+// (manifestes de MEM) ; recap = le récap de l'installation qui vient d'avoir lieu (null pour une désinstallation).
+function onInstallChanged(recap) {
+  const keys = installedKeys();
+  profile.installed = uniq(keys.filter((k) => idx.mods.has(k)));
+  profile.installedDeps = uniq(keys.filter((k) => k.startsWith('fw:')).map((k) => k.slice(3)).filter((id) => idx.deps.has(id)));
+  if (recap) profile.lastInstall = sanitizeLastInstall(recap);
+  update();
 }
 
 // ------------------------------------------------------------ autres onglets
@@ -992,14 +996,13 @@ function viewProfil() {
         <dl class="kv">
           <dt><label for="profile-name">Nom</label></dt><dd><input type="text" id="profile-name" value="${esc(profile.name)}" maxlength="60"></dd>
           <dt>Version du jeu</dt><dd>${esc(profile.build)} <span class="faint">(à changer en haut)</span></dd>
-          <dt>Jeu installé</dt><dd class="faint">pas cherché dans la version web</dd>
+          <dt>Dossier du jeu</dt><dd>${inLauncher() ? (gameDir() ? `<code>${esc(window.NL_OS === 'Windows' ? gameDir().replace(/\//g, '\\') : gameDir())}</code>` : '<button class="linkbtn" data-tab="reglages">à choisir dans Réglages</button>') : '<span class="faint">se choisit dans l\'application MEM.exe</span>'}</dd>
         </dl>
         <h2 class="h2b">Dernière installation</h2>
-        ${profile.lastInstall ? `<p class="intro">Un essai : rien n'a été écrit dans le jeu.</p>
-        <p class="last-inst">Le ${esc(fmtDate(profile.lastInstall.date))} · ${profile.lastInstall.byFolder.filter((f) => f.folder).length} dossiers · ${profile.lastInstall.deps.length} outils vérifiés
+        ${profile.lastInstall ? `<p class="last-inst">Le ${esc(fmtDate(profile.lastInstall.date))} · ${profile.lastInstall.done.reduce((a, d) => a + d.count, 0)} fichiers copiés · ${profile.lastInstall.deps.filter((d) => d.present).length} outils sur ${profile.lastInstall.deps.length} présents
           <button class="btn small" data-open-last-install>Revoir le récap</button></p>` : '<p class="empty">Aucune pour l\'instant.</p>'}
         <h2 class="h2b">Mods installés ${count(profile.installed)}</h2>
-        <p class="intro">Ceux que tu as notés comme installés.</p>${list(profile.installed)}
+        <p class="intro">${inLauncher() ? 'Ceux que MEM a installés dans le jeu (Téléchargements, pour les désinstaller).' : 'Ceux que tu as notés comme installés.'}</p>${list(profile.installed)}
         <h2 class="h2b">Toujours gardés ${count(profile.pinned)}</h2>
         <p class="intro">Épinglés : l'outil ne les enlève jamais.</p>${list(profile.pinned, 'pin', 'ne plus garder')}
         <h2 class="h2b">Mis de côté ${count(profile.excluded)}</h2>
@@ -1159,23 +1162,17 @@ function onClick(e) {
   if ('plan' in ds) return openPlan();
   if ('exportPlan' in ds) return download(`mem-plan-${profile.build}.json`, { ...E.preparePlan(idx, profile, installCtx()), variants: profile.variants, installChoices: profile.installChoices });
   if ('commitProfile' in ds) {
-    // Installer demande un compte Nexus (les fichiers viennent de là) : sinon, erreur rouge et lien vers Réglages.
-    if (!nexusAccount().connected) {
+    // Installer demande un compte Nexus (les fichiers viennent de là), puis l'application et le dossier du jeu.
+    // Sinon : message dans la fenêtre (rouge pour ce qui manque), avec un bouton vers la bonne page.
+    const showErr = (r) => {
       $('#modal-body .nexus-required')?.remove();
-      $('#modal-body').insertAdjacentHTML('afterbegin', `<div class="notice bad nexus-required" role="alert"><b>${esc(nexusRequiredMessage())}</b> <button class="btn small" data-tab="reglages">Ouvrir Réglages</button></div>`);
+      const btn = r.settings ? ' <button class="btn small" data-tab="reglages">Ouvrir Réglages</button>' : r.downloads ? ' <button class="btn small" data-tab="telechargements">Ouvrir Téléchargements</button>' : '';
+      $('#modal-body').insertAdjacentHTML('afterbegin', `<div class="notice ${r.info ? '' : 'bad'} nexus-required" role="${r.info ? 'status' : 'alert'}" data-install-msg="${r.info ? 'info' : 'bad'}"><b>${esc(r.error)}</b>${btn}</div>`);
       $('#modal-body').scrollTop = 0;
-      return;
-    }
-    const before = [...profile.installed];
+    };
     const inst = E.resolveInstall(idx, profile, installCtx());
-    profile.installed = [...profile.selection];
-    // Essai : les outils requis et connus sont notés présents ; un outil inconnu reste « manque ».
-    profile.installedDeps = uniq([...profile.installedDeps, ...inst.deps.map((d) => d.id)]);
-    const cmp = E.compare(idx, before, profile.installed, []);
-    profile.lastInstall = installSnapshot(E.resolveInstall(idx, profile, installCtx()), cmp);
-    journal('installation', `Noté comme installé, pour de faux (aucun fichier touché) : +${cmp.added.length} / −${cmp.removed.length}, ${inst.deps.length} outils vérifiés.`);
-    update();
-    return openRecap(profile.lastInstall);
+    startInstall({ items: downloadItems(), deps: inst.deps, missing: inst.missing, choices: inst.choices }).then((r) => { if (r?.error) showErr(r); });
+    return;
   }
   if ('openLastInstall' in ds) return profile.lastInstall && openRecap(profile.lastInstall);
   if (ds.ichoiceReset) {
@@ -1290,7 +1287,9 @@ async function boot() {
   document.addEventListener('keydown', onKey);
   document.addEventListener('change', onChange);
   initSettings({ rerender: render });
-  initDownloads({ getItems: downloadItems, game: cat.game.id, rerender: render });
+  initDownloads({ getItems: downloadItems, game: cat.game.id, rerender: render, extraHtml: installedSectionHtml });
+  initInstall({ openModal, closeModal: () => $('#modal').open && $('#modal').close(), rerender: render, onChanged: onInstallChanged,
+    journal: (type, text) => { journal(type, text); save(); } });
   update();
 }
 

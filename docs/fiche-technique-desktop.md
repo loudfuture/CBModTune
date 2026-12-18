@@ -28,7 +28,8 @@ fiches : il choisit ce qu'il veut changer (des « modules » : gens et gangs, co
 1. garde les mods qui vont bien ensemble et apportent vraiment quelque chose ;
 2. met les autres sur **OFF en disant pourquoi** (moins bon, doublon, remplacé, ne marche pas) ;
 3. montre ce que le jeu devient par rapport au **jeu de base** (Delta Stats) ;
-4. installe le tout (pas encore : le prototype n'écrit rien dans le jeu).
+4. installe le tout (dans MEM.exe depuis le 18/12/2026 : copie réelle avec sauvegarde, manifeste et désinstallation ;
+   le navigateur n'installe rien).
 
 Principe directeur (spec §19) : *ne pas aider le joueur à collectionner des mods, l'aider à construire,
 comprendre et maintenir l'expérience qu'il veut, avec le minimum de composants.*
@@ -259,9 +260,37 @@ Reste à faire pour le vrai launcher :
   publique d'après la politique d'usage de l'API).
 - Vérifier sur un vrai Windows avec un vrai compte (rien n'a pu l'être ici : ni clé, ni Windows) : formes réelles
   des réponses, hôtes du CDN, curl.exe, Annuler.
-- Espace disque avant téléchargement, archives `.zip`, `.7z`, `.rar` (extraction : étape 4.5).
+- Espace disque avant téléchargement.
+
+**Fait ensuite (18/12/2026, spec §20 point 30)** : plusieurs fichiers par mod (parties : principal, optionnels,
+correctifs), une case et un état par fichier, MAIN le plus récent coché par défaut, fichiers optionnels pré-cochés
+d'après les choix d'installation (`defaultFileChoice`) ; détail des erreurs de curl (code et sortie, sans la clé).
 
 ### 4.5 Installer (générique, par type d'élément)
+
+**Fait dans l'exe actuel (18/12/2026, spec §20 point 30)**, détails, droits et limites dans `docs/launcher.md`
+« Installation dans le jeu » :
+
+- dossier du jeu dans Réglages (sélecteur, emplacements GOG / Steam / Epic courants, vérification de
+  `bin\x64\Cyberpunk2077.exe`, clé `mem.game.v1`) ;
+- archives ouvertes par `tar.exe` de Windows (7-Zip en second choix) dans `<MEM>/staging/` ; racine du mod détectée
+  d'après les dossiers connus (`archive`, `bin`, `r6`, `red4ext`, `engine`, `mods`) ou `.archive` seuls →
+  `archive/pc/mod/` ; variantes, FOMOD, formes inconnues et chemins dangereux refusés et dits
+  (`site/js/install-core.js`, pur et testé) ;
+- ordre outils → mods → parties ; confirmation listant les vrais fichiers et leur destination ; sauvegarde de tout
+  fichier remplacé (`<MEM>/backups/<date>/`), manifeste écrit avant la copie (`<MEM>/installs/`) ; jeu fermé exigé ;
+  arrêt et remise en état à la première erreur ;
+- récap réel (où a été copié quoi, dépendances présentes ou manquantes en rouge, choix) ; `profile.installed` =
+  ce que les manifestes disent ; « Désinstaller » par mod et « Tout annuler » rendent l'état exact d'avant (un
+  fichier changé depuis est laissé et signalé ; désinstallation refusée si un mod installé après a remplacé ses
+  fichiers).
+
+Reste à faire : FOMOD (aujourd'hui refusé), outils hors du jeu (non installés), empreintes dans le manifeste (taille
+et date seulement), vérification des outils déjà présents hors de MEM (seuls ceux installés par MEM comptent),
+Vanilla (§4.6) par les manifestes, essais sur un vrai Windows (tar.exe, tasklist.exe, 7-Zip, sélecteur de dossier,
+fichiers en lecture seule ou ouverts) et avec de vraies archives de Nexus.
+
+Ce qui suit est le cahier d'origine.
 
 **Ce qui existe déjà (spec §20 point 26)** : le plan d'installation est complet côté moteur et affiché :
 `resolveInstall().items` dit quoi installer et dans quel ordre, chaque élément avec ses `files[]` (`{to, what, place}`,
@@ -285,7 +314,10 @@ Spec §20 point 21 (b) et (c), spec §14 :
 - Plan montré **avant** toute écriture, approbation explicite (c'est la fenêtre « Installer la sélection »
   actuelle, qui deviendra exécutable). Avertir : un rollback de fichiers ne restaure pas une sauvegarde de
   jeu modifiée par un mod.
-- Tant que le catalogue est fictif (`fixture: true`), **le déploiement reste interdit** (spec §17).
+- ~~Tant que le catalogue est fictif (`fixture: true`), le déploiement reste interdit (spec §17).~~ Levé par
+  l'utilisateur le 18/12/2026 (spec §20 point 30) : on copie les **vrais** fichiers des archives téléchargées par
+  l'utilisateur, montrés avant toute écriture ; le catalogue fictif ne décide que de la liste des mods, et ses notes
+  et compatibilités restent présentées comme non vérifiées.
 
 ### 4.6 Vanilla pour de vrai
 

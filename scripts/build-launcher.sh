@@ -24,7 +24,8 @@
 #   MEM_OUT          remplace dist/launcher
 #   MEM_NEXUS_API_BASE  remplace https://api.nexusmods.com par un faux serveur Nexus (tests) : la clé d'API
 #                    y est alors envoyée, les liens de téléchargement de cette origine sont acceptés (http
-#                    compris) et /usr/bin/curl est autorisé (binaire Linux). Jamais pour une version publiée.
+#                    compris) et /usr/bin/curl, /usr/bin/unzip (extraction) et /usr/bin/pgrep (jeu lancé ?) sont
+#                    autorisés (binaire Linux). Jamais pour une version publiée.
 #
 set -euo pipefail
 
@@ -81,7 +82,7 @@ conf.globalVariables = { ...(conf.globalVariables || {}), UPDATE_MANIFEST_URL: `
 if (nexusBase) {
   // Version d'essai seulement : faux serveur Nexus et curl de Linux (binaire Linux des tests).
   conf.globalVariables.NEXUS_API_BASE = nexusBase;
-  conf.commandAllowList = [...conf.commandAllowList, '/usr/bin/curl'];
+  conf.commandAllowList = [...conf.commandAllowList, '/usr/bin/curl', '/usr/bin/unzip', '/usr/bin/pgrep'];
 }
 fs.writeFileSync(`${stage}/neutralino.config.json`, JSON.stringify(conf, null, 2) + '\n');
 JS

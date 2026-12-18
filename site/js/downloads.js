@@ -1,23 +1,26 @@
 // Gestionnaire de téléchargements par mod (onglet « Téléchargements »), voir docs/launcher.md.
 //
-// Entrée générique : une liste [{ key, label, nexusId|null, parent? }] (aujourd'hui : la sélection et les
-// outils qu'elle demande, itemsFromSelection ; dans l'application, main.js passe resolveInstall(...).items du moteur).
-// Une ligne par élément : fichier choisi (dernier fichier MAIN par défaut), taille, état, boutons.
+// Entrée générique : une liste [{ key, kind, label, nexusId|null, parent?, hints? }] (dans l'application, main.js
+// passe resolveInstall(...).items du moteur ; hints = choix d'installation du mod, pour pré-cocher ses fichiers).
+// Une ligne par élément ; dans chaque ligne, les VRAIS fichiers du mod donnés par l'API de Nexus (principal,
+// optionnels, divers…), cochables : le dernier fichier principal est coché par défaut, plus les optionnels qui
+// portent le nom d'un choix d'installation. Chaque fichier coché est téléchargé, avec son propre état.
 //
 // - Premium : l'API donne le lien, MEM télécharge.
-// - Compte gratuit : « Ouvrir sur Nexus », l'utilisateur clique « Mod Manager Download », colle le lien nxm://
-//   ici ; MEM demande alors le lien à l'API avec la clé du lien nxm (seule voie permise par Nexus).
-// - Dans l'application : curl (programme de Windows) écrit dans <dossier de MEM.exe>/downloads/, jamais
-//   dans le jeu ; taille vérifiée. Dans le navigateur : un lien que le navigateur télécharge lui-même.
+// - Compte gratuit : « Ouvrir sur Nexus », l'utilisateur clique « Mod Manager Download » pour chaque fichier,
+//   colle le lien nxm:// ici ; MEM demande alors le lien à l'API avec la clé du lien nxm (seule voie permise).
+// - Dans l'application : curl (programme de Windows) écrit dans <dossier de MEM.exe>/downloads/ ; taille vérifiée.
+//   Dans le navigateur : un lien que le navigateur télécharge lui-même.
 // Une seule demande à la fois (file d'attente), chaque demande part d'un clic.
 import { inLauncher, loadClient } from './updater.js';
 import {
-  nexusAccount, nexusRequiredMessage, listFiles, downloadLinks, pickMainFile, visibleFiles, fileSize, formatSize,
+  nexusAccount, nexusRequiredMessage, listFiles, downloadLinks, defaultFileChoice, visibleFiles, fileSize, formatSize,
   sizeMatches, sanitizeFileName, parseNxm, nxmExpired, allowedDownloadUrl, downloadTestBase, nexusFilesPage,
   quotaLine, NexusError, TXT,
 } from './nexus.js';
 
-const STORE = 'mem.downloads.v1';
+const STORE = 'mem.downloads.v2';
+const STORE_V1 = 'mem.downloads.v1';
 
 // ---------------------------------------------------------------- fonctions pures (tests unitaires)
 
@@ -104,23 +107,66 @@ export function curlErrorText(code, done, stderr = '') {
   return `Le téléchargement a échoué (code ${code}). Réessaie.`;
 }
 
+// Détail technique ajouté à une erreur (pour comprendre un échec sous Windows) : code de sortie et dernière
+// ligne utile de la sortie d'erreur, sans barre de progression, raccourcie. Jamais la clé : elle n'est jamais
+// donnée à curl ni aux autres programmes, et toute suite qui y ressemblerait (apikey=…, key=…) est masquée.
+export function processDetail(code, stderr = '') {
+  const lines = String(stderr ?? '').replace(/\r/g, '\n').split('\n').map((l) => l.trim())
+    .filter((l) => l && !/^[#\s\d.,%O=-]*$/.test(l) && !/^\s*%\s+Total/.test(l));
+  let last = (lines[lines.length - 1] ?? '').replace(/((?:api)?key|expires|md5)=([^&\s"]+)/gi, '$1=…').slice(0, 200);
+  return `code ${code}${last ? ` : ${last}` : ''}`;
+}
+
+// Anciennes données (un fichier par mod, mem.downloads.v1) → nouvelle forme (plusieurs fichiers par mod).
+export function migrateDone(v1) {
+  const out = {};
+  if (!v1 || typeof v1 !== 'object' || Array.isArray(v1)) return out;
+  for (const [key, d] of Object.entries(v1)) {
+    if (!d || !Number.isInteger(d.fileId) || typeof d.path !== 'string') continue;
+    out[key] = { nexusId: d.nexusId ?? null, checked: [d.fileId], files: { [d.fileId]: { name: d.name, fileName: d.name, path: d.path, size: d.size ?? null, at: d.at ?? null, category: 'MAIN', label: d.name } } };
+  }
+  return out;
+}
+
+// État d'une ligne (un mot pour data-dl-status) d'après l'état de ses fichiers cochés.
+const BUSY = new Set(['queued', 'linking', 'downloading']);
+export function rowStatus({ nexusId, listing, rowQueued, error, checked, states }) {
+  if (!nexusId) return 'nolink';
+  if (listing) return 'listing';
+  const st = [...checked].map((id) => states.get(id)?.status ?? 'idle');
+  if (st.includes('downloading')) return 'downloading';
+  if (st.includes('linking')) return 'linking';
+  if (rowQueued || st.includes('queued')) return 'queued';
+  if (error || st.includes('error')) return 'error';
+  if (st.includes('needs-nxm')) return 'needs-nxm';
+  if (st.length && st.every((s) => s === 'done')) return 'done';
+  if (st.length && st.every((s) => s === 'done' || s === 'link-ready')) return 'link-ready';
+  if (st.includes('cancelled')) return 'cancelled';
+  return 'idle';
+}
+
 // ---------------------------------------------------------------- état
 
-let opts = { getItems: () => [], game: 'cyberpunk2077', rerender: () => {} };
+let opts = { getItems: () => [], game: 'cyberpunk2077', rerender: () => {}, extraHtml: () => '' };
 const rows = new Map();   // key → état de la ligne
 const extra = [];         // éléments ajoutés par un lien nxm d'un mod hors de la liste
-const queue = [];         // { key, nxm }
+const queue = [];         // { key, fileId|null, nxm, force }
 let working = false;
 let banner = null;        // { tone: 'bad' | 'warn' | 'ok', text, settings?: true }
 let pasteMsg = null;      // { tone, text }
 let loaded = false;
-let done = {};            // téléchargements terminés (mem.downloads.v1)
+let done = {};            // téléchargements terminés (mem.downloads.v2)
 
 function loadDone() {
   if (loaded) return;
   loaded = true;
-  try { done = JSON.parse(localStorage.getItem(STORE)) ?? {}; } catch { done = {}; }
-  if (!done || typeof done !== 'object' || Array.isArray(done)) done = {};
+  try { done = JSON.parse(localStorage.getItem(STORE)); } catch { done = null; }
+  if (!done || typeof done !== 'object' || Array.isArray(done)) {
+    let v1 = null;
+    try { v1 = JSON.parse(localStorage.getItem(STORE_V1)); } catch { v1 = null; }
+    done = migrateDone(v1);
+    if (Object.keys(done).length) saveDone();
+  }
 }
 function saveDone() { try { localStorage.setItem(STORE, JSON.stringify(done)); } catch { /* stockage indisponible */ } }
 
@@ -130,68 +176,132 @@ function allItems() {
   return [...items, ...extra.filter((i) => !keys.has(i.key))];
 }
 
+function fstate(r, fileId) {
+  let f = r.states.get(fileId);
+  if (!f) { f = { status: 'idle', progress: null, error: null, path: null, link: null, procId: null, cancelled: false }; r.states.set(fileId, f); }
+  return f;
+}
+
 function rowFor(item) {
   let r = rows.get(item.key);
   if (!r) {
-    r = { key: item.key, status: 'idle', files: null, fileId: null, progress: null, error: null, path: null, link: null, procId: null, cancelled: false };
+    r = { key: item.key, files: null, checked: new Set(), states: new Map(), listing: false, rowQueued: false, error: null, cancelled: false };
     const d = done[item.key];
-    if (inLauncher() && d && d.nexusId === item.nexusId) Object.assign(r, { status: 'done', path: d.path, fileId: d.fileId, doneName: d.name, doneAt: d.at });
+    if (inLauncher() && d && d.nexusId === item.nexusId) {
+      for (const [id, f] of Object.entries(d.files ?? {})) Object.assign(fstate(r, Number(id)), { status: 'done', path: f.path, doneAt: f.at });
+      const ids = Array.isArray(d.checked) ? d.checked : Object.keys(d.files ?? {}).map(Number);
+      r.checked = new Set(ids.filter((id) => r.states.has(id)));
+    }
     rows.set(item.key, r);
   }
   r.item = item;
-  if (!item.nexusId) r.status = 'nolink';
-  else if (r.status === 'nolink') r.status = 'idle';
+  r.status = rowStatus({ nexusId: item.nexusId, listing: r.listing, rowQueued: r.rowQueued, error: r.error, checked: r.checked, states: r.states });
   return r;
 }
+const statusOf = (r) => (r.status = rowStatus({ nexusId: r.item.nexusId, listing: r.listing, rowQueued: r.rowQueued, error: r.error, checked: r.checked, states: r.states }));
 
 export function downloadDir() {
   return inLauncher() && window.NL_PATH ? `${window.NL_PATH}/downloads` : null;
 }
 const showPath = (p) => (window.NL_OS === 'Windows' ? String(p).replace(/\//g, '\\') : String(p));
 
+// Fichiers téléchargés d'un élément (dans l'application), cochés seulement : c'est ce que l'installation copiera.
+// [{ fileId, label, fileName, category, version, path, size }]
+export function downloadedFor(item) {
+  loadDone();
+  if (!inLauncher() || !item?.nexusId) return [];
+  const d = done[item.key];
+  if (!d || d.nexusId !== item.nexusId) return [];
+  const r = rows.get(item.key);
+  const checked = r ? r.checked : new Set(Array.isArray(d.checked) ? d.checked : Object.keys(d.files ?? {}).map(Number));
+  return Object.entries(d.files ?? {}).map(([id, f]) => ({ fileId: Number(id), label: f.label ?? f.name, fileName: f.fileName ?? f.name, category: f.category ?? null, version: f.version ?? null, path: f.path, size: f.size ?? null }))
+    .filter((f) => checked.has(f.fileId) && typeof f.path === 'string');
+}
+// Un téléchargement est-il en cours ? (l'installation attend qu'il n'y en ait plus)
+export const downloadsBusy = () => working || queue.length > 0;
+
 // ---------------------------------------------------------------- rendu
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const attr = esc;
 const CAT_FR = { MAIN: 'principal', UPDATE: 'mise à jour', OPTIONAL: 'optionnel', OPTION: 'optionnel', MISCELLANEOUS: 'divers', PATCH: 'correctif' };
-const catFr = (f) => CAT_FR[String(f.category_name ?? '').toUpperCase()] ?? String(f.category_name ?? 'autre').toLowerCase();
-const busyStates = new Set(['queued', 'listing', 'linking', 'downloading']);
+const catFr = (f) => CAT_FR[String(f.category_name ?? f.category ?? '').toUpperCase()] ?? String(f.category_name ?? f.category ?? 'autre').toLowerCase();
 
-function chosenFile(r) { return r.files?.find((f) => f.file_id === r.fileId) ?? null; }
-
-function fileControl(r) {
-  if (!r.item.nexusId) return '';
-  if (!r.files) {
-    return `<span class="faint">Fichier : le dernier fichier principal</span>
-      <button class="linkbtn" data-dl-action="files" data-dl-key="${attr(r.key)}" ${busyStates.has(r.status) ? 'disabled' : ''}>Voir les fichiers</button>`;
+// Fichiers à montrer : ceux de Nexus (sans anciennes versions), plus ceux déjà téléchargés qui n'y sont plus.
+function shownFiles(r) {
+  const list = r.files ? visibleFiles(r.files) : [];
+  const d = done[r.key]?.files ?? {};
+  const ids = new Set(list.map((f) => f.file_id));
+  for (const [id, f] of Object.entries(d)) {
+    if (ids.has(Number(id))) continue;
+    if (!r.files || r.states.get(Number(id))?.status === 'done') list.push({ file_id: Number(id), name: f.label ?? f.name, file_name: f.fileName, category_name: f.category ?? '', version: f.version, size_in_bytes: f.size ?? undefined });
   }
-  const files = visibleFiles(r.files);
-  if (!files.length) return '<span class="faint">Nexus ne propose aucun fichier pour ce mod.</span>';
-  const opt = (f) => {
+  for (const id of r.checked) if (!list.some((f) => f.file_id === id)) list.push({ file_id: id, name: `Fichier n°${id}`, category_name: '' });
+  return list;
+}
+const fileOf = (r, id) => r.files?.find((f) => f.file_id === id) ?? shownFiles(r).find((f) => f.file_id === id) ?? null;
+
+function fileStateHtml(r, f) {
+  const s = r.states.get(f.file_id);
+  if (!s || s.status === 'idle') return '';
+  const t = (tone, word, more = '') => `<span class="tag ${tone}">${esc(word)}</span>${more ? `<span class="dl-more"> · ${more}</span>` : ''}`;
+  switch (s.status) {
+    case 'queued': return t('plain', 'Dans la file');
+    case 'linking': return t('plain', 'Demande du lien…');
+    case 'downloading': {
+      const p = s.progress ?? 0;
+      return `${t('plain', `Téléchargement ${Math.floor(p)} %`)}<div class="dl-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.floor(p)}"><span style="width:${p}%"></span></div>`;
+    }
+    case 'needs-nxm': return t('warn', 'À ouvrir sur Nexus', '« Mod Manager Download », puis colle le lien en haut.');
+    case 'link-ready': return t('ok', 'Lien prêt', `<a href="${attr(s.link)}" target="_blank" rel="noopener noreferrer" data-dl-link>Télécharger le fichier</a>`);
+    case 'done': return t('ok', 'Terminé', `<code>${esc(showPath(s.path))}</code>`);
+    case 'cancelled': return t('plain', 'Annulé');
+    case 'error': return t('bad', 'Erreur', `<span class="bad">${esc(s.error)}</span>`);
+    default: return '';
+  }
+}
+
+function filesHtml(r) {
+  if (!r.item.nexusId) return '';
+  const busy = BUSY.has(r.status) || r.status === 'listing';
+  const list = shownFiles(r);
+  const see = !r.files ? `<button class="linkbtn" data-dl-action="files" data-dl-key="${attr(r.key)}" ${busy ? 'disabled' : ''}>Voir les fichiers</button>` : '';
+  if (!list.length) {
+    return `<div class="dl-file">${r.files ? '<span class="faint">Nexus ne propose aucun fichier pour ce mod.</span>' : `<span class="faint">Fichier : le dernier fichier principal</span> ${see}`}</div>`;
+  }
+  const li = list.map((f) => {
     const sz = fileSize(f);
-    return `<option value="${f.file_id}" ${f.file_id === r.fileId ? 'selected' : ''}>${esc(f.name ?? f.file_name)}${f.version ? ` ${esc(f.version)}` : ''} (${esc(catFr(f))}${sz ? `, ${esc(formatSize(sz.bytes))}` : ''})</option>`;
-  };
-  const none = r.fileId === null ? '<option value="" selected>Choisis un fichier</option>' : '';
-  return `<label class="dl-pick">Fichier <select data-dl-file="${attr(r.key)}" ${busyStates.has(r.status) ? 'disabled' : ''}>${none}${files.map(opt).join('')}</select></label>`;
+    const st = r.states.get(f.file_id)?.status ?? 'idle';
+    return `<li class="dl-f" data-dl-f="${f.file_id}" data-dl-fstatus="${st}">
+      <label class="dl-fl"><input type="checkbox" data-dl-check="${attr(r.key)}" value="${f.file_id}" ${r.checked.has(f.file_id) ? 'checked' : ''} ${BUSY.has(st) ? 'disabled' : ''}>
+        <span class="dl-fn">${esc(f.name ?? f.file_name ?? `Fichier n°${f.file_id}`)}${f.version ? ` <span class="faint">${esc(f.version)}</span>` : ''}</span>
+        <span class="dl-fc faint">${esc(catFr(f))}${sz ? `, ${esc(formatSize(sz.bytes))}` : ''}</span></label>
+      <span class="dl-fs" data-dl-fstate>${fileStateHtml(r, f)}</span></li>`;
+  }).join('');
+  return `<div class="dl-file">${r.files ? `<span class="faint">Fichiers de Nexus : coche ceux que tu veux.</span>` : `<span class="faint">Déjà téléchargés.</span> ${see}`}</div><ul class="dl-flist">${li}</ul>`;
 }
 
 function stateHtml(r) {
   const t = (tone, word, more = '') => `<span class="tag ${tone}">${esc(word)}</span>${more ? `<span class="dl-more"> · ${more}</span>` : ''}`;
+  const n = r.checked.size;
+  const nDone = [...r.checked].filter((id) => r.states.get(id)?.status === 'done').length;
+  const count = n > 1 ? `${nDone} fichier${nDone > 1 ? 's' : ''} sur ${n}` : '';
   switch (r.status) {
     case 'nolink': return t('plain', 'Sans lien Nexus', 'pas d\'adresse Nexus connue pour ce mod');
-    case 'idle': return t('plain', 'En attente');
+    case 'idle': return t('plain', 'En attente', n ? '' : (r.files ? 'aucun fichier coché' : ''));
     case 'queued': return t('plain', 'Dans la file');
     case 'listing': return t('plain', 'Lecture des fichiers…');
-    case 'linking': return t('plain', 'Demande du lien…');
+    case 'linking': return t('plain', 'Demande du lien…', count);
     case 'downloading': {
-      const p = r.progress ?? 0;
-      return `${t('plain', `Téléchargement ${Math.floor(p)} %`)}<div class="dl-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.floor(p)}"><span style="width:${p}%"></span></div>`;
+      const s = [...r.states.values()].find((x) => x.status === 'downloading');
+      const p = s?.progress ?? 0;
+      return `${t('plain', `Téléchargement ${Math.floor(p)} %`, count)}<div class="dl-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.floor(p)}"><span style="width:${p}%"></span></div>`;
     }
-    case 'needs-nxm': return t('warn', 'À ouvrir sur Nexus', 'puis « Mod Manager Download », et colle le lien en haut.');
-    case 'link-ready': return t('ok', 'Lien prêt', `<a href="${attr(r.link)}" target="_blank" rel="noopener noreferrer" data-dl-link>Télécharger le fichier</a> : ton navigateur le range dans son dossier Téléchargements.`);
-    case 'done': return t('ok', 'Terminé', `Rangé dans <code>${esc(showPath(r.path))}</code>`);
+    case 'needs-nxm': return t('warn', 'À ouvrir sur Nexus', 'puis « Mod Manager Download » pour chaque fichier, et colle le lien en haut.');
+    case 'link-ready': return t('ok', 'Lien prêt', 'clique « Télécharger le fichier » : ton navigateur le range dans son dossier Téléchargements.');
+    case 'done': return t('ok', 'Terminé', n > 1 ? `${n} fichiers` : '');
     case 'cancelled': return t('plain', 'Annulé');
-    case 'error': return t('bad', 'Erreur', `<span class="bad">${esc(r.error)}</span>`);
+    case 'error': return t('bad', 'Erreur', `<span class="bad">${esc(r.error ?? [...r.checked].map((id) => r.states.get(id)).find((s) => s?.status === 'error')?.error ?? '')}</span>`);
     default: return '';
   }
 }
@@ -200,23 +310,23 @@ function buttons(r) {
   if (!r.item.nexusId) return '';
   const k = attr(r.key);
   const acc = nexusAccount();
-  const nexusBtn = `<a class="btn small" href="${attr(nexusFilesPage(opts.game, r.item.nexusId, r.fileId))}" target="_blank" rel="noopener noreferrer" data-dl-nexus>Ouvrir sur Nexus</a>`;
+  const nexusBtn = `<a class="btn small" href="${attr(nexusFilesPage(opts.game, r.item.nexusId))}" target="_blank" rel="noopener noreferrer" data-dl-nexus>Ouvrir sur Nexus</a>`;
   const freeExtra = acc.connected && !acc.premium ? nexusBtn : '';
-  if (busyStates.has(r.status)) return `<button class="btn small" data-dl-action="cancel" data-dl-key="${k}">Annuler</button>`;
+  if (BUSY.has(r.status) || r.status === 'listing') return `<button class="btn small" data-dl-action="cancel" data-dl-key="${k}">Annuler</button>`;
   if (r.status === 'needs-nxm') return nexusBtn;
   if (r.status === 'error') return `<button class="btn small" data-dl-action="start" data-dl-key="${k}">Réessayer</button>${freeExtra}`;
-  if (r.status === 'done' || r.status === 'link-ready') return `<button class="btn small" data-dl-action="start" data-dl-key="${k}">Télécharger à nouveau</button>`;
+  if (r.status === 'done' || r.status === 'link-ready') return `<button class="btn small" data-dl-action="start" data-dl-key="${k}" data-dl-force>Télécharger à nouveau</button>`;
   return `<button class="btn small" data-dl-action="start" data-dl-key="${k}">Télécharger</button>${freeExtra}`;
 }
 
 function rowHtml(r) {
   const it = r.item;
+  statusOf(r);
   const parent = Array.isArray(it.parent) ? it.parent.join(', ') : it.parent;
-  const sz = fileSize(chosenFile(r));
   return `<div class="dl-row" data-dl-row="${attr(r.key)}" data-dl-status="${r.status}">
     <div class="dl-main">
       <div class="dl-name"><b>${esc(it.label)}</b>${it.nexusId ? ` <span class="faint">Nexus n°${it.nexusId}</span>` : ''}${parent ? `<span class="dl-for">Outil nécessaire pour ${esc(parent)}</span>` : ''}</div>
-      ${it.nexusId ? `<div class="dl-file">${fileControl(r)}${sz ? ` <span class="dl-size">${esc(formatSize(sz.bytes))}</span>` : ''}</div>` : ''}
+      ${filesHtml(r)}
     </div>
     <div class="dl-state" data-dl-state>${stateHtml(r)}</div>
     <div class="dl-btns">${buttons(r)}</div>
@@ -237,7 +347,7 @@ function pasteHtml() {
     <h2>Compte gratuit : colle le lien de Nexus</h2>
     <ol class="nx-steps">
       <li>Clique « Ouvrir sur Nexus » sur la ligne du mod : la page de ses fichiers s'ouvre dans ton navigateur.</li>
-      <li>Sur Nexus, clique « Mod Manager Download » pour le fichier voulu.</li>
+      <li>Sur Nexus, clique « Mod Manager Download » pour le fichier voulu (une fois par fichier).</li>
       <li>Copie le lien qui commence par <code>nxm://</code> (si rien ne se passe, fais un clic droit sur le lien de téléchargement de Nexus et copie son adresse), puis colle-le ici.</li>
     </ol>
     <div class="nx-key">
@@ -260,9 +370,9 @@ export function downloadsView() {
   const items = allItems();
   const list = items.map((it) => rowHtml(rowFor(it))).join('');
   const dir = downloadDir();
-  const tools = items.filter((i) => i.kind === 'framework').length;
+  const tools = items.filter((i) => i.kind !== 'mod').length;
   return `<div class="page dl-page">
-    <header class="mhead"><div><h1>Téléchargements</h1><p>Une ligne par mod de ta sélection${tools ? ' et par outil dont ils ont besoin' : ''}.</p></div>
+    <header class="mhead"><div><h1>Téléchargements</h1><p>Une ligne par mod de ta sélection${tools ? ' et par outil dont ils ont besoin' : ''}, avec ses fichiers.</p></div>
       <div class="actions-group"><button class="btn primary" data-dl-action="all">Tout télécharger</button></div></header>
     <div data-dl-banner>${bannerHtml()}</div>
     <dl class="kv dl-facts">
@@ -270,21 +380,31 @@ export function downloadsView() {
       <dt>Dossier</dt><dd>${dir ? `<code>${esc(showPath(dir))}</code>` : 'le dossier Téléchargements de ton navigateur'}</dd>
       <dt>Quota</dt><dd data-dl-quota>${esc(quotaLine().replace(/^Demandes restantes chez Nexus : /, ''))}</dd>
     </dl>
-    <p class="note">Rien n'est installé et rien n'est copié dans le jeu : les fichiers restent dans ce dossier.${inLauncher() ? '' : ' Dans le navigateur, MEM prépare les liens ; le téléchargement suivi ligne par ligne est dans l\'application.'}</p>
+    <p class="note">Les fichiers restent dans ce dossier : rien n'est copié dans le jeu tant que tu ne cliques pas « Installer la sélection ».${inLauncher() ? '' : ' Dans le navigateur, MEM prépare les liens ; le téléchargement suivi ligne par ligne et l\'installation sont dans l\'application MEM.exe.'}</p>
     ${pasteHtml()}
     <div class="dl-list" data-dl-list>${list || '<p class="empty">Ta sélection est vide : coche des mods pour les voir ici.</p>'}</div>
+    ${opts.extraHtml()}
   </div>`;
 }
 
-// Met à jour une ligne (ou seulement son état) et l'en-tête, sans tout redessiner.
+// Met à jour une ligne (ou seulement les états) et l'en-tête, sans tout redessiner.
 function refresh(key, onlyState = false) {
   const view = document.querySelector('.dl-page');
   if (!view) return;
   const r = rows.get(key);
   const el = r && view.querySelector(`[data-dl-row="${CSS.escape(key)}"]`);
   if (el) {
-    if (onlyState) { el.querySelector('[data-dl-state]').innerHTML = stateHtml(r); el.dataset.dlStatus = r.status; }
-    else el.outerHTML = rowHtml(r);
+    statusOf(r);
+    if (onlyState) {
+      el.querySelector('[data-dl-state]').innerHTML = stateHtml(r);
+      el.dataset.dlStatus = r.status;
+      for (const li of el.querySelectorAll('[data-dl-f]')) {
+        const f = fileOf(r, Number(li.dataset.dlF));
+        if (!f) continue;
+        li.dataset.dlFstatus = r.states.get(f.file_id)?.status ?? 'idle';
+        li.querySelector('[data-dl-fstate]').innerHTML = fileStateHtml(r, f);
+      }
+    } else el.outerHTML = rowHtml(r);
   } else if (r) {
     opts.rerender();
     return;
@@ -309,11 +429,13 @@ function needAccount() {
   return true;
 }
 
-function enqueue(key, nxm = null) {
+// Met une ligne en file : la liste des fichiers d'abord si besoin, puis chaque fichier coché.
+function enqueue(key, { nxm = null, force = false } = {}) {
   const r = rows.get(key);
-  if (!r || !r.item.nexusId || busyStates.has(r.status)) return;
-  Object.assign(r, { status: 'queued', error: null, progress: null, cancelled: false, link: null });
-  queue.push({ key, nxm });
+  if (!r || !r.item.nexusId || r.listing || r.rowQueued) return;
+  if (!nxm && (BUSY.has(statusOf(r)))) return;
+  r.error = null; r.cancelled = false; r.rowQueued = true;
+  queue.push({ key, fileId: null, nxm, force });
   refresh(key);
   pump();
 }
@@ -325,49 +447,77 @@ async function pump() {
     while (queue.length) {
       const job = queue.shift();
       const r = rows.get(job.key);
-      if (!r || r.status !== 'queued') continue;
+      if (!r) continue;
       await processJob(r, job);
       refresh(r.key);
     }
   } finally { working = false; }
 }
 
+function stopAll(r, err) {
+  // Quota épuisé : on arrête tout ce qui attendait (plus aucune demande jusqu'à la remise à zéro).
+  for (const j of queue.splice(0)) {
+    const q = rows.get(j.key);
+    if (!q) continue;
+    q.rowQueued = false;
+    if (j.fileId !== null) { const s = q.states.get(j.fileId); if (s?.status === 'queued') s.status = 'idle'; }
+    refresh(q.key);
+  }
+  banner = { tone: 'bad', text: err };
+}
+
 async function processJob(r, job) {
   const id = r.item.nexusId;
-  try {
-    if (!r.files) {
-      r.status = 'listing'; refresh(r.key);
-      r.files = await listFiles(opts.game, id);
-      if (r.fileId === null) r.fileId = pickMainFile(r.files)?.file_id ?? null;
-      if (r.cancelled) { r.status = 'cancelled'; return; }
+  if (job.fileId === null) {
+    // Étape 1 : la liste des fichiers (si besoin), puis un travail par fichier coché.
+    r.rowQueued = false;
+    try {
+      if (!r.files) {
+        r.listing = true; refresh(r.key);
+        r.files = await listFiles(opts.game, id);
+        r.listing = false;
+        for (const fid of defaultFileChoice(r.files, r.item.hints)) r.checked.add(fid);
+        if (r.cancelled) { r.cancelled = false; return; }
+      }
+      if (job.nxm) r.checked.add(job.nxm.fileId);
+      let targets = job.nxm ? [job.nxm.fileId] : [...r.checked];
+      if (!job.nxm && !job.force) targets = targets.filter((fid) => !['done', 'link-ready'].includes(r.states.get(fid)?.status));
+      if (!r.checked.size) throw new NexusError(r.files.length ? 'Coche au moins un fichier.' : 'Ce mod n\'a pas de fichier principal. Coche un fichier dans la liste.');
+      const jobs = targets.map((fid) => ({ key: r.key, fileId: fid, nxm: job.nxm && job.nxm.fileId === fid ? job.nxm : null }));
+      for (const j of jobs) Object.assign(fstate(r, j.fileId), { status: 'queued', error: null, progress: null, cancelled: false, link: null });
+      queue.unshift(...jobs);
+    } catch (e) {
+      r.listing = false;
+      r.error = e instanceof NexusError ? e.userMessage : TXT.odd;
+      if (e instanceof NexusError && e.status === 429) stopAll(r, r.error);
     }
-    if (job.nxm) r.fileId = job.nxm.fileId;
-    if (r.fileId === null) throw new NexusError('Ce mod n\'a pas de fichier principal. Choisis un fichier dans la liste.');
+    return;
+  }
+  // Étape 2 : un fichier.
+  const f = fstate(r, job.fileId);
+  if (f.status !== 'queued') return;
+  try {
     const acc = nexusAccount();
     if (!acc.connected) throw new NexusError(nexusRequiredMessage());
-    if (!acc.premium && !job.nxm) { r.status = 'needs-nxm'; return; }
+    if (!acc.premium && !job.nxm) { f.status = 'needs-nxm'; return; }
     if (job.nxm && nxmExpired(job.nxm)) throw new NexusError(TXT.linkExpired);
-    r.status = 'linking'; refresh(r.key);
-    const links = await downloadLinks(opts.game, id, r.fileId, job.nxm);
-    if (r.cancelled) { r.status = 'cancelled'; return; }
+    f.status = 'linking'; refresh(r.key, true);
+    const links = await downloadLinks(opts.game, id, job.fileId, job.nxm);
+    if (f.cancelled) { f.status = 'cancelled'; return; }
     const url = links[0].URI;
     if (!allowedDownloadUrl(url, downloadTestBase())) throw new NexusError('Le lien donné par Nexus n\'est pas à une adresse connue de Nexus. Rien n\'a été téléchargé.');
-    if (inLauncher()) await curlDownload(r, url);
-    else { r.status = 'link-ready'; r.link = url; }
+    if (inLauncher()) await curlDownload(r, job.fileId, url);
+    else { f.status = 'link-ready'; f.link = url; }
   } catch (e) {
-    r.status = 'error';
-    r.error = e instanceof NexusError ? e.userMessage : 'Le téléchargement a échoué. Réessaie.';
-    if (e instanceof NexusError && e.status === 429) {
-      // Quota épuisé : on arrête tout ce qui attendait (plus aucune demande jusqu'à la remise à zéro).
-      for (const j of queue.splice(0)) { const q = rows.get(j.key); if (q) { q.status = 'idle'; refresh(q.key); } }
-      banner = { tone: 'bad', text: r.error };
-    }
+    f.status = 'error';
+    f.error = e instanceof NexusError ? e.userMessage : 'Le téléchargement a échoué. Réessaie.';
+    if (e instanceof NexusError && e.status === 429) stopAll(r, f.error);
   }
 }
 
 // ---------------------------------------------------------------- application : curl
 
-const procs = new Map(); // id du processus Neutralino → { r, out, err, finish }
+const procs = new Map(); // id du processus Neutralino → { r, f, out, err, finish }
 let listening = false;
 
 function onProcEvent(evt) {
@@ -378,46 +528,55 @@ function onProcEvent(evt) {
   else if (action === 'stdErr') {
     p.err = (p.err + data).slice(-4000);
     const v = curlProgress(data);
-    if (v !== null && v !== p.r.progress) { p.r.progress = v; refresh(p.r.key, true); }
+    if (v !== null && v !== p.f.progress) { p.f.progress = v; refresh(p.r.key, true); }
   } else if (action === 'exit') {
     procs.delete(id);
     p.finish({ code: Number(data), out: p.out, err: p.err });
   }
 }
 
-async function curlDownload(r, url) {
+// Nom du fichier rangé dans downloads/ : le nom donné par Nexus, nettoyé ; préfixé du mod et du fichier
+// s'il est déjà pris par un autre téléchargement.
+function targetName(r, fileId, file) {
+  let name = sanitizeFileName(file?.file_name, `nexus-${r.item.nexusId}-${fileId}.zip`);
+  const taken = Object.entries(done).some(([k, d]) => Object.entries(d.files ?? {}).some(([fid, x]) => x.fileName === name && (k !== r.key || Number(fid) !== fileId)));
+  if (taken) name = sanitizeFileName(`${r.item.nexusId}-${fileId} ${name}`, name);
+  return name;
+}
+
+async function curlDownload(r, fileId, url) {
   const N = await loadClient();
   if (!listening) { await N.events.on('spawnedProcess', onProcEvent); listening = true; }
-  const file = chosenFile(r);
+  const f = fstate(r, fileId);
+  const file = fileOf(r, fileId);
   const expected = fileSize(file);
-  const name = sanitizeFileName(file?.file_name, `nexus-${r.item.nexusId}-${r.fileId}.zip`);
+  const name = targetName(r, fileId, file);
   const final = `${downloadDir()}/${name}`;
   const part = `${final}.part`;
   const cfg = buildCurlConfig({ url, output: part, maxBytes: expected ? expected.bytes + 1024 * 1024 : null, allowHttp: !!downloadTestBase() });
-  r.status = 'downloading'; r.progress = 0; refresh(r.key);
+  f.status = 'downloading'; f.progress = 0; refresh(r.key, true);
 
   const res = await new Promise((resolve) => {
     N.os.spawnProcess(curlCommand(window.NL_OS)).then(async (proc) => {
-      const p = { r, out: '', err: '', finish: resolve };
-      procs.set(proc.id, p);
-      r.procId = proc.id;
+      procs.set(proc.id, { r, f, out: '', err: '', finish: resolve });
+      f.procId = proc.id;
       try {
         await N.os.updateSpawnedProcess(proc.id, 'stdIn', cfg);
         await N.os.updateSpawnedProcess(proc.id, 'stdInEnd');
       } catch {
         try { await N.os.updateSpawnedProcess(proc.id, 'exit'); } catch { /* déjà fini */ }
       }
-    }, () => resolve({ code: -1, out: '', err: '' }));
+    }, (e) => resolve({ code: -1, out: '', err: String(e?.code ?? e?.message ?? '') }));
   });
   const { code } = res;
-  r.procId = null;
+  f.procId = null;
   const info = parseCurlDone(res.out);
   const removePart = async () => { try { await N.filesystem.remove(part); } catch { /* absent */ } };
-  if (code === -1) throw new NexusError('MEM n\'a pas pu lancer le téléchargement (programme curl refusé ou absent).');
-  if (r.cancelled) { await removePart(); r.status = 'cancelled'; return; }
+  if (code === -1) throw new NexusError(`MEM n'a pas pu lancer le téléchargement (programme curl refusé ou absent). (Détail : ${res.err || 'aucun'})`);
+  if (f.cancelled) { await removePart(); f.status = 'cancelled'; return; }
   if (code !== 0 || !info || info.http < 200 || info.http >= 300) {
     await removePart();
-    throw new NexusError(curlErrorText(code, info, res.err));
+    throw new NexusError(`${curlErrorText(code, info, res.err)} (Détail : ${processDetail(code, res.err)})`);
   }
   if (!sizeMatches(expected, info.size)) {
     await removePart();
@@ -428,34 +587,46 @@ async function curlDownload(r, url) {
     await removePart();
     throw new NexusError('MEM n\'a pas pu ranger le fichier dans son dossier downloads.');
   }
-  Object.assign(r, { status: 'done', path: final, progress: 100, doneName: name, doneAt: new Date().toISOString() });
-  done[r.key] = { nexusId: r.item.nexusId, fileId: r.fileId, name, path: final, size: info.size, at: r.doneAt };
+  const at = new Date().toISOString();
+  Object.assign(f, { status: 'done', path: final, progress: 100, doneAt: at });
+  const d = (done[r.key] = done[r.key] && done[r.key].nexusId === r.item.nexusId ? done[r.key] : { nexusId: r.item.nexusId, files: {}, checked: [] });
+  d.files[fileId] = { name, fileName: name, label: file?.name ?? name, category: file?.category_name ?? null, version: file?.version ?? null, path: final, size: info.size, at };
+  d.checked = [...r.checked];
   saveDone();
 }
+
 async function cancel(key) {
   const r = rows.get(key);
   if (!r) return;
-  r.cancelled = true;
-  const i = queue.findIndex((j) => j.key === key);
-  if (i >= 0) { queue.splice(i, 1); r.status = 'cancelled'; refresh(key); return; }
-  if (r.procId !== null && inLauncher()) {
-    try { const N = await loadClient(); await N.os.updateSpawnedProcess(r.procId, 'exit'); } catch { /* déjà fini */ }
+  if (r.listing) r.cancelled = true;
+  for (let i = queue.length - 1; i >= 0; i--) {
+    if (queue[i].key !== key) continue;
+    const [j] = queue.splice(i, 1);
+    if (j.fileId !== null) { const s = r.states.get(j.fileId); if (s) s.status = 'cancelled'; }
   }
+  r.rowQueued = false;
+  for (const s of r.states.values()) {
+    if (!BUSY.has(s.status)) continue;
+    s.cancelled = true;
+    if (s.status === 'queued') s.status = 'cancelled';
+    if (s.procId !== null && inLauncher()) {
+      try { const N = await loadClient(); await N.os.updateSpawnedProcess(s.procId, 'exit'); } catch { /* déjà fini */ }
+    }
+  }
+  refresh(key);
 }
 
 async function showFiles(key) {
   const r = rows.get(key);
-  if (!r || busyStates.has(r.status) || needAccount()) return;
-  const before = r.status;
-  r.status = 'listing'; refresh(key);
+  if (!r || r.listing || BUSY.has(statusOf(r)) || needAccount()) return;
+  r.listing = true; r.error = null; refresh(key);
   try {
     r.files = await listFiles(opts.game, r.item.nexusId);
-    if (r.fileId === null) r.fileId = pickMainFile(r.files)?.file_id ?? null;
-    r.status = before;
+    for (const fid of defaultFileChoice(r.files, r.item.hints)) r.checked.add(fid);
   } catch (e) {
-    r.status = 'error';
     r.error = e instanceof NexusError ? e.userMessage : TXT.odd;
   }
+  r.listing = false;
   refresh(key);
 }
 
@@ -470,11 +641,16 @@ function useNxm(text) {
     extra.push(item);
   }
   const r = rowFor(item);
-  if (busyStates.has(r.status)) { pasteMsg = { tone: 'bad', text: `« ${item.label} » est déjà en cours.` }; refreshHead(); return; }
+  if (r.listing || r.rowQueued || BUSY.has(r.states.get(link.fileId)?.status)) { pasteMsg = { tone: 'bad', text: `« ${item.label} » est déjà en cours.` }; refreshHead(); return; }
   pasteMsg = { tone: 'ok', text: `Lien reçu pour « ${item.label} ».` };
   const input = document.getElementById('dl-nxm'); if (input) input.value = '';
   if (!document.querySelector(`[data-dl-row="${CSS.escape(item.key)}"]`)) opts.rerender();
-  enqueue(item.key, link);
+  enqueue(item.key, { nxm: link });
+}
+
+function saveChecked(r) {
+  const d = done[r.key];
+  if (d && d.nexusId === r.item.nexusId) { d.checked = [...r.checked]; saveDone(); }
 }
 
 // ---------------------------------------------------------------- branchement
@@ -488,10 +664,10 @@ export function initDownloads(o) {
     if (act === 'start') {
       if (needAccount()) return;
       if (banner?.settings) banner = null;
-      enqueue(key);
+      enqueue(key, { force: 'dlForce' in b.dataset });
     } else if (act === 'all') {
       if (needAccount()) return;
-      const items = allItems().map(rowFor).filter((r) => r.item.nexusId && !busyStates.has(r.status) && r.status !== 'done');
+      const items = allItems().map(rowFor).filter((r) => r.item.nexusId && !BUSY.has(r.status) && r.status !== 'listing' && r.status !== 'done');
       const acc = nexusAccount();
       banner = items.length
         ? (acc.premium ? null : { tone: 'warn', text: 'Compte gratuit : MEM lit la liste des fichiers, puis il faut ouvrir chaque fichier sur Nexus (« Mod Manager Download ») et coller le lien ici.' })
@@ -506,12 +682,13 @@ export function initDownloads(o) {
     }
   });
   document.addEventListener('change', (e) => {
-    const key = e.target?.dataset?.dlFile;
+    const key = e.target?.dataset?.dlCheck;
     if (key === undefined) return;
     const r = rows.get(key);
     if (!r) return;
-    r.fileId = e.target.value ? Number(e.target.value) : null;
-    if (r.status === 'done' || r.status === 'link-ready') r.status = 'idle';
+    const id = Number(e.target.value);
+    if (e.target.checked) r.checked.add(id); else r.checked.delete(id);
+    saveChecked(r);
     refresh(key);
   });
   document.addEventListener('keydown', (e) => {
