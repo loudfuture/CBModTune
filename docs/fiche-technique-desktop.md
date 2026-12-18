@@ -205,6 +205,16 @@ Ordre conseillé = ordre des sections. Chaque étape se termine par des tests et
 
 ### 4.3 Résolveur de dépendances (générique, piloté par les données)
 
+**Ce qui existe déjà (spec §20 point 26)** : `resolveInstall(idx, profile, ctx)` dans le moteur, testé
+(`tests/engine.test.mjs`, `tests/ui/installation.test.mjs`). Il résout les points de choix des mods
+(`install.choices`, « un parmi » ou « plusieurs », défaut par règles `gpu` / `lang`, choix de l'utilisateur dans
+`profile.installChoices`), les outils requis transitivement par les mods et par les options choisies
+(`frameworks[]` dans le jeu, `tools[]` hors du jeu, `requires` entre outils), dans l'ordre d'installation, avec état
+`installed` / `to_install` (`profile.installedDeps`) et réserves (outil inconnu, boucle, dépendances non renseignées).
+Il produit `items[]` (`{key, kind, label, nexus_id, parent?, files[]}`), la liste que l'exe téléchargera puis
+installera, et `byFolder[]`, le récap par dossier. Format complet : `docs/modele-donnees.md`. Reste à faire
+ci-dessous : `provides` / `conflicts`, la règle « clé d'API présente », et les vraies données.
+
 Spec §20 point 21 (a). À ajouter au moteur (pur, testé), pas au code natif :
 
 - chaque mod ou outil déclare `provides`, `requires`, `conflicts` ;
@@ -228,6 +238,14 @@ Spec §20 point 21 (a). À ajouter au moteur (pur, testé), pas au code natif :
 - Vérifier intégrité, taille, espace disque ; archives `.zip`, `.7z`, `.rar` courantes sur Nexus.
 
 ### 4.5 Installer (générique, par type d'élément)
+
+**Ce qui existe déjà (spec §20 point 26)** : le plan d'installation est complet côté moteur et affiché :
+`resolveInstall().items` dit quoi installer et dans quel ordre, chaque élément avec ses `files[]` (`{to, what, place}`,
+`place` = `game` ou `outside`) ; un mod sans `install.files` est rangé dans « dossiers détectés à l'installation »
+(c'est là que l'exe devra lire la racine de l'archive). Le bouton « Installer (essai) » simule : il note les outils
+présents (`installedDeps`) et garde un récap (`profile.lastInstall`, rouvrable depuis Profil). L'exe remplacera cette
+simulation par l'écriture réelle (staging, manifeste, journal) et vérifiera la présence réelle des outils au lieu de
+les déclarer présents. Les fichiers et dossiers du catalogue de démo sont **inventés** (`install.demo: true`).
 
 Spec §20 point 21 (b) et (c), spec §14 :
 
@@ -338,7 +356,8 @@ ne convient pas : c'est la raison du choix de Neutralino au départ).
 ## 6. Contrats à ne pas casser
 
 - **Moteur** (`site/engine/engine.js`) : `indexCatalog`, `validateCatalog`, `effectiveLevels`, `evaluate`,
-  `recommend`, `moduleScore`, `modContribution`, `compare`, `preparePlan` (voir `docs/modele-donnees.md`).
+  `recommend`, `moduleScore`, `modContribution`, `compare`, `preparePlan`, `resolveInstall` (voir `docs/modele-donnees.md` ;
+  les champs de `resolveInstall().items` sont le contrat du futur gestionnaire de téléchargements).
   `preparePlan` reste en lecture seule ; un futur `executePlan` vit côté natif et ne fait qu'exécuter.
 - **Catalogue** : format de `docs/modele-donnees.md` ; tout ajout (`provides`, `requires`, `conflicts`,
   règles d'installation) est documenté là et validé par `validateCatalog`.
@@ -346,7 +365,8 @@ ne convient pas : c'est la raison du choix de Neutralino au départ).
 - **Mise à jour** : `manifest.json` garde `version` au premier niveau (lu aussi par `/download/`) ;
   manifeste publié en dernier ; tous les fichiers de `/update/` viennent de la même construction.
 - **Sélecteurs d'interface** testés : `data-tab`, `data-nav-domain`, `data-preset`, `data-mode`,
-  `data-toggle`, `.mrow`, `.pmod` (voir `tests/ui/`).
+  `data-toggle`, `.mrow`, `.pmod`, `data-plan`, `data-commit-profile`, `data-ichoice-mod` / `data-ichoice-id`,
+  `data-open-last-install` (voir `tests/ui/`).
 
 ## 7. Règles de travail du dépôt (rappel)
 
@@ -363,7 +383,8 @@ ne convient pas : c'est la raison du choix de Neutralino au départ).
 
 1. Pile de l'exe : Tauri 2 recommandé (§5) ; accord ?
 2. Les 4 décisions du mode autonome (§4.9).
-3. Liste réelle des dépendances d'AI Companions et de ses alternatives de LLM.
+3. Liste réelle des dépendances d'AI Companions et de ses alternatives (voix Omni Voices / Pocket, packs de langue,
+   service d'IA) : le mécanisme existe (spec §20 point 26), les données de démo sont inventées.
 4. Rôle de NightCoop et SPARKY Protocol ; conflit réel de Street Life ; identifiants Nexus des 9 mods
    ajoutés le 13/12/2026 (spec §20 « Non fait »).
 5. Diffusion : rester sur Tailscale (usage privé) ou hébergement public HTTPS (§4.7).

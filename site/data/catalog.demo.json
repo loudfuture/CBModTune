@@ -14,27 +14,161 @@
   "frameworks": [
     {
       "id": "cet",
-      "label": "Cyber Engine Tweaks"
+      "label": "Cyber Engine Tweaks",
+      "place": "game",
+      "nexus_id": 107,
+      "nexus_id_note": "à vérifier par l'utilisateur",
+      "requires": [],
+      "install": {
+        "demo": true,
+        "files": [
+          {
+            "to": "bin/x64",
+            "what": "version.dll et global.ini (ce qui lance CET avec le jeu)"
+          },
+          {
+            "to": "bin/x64/plugins/cyber_engine_tweaks",
+            "what": "Cyber Engine Tweaks et sa console"
+          }
+        ]
+      }
     },
     {
       "id": "red4ext",
-      "label": "RED4ext"
+      "label": "RED4ext",
+      "place": "game",
+      "nexus_id": 2380,
+      "nexus_id_note": "à vérifier par l'utilisateur",
+      "requires": [],
+      "install": {
+        "demo": true,
+        "files": [
+          {
+            "to": "bin/x64",
+            "what": "winmm.dll (ce qui lance RED4ext avec le jeu)"
+          },
+          {
+            "to": "red4ext",
+            "what": "RED4ext.dll"
+          }
+        ]
+      }
     },
     {
       "id": "redscript",
-      "label": "redscript"
+      "label": "redscript",
+      "place": "game",
+      "nexus_id": 1511,
+      "nexus_id_note": "à vérifier par l'utilisateur",
+      "requires": [],
+      "install": {
+        "demo": true,
+        "files": [
+          {
+            "to": "engine/tools",
+            "what": "scc.exe (transforme les scripts des mods pour le jeu)"
+          }
+        ]
+      }
     },
     {
       "id": "archivexl",
-      "label": "ArchiveXL"
+      "label": "ArchiveXL",
+      "place": "game",
+      "nexus_id": 4198,
+      "nexus_id_note": "à vérifier par l'utilisateur",
+      "requires": [
+        "red4ext"
+      ],
+      "install": {
+        "demo": true,
+        "files": [
+          {
+            "to": "red4ext/plugins/ArchiveXL",
+            "what": "ArchiveXL.dll"
+          }
+        ]
+      }
     },
     {
       "id": "tweakxl",
-      "label": "TweakXL"
+      "label": "TweakXL",
+      "place": "game",
+      "nexus_id": 4197,
+      "nexus_id_note": "à vérifier par l'utilisateur",
+      "requires": [
+        "red4ext"
+      ],
+      "install": {
+        "demo": true,
+        "files": [
+          {
+            "to": "red4ext/plugins/TweakXL",
+            "what": "TweakXL.dll"
+          }
+        ]
+      }
     },
     {
       "id": "codeware",
-      "label": "Codeware"
+      "label": "Codeware",
+      "place": "game",
+      "nexus_id": 7780,
+      "nexus_id_note": "à vérifier par l'utilisateur",
+      "requires": [
+        "red4ext"
+      ],
+      "install": {
+        "demo": true,
+        "files": [
+          {
+            "to": "red4ext/plugins/Codeware",
+            "what": "Codeware.dll"
+          }
+        ]
+      }
+    }
+  ],
+  "tools": [
+    {
+      "id": "aic-local-llm",
+      "label": "Moteur d'IA sur ton PC",
+      "place": "outside",
+      "nexus_id": null,
+      "demo": true,
+      "note": "Exemple inventé pour la démo : ni le nom, ni les fichiers ne sont réels.",
+      "requires": [],
+      "install": {
+        "demo": true,
+        "files": [
+          {
+            "to": "%LOCALAPPDATA%\\MEM\\tools\\ia-locale",
+            "what": "le programme qui fait tourner l'IA sur ton PC"
+          },
+          {
+            "to": "%LOCALAPPDATA%\\MEM\\tools\\ia-locale\\modeles",
+            "what": "le modèle d'IA (un gros fichier de plusieurs Go)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "omni-voices-engine",
+      "label": "Moteur de voix Omni Voices",
+      "place": "outside",
+      "nexus_id": null,
+      "demo": true,
+      "note": "Exemple inventé pour la démo : ni les fichiers ni le fonctionnement ne sont réels.",
+      "requires": [],
+      "install": {
+        "demo": true,
+        "files": [
+          {
+            "to": "%LOCALAPPDATA%\\MEM\\tools\\omni-voices",
+            "what": "le moteur de voix et ses voix de base"
+          }
+        ]
+      }
     }
   ],
   "domains": [
@@ -1165,6 +1299,209 @@
         "innovation": "Exceptionnelle",
         "value": "Conversations génératives, mémoire et relations évolutives.",
         "source": "étude utilisateur, 2026-12-12"
+      },
+      "install": {
+        "demo": true,
+        "note": "Exemple inventé pour la démo : seuls les noms Omni Voices et Pocket viennent de toi. Dépendances, fichiers, dossiers et langues sont inventés.",
+        "files": [
+          {
+            "to": "bin/x64/plugins/cyber_engine_tweaks/mods/AICompanions",
+            "what": "les scripts Lua du mod (menu et réglages)"
+          },
+          {
+            "to": "red4ext/plugins/AICompanions",
+            "what": "AICompanions.dll (le lien entre le jeu et l'IA)"
+          },
+          {
+            "to": "r6/scripts/AICompanions",
+            "what": "les scripts des dialogues"
+          }
+        ],
+        "choices": [
+          {
+            "id": "voice",
+            "label": "Voix",
+            "question": "Quelle voix pour les personnages ?",
+            "pick": "one",
+            "options": [
+              {
+                "id": "omni",
+                "label": "Omni Voices",
+                "pitch": "Des voix très naturelles. Il faut une carte graphique très puissante.",
+                "requires": [
+                  "omni-voices-engine"
+                ],
+                "files": [
+                  {
+                    "to": "bin/x64/plugins/cyber_engine_tweaks/mods/AICompanions/voices",
+                    "what": "les réglages pour Omni Voices"
+                  }
+                ]
+              },
+              {
+                "id": "pocket",
+                "label": "Pocket",
+                "pitch": "Des voix plus simples, mais légères. Ça marche sur tous les PC.",
+                "files": [
+                  {
+                    "to": "bin/x64/plugins/cyber_engine_tweaks/mods/AICompanions/voices/pocket",
+                    "what": "les voix Pocket"
+                  }
+                ]
+              }
+            ],
+            "defaults": [
+              {
+                "if": {
+                  "gpu": "premium"
+                },
+                "then": "omni",
+                "why": "ta carte graphique est très puissante : elle peut faire les plus belles voix"
+              },
+              {
+                "then": "pocket",
+                "why": "ta carte graphique est normale ou pas trouvée : Pocket marche partout"
+              }
+            ]
+          },
+          {
+            "id": "lang",
+            "label": "Packs de langue",
+            "question": "Dans quelles langues les personnages peuvent parler ?",
+            "pick": "many",
+            "min": 1,
+            "options": [
+              {
+                "id": "fr",
+                "label": "Français",
+                "pitch": "Textes et voix en français.",
+                "files": [
+                  {
+                    "to": "bin/x64/plugins/cyber_engine_tweaks/mods/AICompanions/lang/fr",
+                    "what": "le pack de langue Français"
+                  }
+                ]
+              },
+              {
+                "id": "en",
+                "label": "English",
+                "pitch": "Textes et voix en anglais.",
+                "files": [
+                  {
+                    "to": "bin/x64/plugins/cyber_engine_tweaks/mods/AICompanions/lang/en",
+                    "what": "le pack de langue English"
+                  }
+                ]
+              },
+              {
+                "id": "de",
+                "label": "Deutsch",
+                "pitch": "Textes et voix en allemand.",
+                "files": [
+                  {
+                    "to": "bin/x64/plugins/cyber_engine_tweaks/mods/AICompanions/lang/de",
+                    "what": "le pack de langue Deutsch"
+                  }
+                ]
+              },
+              {
+                "id": "es",
+                "label": "Español",
+                "pitch": "Textes et voix en espagnol.",
+                "files": [
+                  {
+                    "to": "bin/x64/plugins/cyber_engine_tweaks/mods/AICompanions/lang/es",
+                    "what": "le pack de langue Español"
+                  }
+                ]
+              }
+            ],
+            "defaults": [
+              {
+                "if": {
+                  "lang": "fr"
+                },
+                "then": [
+                  "fr",
+                  "en"
+                ],
+                "why": "ton navigateur est en français ; l'anglais sert de secours"
+              },
+              {
+                "if": {
+                  "lang": "de"
+                },
+                "then": [
+                  "de",
+                  "en"
+                ],
+                "why": "ton navigateur est en allemand ; l'anglais sert de secours"
+              },
+              {
+                "if": {
+                  "lang": "es"
+                },
+                "then": [
+                  "es",
+                  "en"
+                ],
+                "why": "ton navigateur est en espagnol ; l'anglais sert de secours"
+              },
+              {
+                "then": [
+                  "en"
+                ],
+                "why": "l'anglais marche toujours"
+              }
+            ]
+          },
+          {
+            "id": "brain",
+            "label": "Cerveau de l'IA",
+            "question": "Où l'IA réfléchit-elle ?",
+            "pick": "one",
+            "options": [
+              {
+                "id": "cloud",
+                "label": "Service en ligne",
+                "pitch": "L'IA tourne sur internet. Il faut un compte et une clé d'API (souvent payant). Léger pour ton PC.",
+                "files": [
+                  {
+                    "to": "bin/x64/plugins/cyber_engine_tweaks/mods/AICompanions/config",
+                    "what": "les réglages du service en ligne (ta clé d'API se met ici)"
+                  }
+                ]
+              },
+              {
+                "id": "local",
+                "label": "Modèle sur ton PC",
+                "pitch": "L'IA tourne chez toi, sans compte. Il faut une carte graphique très puissante et un outil en plus, hors du jeu.",
+                "requires": [
+                  "aic-local-llm"
+                ],
+                "files": [
+                  {
+                    "to": "bin/x64/plugins/cyber_engine_tweaks/mods/AICompanions/config",
+                    "what": "les réglages du modèle sur ton PC"
+                  }
+                ]
+              }
+            ],
+            "defaults": [
+              {
+                "if": {
+                  "gpu": "premium"
+                },
+                "then": "local",
+                "why": "ta carte graphique est très puissante : l'IA peut tourner chez toi, sans compte"
+              },
+              {
+                "then": "cloud",
+                "why": "ta carte graphique est normale ou pas trouvée : le service en ligne est plus fluide"
+              }
+            ]
+          }
+        ]
       }
     },
     {
@@ -1209,6 +1546,19 @@
         "innovation": "Forte",
         "value": "IA sociale intéressante, mais recoupements avec AI Companions.",
         "source": "étude utilisateur, 2026-12-12"
+      },
+      "install": {
+        "demo": true,
+        "files": [
+          {
+            "to": "mods/NightCityNet",
+            "what": "le mod REDmod (messages et appels)"
+          },
+          {
+            "to": "r6/scripts/NightCityNet",
+            "what": "les scripts"
+          }
+        ]
       }
     },
     {
@@ -1281,6 +1631,19 @@
         "innovation": "Forte",
         "value": "Gangs motorisés, poursuites, fusillades mobiles. Impact visuel immédiat.",
         "source": "étude utilisateur, 2026-12-12"
+      },
+      "install": {
+        "demo": true,
+        "files": [
+          {
+            "to": "archive/pc/mod",
+            "what": "NightCityAlive.archive (passants et décors)"
+          },
+          {
+            "to": "r6/tweaks/NightCityAlive",
+            "what": "les réglages TweakXL"
+          }
+        ]
       }
     },
     {
@@ -1321,6 +1684,15 @@
         "innovation": "Forte",
         "value": "Gangs à pied, tempéraments, affrontements spontanés et participation aux combats voisins.",
         "source": "étude utilisateur, 2026-12-12"
+      },
+      "install": {
+        "demo": true,
+        "files": [
+          {
+            "to": "archive/pc/mod",
+            "what": "CrowdGangers.archive"
+          }
+        ]
       }
     },
     {
@@ -1360,6 +1732,19 @@
         "innovation": "Forte",
         "value": "Événements imprévisibles avec différents déroulements.",
         "source": "étude utilisateur, 2026-12-12"
+      },
+      "install": {
+        "demo": true,
+        "files": [
+          {
+            "to": "r6/scripts/WorldEvents",
+            "what": "les scripts des événements"
+          },
+          {
+            "to": "bin/x64/plugins/cyber_engine_tweaks/mods/WorldEvents",
+            "what": "le menu de réglages"
+          }
+        ]
       }
     },
     {
@@ -1405,6 +1790,19 @@
         "innovation": "Bonne",
         "value": "Affiliations et présence accrue des gangs. Nombreux recoupements avec les mods modernes.",
         "source": "étude utilisateur, 2026-12-12"
+      },
+      "install": {
+        "demo": true,
+        "files": [
+          {
+            "to": "archive/pc/mod",
+            "what": "GangsOfNightCity.archive (gangs et véhicules)"
+          },
+          {
+            "to": "r6/tweaks/GangsOfNightCity",
+            "what": "les réglages TweakXL"
+          }
+        ]
       }
     },
     {
@@ -1895,6 +2293,19 @@
         "fps": "nul",
         "vram": "nul",
         "source": "estimation utilisateur (impact) · démo (FPS/VRAM)"
+      },
+      "install": {
+        "demo": true,
+        "files": [
+          {
+            "to": "archive/pc/mod",
+            "what": "NovaLUT.archive (couleurs)"
+          },
+          {
+            "to": "engine/config/platform/pc",
+            "what": "les réglages de couleurs (.ini)"
+          }
+        ]
       }
     },
     {
@@ -1944,7 +2355,20 @@
           "name": "PTNext"
         }
       ],
-      "note": "Demande la lumière calculée comme en vrai (path tracing) : seulement pour les cartes graphiques puissantes (GPU premium)."
+      "note": "Demande la lumière calculée comme en vrai (path tracing) : seulement pour les cartes graphiques puissantes (GPU premium).",
+      "install": {
+        "demo": true,
+        "files": [
+          {
+            "to": "bin/x64/plugins/cyber_engine_tweaks/mods/UltraPlusX",
+            "what": "les réglages d'image (menu CET)"
+          },
+          {
+            "to": "engine/config/platform/pc",
+            "what": "user.ini (réglages du moteur)"
+          }
+        ]
+      }
     },
     {
       "id": "nexus:cyberpunk2077:20808",

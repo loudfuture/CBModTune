@@ -84,6 +84,7 @@ export function validateCatalog(cat) {
     if (!caps.has(cl.cap)) errors.push(`${m.name} (${v.name}) : capacité inconnue ${cl.cap}`);
   }
   for (const r of cat.relations) if (r.priority && !r.participants.includes(r.priority)) errors.push(`${r.id}: prioritaire absent des participants`);
+  validateInstallData(cat, errors);
   for (const d of cat.domains) {
     for (const md of d.modes ?? []) for (const x of md.mods) {
       if (!mods.has(x.mod)) errors.push(`${d.id} mode ${md.name} : mod inconnu ${x.mod}`);
@@ -121,6 +122,11 @@ export function indexCatalog(cat) {
     mods: new Map(cat.mods.map((m) => [m.id, m])),
     caps: new Map(cat.capabilities.map((c) => [c.id, c])),
     domains: new Map(cat.domains.map((d) => [d.id, d])),
+    // Outils nécessaires (frameworks dans le jeu, tools hors du jeu), cités par requires[].
+    deps: new Map([
+      ...(cat.frameworks ?? []).map((f) => [f.id, { ...f, kind: 'framework', place: f.place ?? 'game' }]),
+      ...(cat.tools ?? []).map((t) => [t.id, { ...t, kind: 'tool', place: t.place ?? 'outside' }]),
+    ]),
     relsByPair,
     relsByMod,
   };
@@ -563,9 +569,190 @@ export function compare(idx, before, after, capIds = null) {
   };
 }
 
+// ---------------------------------------------------------------- installation (lecture seule)
+// Spec §20 point 21 : aucune logique par mod. Tout vient des données : outils requis (requires),
+// fichiers copiés (install.files) et points de choix (install.choices) avec défaut par règles.
+// Rien n'est écrit : on calcule seulement ce qui serait installé, où, et pourquoi.
+
+export const INSTALL_PLACES = ['game', 'outside'];
+const PICKS = ['one', 'many'];
+const RULE_KEYS = { gpu: ['normal', 'premium'], lang: null };
+const nonEmpty = (s) => typeof s === 'string' && s.trim() !== '';
+
+function validateFiles(files, where, errors) {
+  if (files === undefined) return;
+  if (!Array.isArray(files)) { errors.push(`${where} : install.files doit être une liste`); return; }
+  for (const f of files) {
+    if (!f || !nonEmpty(f.to) || !nonEmpty(f.what)) errors.push(`${where} : fichier sans « to » ou sans « what »`);
+    if (f?.place !== undefined && !INSTALL_PLACES.includes(f.place)) errors.push(`${where} : place inconnue ${f.place}`);
+  }
+}
+
+function validateChoice(c, where, errors) {
+  const at = `${where}, choix ${c?.id ?? '?'}`;
+  if (!c || !nonEmpty(c.id) || !nonEmpty(c.label) || !nonEmpty(c.question)) errors.push(`${at} : id, label et question obligatoires`);
+  if (!PICKS.includes(c?.pick)) errors.push(`${at} : pick inconnu ${c?.pick} (one ou many)`);
+  const opts = Array.isArray(c?.options) ? c.options : [];
+  if (!opts.length) errors.push(`${at} : au moins une option`);
+  const ids = opts.map((o) => o?.id);
+  if (new Set(ids).size !== ids.length) errors.push(`${at} : options en double`);
+  for (const o of opts) {
+    if (!nonEmpty(o?.id) || !nonEmpty(o?.label)) errors.push(`${at} : option sans id ou sans label`);
+    if (o?.requires !== undefined && !Array.isArray(o.requires)) errors.push(`${at} : requires d'option doit être une liste`);
+    validateFiles(o?.files, `${at}, option ${o?.id}`, errors);
+  }
+  const min = c?.pick === 'many' ? c.min ?? 0 : 1;
+  if (c?.pick === 'many' && (!Number.isInteger(min) || min < 0 || min > opts.length)) errors.push(`${at} : min hors limites`);
+  const defs = Array.isArray(c?.defaults) ? c.defaults : [];
+  if (!defs.length || defs.at(-1)?.if) errors.push(`${at} : le dernier défaut doit être sans « if » (repli)`);
+  for (const d of defs) {
+    for (const [k, v] of Object.entries(d?.if ?? {})) {
+      if (!(k in RULE_KEYS)) errors.push(`${at} : règle de défaut inconnue ${k}`);
+      else if (RULE_KEYS[k] && !RULE_KEYS[k].includes(v)) errors.push(`${at} : valeur de règle inconnue ${k}=${v}`);
+    }
+    const then = d?.then;
+    const list = c?.pick === 'one' ? (typeof then === 'string' ? [then] : null) : Array.isArray(then) ? then : null;
+    if (!list || !list.every((x) => ids.includes(x)) || new Set(list).size !== list.length || list.length < min)
+      errors.push(`${at} : défaut invalide ${JSON.stringify(then)}`);
+  }
+}
+
+function validateInstallData(cat, errors) {
+  const seen = new Set();
+  const lists = [['framework', cat.frameworks ?? []], ['outil', cat.tools ?? []]];
+  if (cat.tools !== undefined && !Array.isArray(cat.tools)) errors.push('tools : doit être une liste');
+  for (const [kind, list] of lists) for (const d of Array.isArray(list) ? list : []) {
+    const at = `${kind} ${d?.id ?? '?'}`;
+    if (!nonEmpty(d?.id) || !nonEmpty(d?.label)) errors.push(`${at} : id et label obligatoires`);
+    if (seen.has(d?.id)) errors.push(`${at} : identifiant en double`);
+    seen.add(d?.id);
+    if (d?.place !== undefined && !INSTALL_PLACES.includes(d.place)) errors.push(`${at} : place inconnue ${d.place} (game ou outside)`);
+    if (d?.requires !== undefined && !Array.isArray(d.requires)) errors.push(`${at} : requires doit être une liste`);
+    if (d?.nexus_id !== undefined && d.nexus_id !== null && !Number.isInteger(d.nexus_id)) errors.push(`${at} : nexus_id entier ou null`);
+    validateFiles(d?.install?.files, at, errors);
+  }
+  for (const m of cat.mods) {
+    if (m.install === undefined) continue;
+    validateFiles(m.install.files, m.name, errors);
+    const ch = m.install.choices ?? [];
+    if (!Array.isArray(ch)) { errors.push(`${m.name} : install.choices doit être une liste`); continue; }
+    const ids = ch.map((c) => c?.id);
+    if (new Set(ids).size !== ids.length) errors.push(`${m.name} : points de choix en double`);
+    for (const c of ch) validateChoice(c, m.name, errors);
+  }
+}
+
+const langOf = (l) => String(l ?? '').toLowerCase().split(/[-_]/)[0] || null;
+const filesOf = (files, place) => (files ?? []).map((f) => ({ to: f.to, what: f.what, place: f.place ?? place }));
+
+// Un point de choix : le choix de l'utilisateur s'il est valide, sinon le défaut donné par la première règle qui
+// s'applique (carte graphique, langue) ; la dernière règle, sans condition, sert de repli.
+function resolveChoice(m, c, profile, ctx) {
+  const ids = c.options.map((o) => o.id);
+  const min = c.pick === 'many' ? c.min ?? 0 : 1;
+  const asList = (v) => (c.pick === 'one' ? (typeof v === 'string' ? [v] : null) : Array.isArray(v) ? v : null);
+  const valid = (l) => !!l && l.every((x) => ids.includes(x)) && new Set(l).size === l.length && l.length >= min && (c.pick === 'many' || l.length === 1);
+  const facts = { gpu: ctx.gpuTier ?? null, lang: langOf(ctx.lang) };
+  const rule = c.defaults.find((d) => !d.if || Object.entries(d.if).every(([k, v]) => facts[k] === v)) ?? c.defaults.at(-1);
+  const byOrder = (l) => ids.filter((x) => l.includes(x));
+  const def = byOrder(asList(rule.then));
+  const raw = profile.installChoices?.[m.id]?.[c.id];
+  const user = asList(raw);
+  const userChoice = valid(user);
+  const selected = userChoice ? byOrder(user) : def;
+  return {
+    mod: m.id, modName: m.name, id: c.id, label: c.label, question: c.question, pick: c.pick, min,
+    demo: m.install.demo === true,
+    options: c.options.map((o) => ({ id: o.id, label: o.label, pitch: o.pitch ?? '', requires: o.requires ?? [], files: filesOf(o.files, 'game'),
+      selected: selected.includes(o.id), isDefaultOption: def.includes(o.id) })),
+    selected, default: def, isDefault: selected.length === def.length && selected.every((x) => def.includes(x)),
+    userChoice, ignored: raw !== undefined && !userChoice, why: rule.why ?? '', rule: rule.if ?? null,
+  };
+}
+
+// Ce qui serait installé : points de choix résolus, outils requis (transitifs, dans l'ordre d'installation),
+// éléments à installer (contrat repris par le gestionnaire de téléchargements) et récap par dossier.
+// ctx = { gpuTier: 'normal' | 'premium' | null, lang: 'fr-FR'… }.
+export function resolveInstall(idx, profile, ctx = {}) {
+  const sel = (profile.selection ?? []).filter((id) => idx.mods.has(id));
+  const haveDeps = new Set(profile.installedDeps ?? []);
+  const haveMods = new Set(profile.installed ?? []);
+  const reserves = [];
+  const choices = [];
+  const roots = [];
+  const modItems = [];
+  const unknownReq = [];
+  for (const id of sel) {
+    const m = idx.mods.get(id);
+    const inst = m.install ?? null;
+    const status = haveMods.has(id) ? 'installed' : 'to_install';
+    const demo = inst?.demo === true;
+    if (m.requires === null || m.requires === undefined) unknownReq.push(m.name);
+    roots.push({ by: m.name, requires: m.requires ?? [] });
+    modItems.push({ key: id, kind: 'mod', label: m.name, nexus_id: m.nexus_id ?? null, files: filesOf(inst?.files, 'game'), filesKnown: !!inst?.files?.length, demo, status });
+    for (const c of inst?.choices ?? []) {
+      const r = resolveChoice(m, c, profile, ctx);
+      choices.push(r);
+      for (const o of c.options.filter((x) => r.selected.includes(x.id))) {
+        roots.push({ by: `${m.name} : ${o.label}`, requires: o.requires ?? [] });
+        modItems.push({ key: `${id}#${c.id}=${o.id}`, kind: 'option', label: o.label, parentLabel: m.name, parent: id, choice: c.id,
+          nexus_id: null, files: filesOf(o.files, 'game'), filesKnown: true, demo, status });
+      }
+    }
+  }
+
+  if (unknownReq.length) reserves.push(`${unknownReq.join(', ')} : on ne sait pas de quels outils ${unknownReq.length > 1 ? 'ils ont' : 'il a'} besoin (dépendances non renseignées)`);
+
+  // Outils : parcours en profondeur, chaque outil placé après ceux dont il a besoin.
+  const deps = new Map(), missing = new Map(), state = new Map(), order = [];
+  const need = (id, by) => {
+    const d = idx.deps.get(id);
+    if (!d) {
+      const x = missing.get(id) ?? { id, neededBy: [] };
+      if (!x.neededBy.includes(by)) x.neededBy.push(by);
+      missing.set(id, x);
+      return;
+    }
+    if (!deps.has(id)) deps.set(id, { id, kind: d.kind, label: d.label, place: d.place, nexus_id: d.nexus_id ?? null, nexus_id_note: d.nexus_id_note ?? null,
+      neededBy: [], status: haveDeps.has(id) ? 'installed' : 'to_install', files: filesOf(d.install?.files, d.place), demo: d.demo === true, filesDemo: d.install?.demo === true });
+    const e = deps.get(id);
+    if (!e.neededBy.includes(by)) e.neededBy.push(by);
+    if (state.get(id) === 'done') return;
+    if (state.get(id) === 'visiting') { reserves.push(`${d.label} et ${by} ont besoin l'un de l'autre (boucle) : ordre d'installation à vérifier`); return; }
+    state.set(id, 'visiting');
+    for (const r of d.requires ?? []) need(r, d.label);
+    state.set(id, 'done');
+    order.push(id);
+  };
+  for (const r of roots) for (const id of r.requires) need(id, r.by);
+  for (const x of missing.values()) reserves.push(`${x.id} : outil inconnu de la liste, nécessaire pour ${x.neededBy.join(', ')}`);
+
+  const depList = order.map((id) => deps.get(id));
+  const items = [
+    ...depList.map((d) => ({ key: d.id, kind: d.kind, label: d.label, nexus_id: d.nexus_id, files: d.files, filesKnown: d.files.length > 0, demo: d.demo || d.filesDemo, status: d.status })),
+    ...modItems,
+  ];
+
+  // Récap par dossier : dossiers du jeu, puis hors du jeu, puis ce qui sera trouvé en ouvrant l'archive.
+  const groups = new Map(), detected = [];
+  for (const it of items) {
+    const from = it.kind === 'option' ? `${it.parentLabel} : ${it.label}` : it.label;
+    if (it.kind !== 'option' && !it.files.length) { detected.push({ what: 'tout le contenu de l\'archive', from, status: it.status, demo: false }); continue; }
+    for (const f of it.files) {
+      const k = `${f.place}|${f.to}`;
+      if (!groups.has(k)) groups.set(k, { folder: f.to, place: f.place, entries: [] });
+      groups.get(k).entries.push({ what: f.what, from, status: it.status, demo: it.demo });
+    }
+  }
+  const byFolder = [...groups.values()].sort((a, b) => INSTALL_PLACES.indexOf(a.place) - INSTALL_PLACES.indexOf(b.place) || a.folder.localeCompare(b.folder));
+  if (detected.length) byFolder.push({ folder: null, place: 'detected', entries: detected });
+
+  return { choices, deps: depList, items, byFolder, reserves, missing: [...missing.values()], demo: items.some((i) => i.demo) || choices.some((c) => c.demo) };
+}
+
 // ---------------------------------------------------------------- plan (lecture seule)
 
-export function preparePlan(idx, profile) {
+export function preparePlan(idx, profile, ctx = {}) {
   const cmp = compare(idx, profile.installed, profile.selection);
   const actions = [
     ...cmp.added.map((m) => ({ type: 'ajouter', mod: m })),
@@ -597,6 +784,7 @@ export function preparePlan(idx, profile) {
     deployReason: idx.fixture ? 'Données inventées pour la démo : rien ne sera installé.' : 'Version d\'essai : rien ne sera installé.',
     build: profile.build,
     actions, frameworks, blocking, reserves,
+    install: resolveInstall(idx, profile, ctx),
     catalog_version: idx.cat.catalog_version,
     engine_version: ENGINE_VERSION,
   };

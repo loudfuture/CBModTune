@@ -49,6 +49,7 @@ function defaultProfile() {
     schema: PROFILE_SCHEMA, name: 'Profil démo', build: idx.cat.game.default_build,
     installed: [PINNED_DEFAULT], selection: [PINNED_DEFAULT], pinned: [PINNED_DEFAULT], excluded: [],
     journal: [], variants: {}, gpu: 'auto', gfxMode: null,
+    installChoices: {}, installedDeps: [], lastInstall: null,
   };
   profile = p;
   journal('création', 'Profil créé. AI Companions est noté installé et toujours gardé.');
@@ -72,6 +73,46 @@ function sanitizeProfile(p) {
     variants: Object.fromEntries(Object.entries(p.variants ?? {}).filter(([id, v]) => (idx.mods.get(id)?.variants ?? []).some((x) => x.name === v))),
     gpu: ['normal', 'premium'].includes(p.gpu) ? p.gpu : 'auto',
     gfxMode: p.gfxMode === VANILLA.id || (idx.domains.get('graphismes')?.modes ?? []).some((x) => x.id === p.gfxMode) ? p.gfxMode : null,
+    installChoices: sanitizeChoices(p.installChoices),
+    installedDeps: Array.isArray(p.installedDeps) ? uniq(p.installedDeps.filter((id) => idx.deps.has(id))) : [],
+    lastInstall: sanitizeLastInstall(p.lastInstall),
+  };
+}
+
+// Choix d'installation : mods, points de choix et options inconnus écartés. Le minimum (pick many) est vérifié par le moteur.
+function sanitizeChoices(x) {
+  const out = {};
+  if (!x || typeof x !== 'object') return out;
+  for (const [mid, chs] of Object.entries(x)) {
+    const list = idx.mods.get(mid)?.install?.choices;
+    if (!Array.isArray(list) || !chs || typeof chs !== 'object') continue;
+    for (const [cid, v] of Object.entries(chs)) {
+      const c = list.find((y) => y.id === cid);
+      if (!c) continue;
+      const ids = c.options.map((o) => o.id);
+      const val = c.pick === 'one' ? (ids.includes(v) ? v : null) : Array.isArray(v) ? uniq(v.filter((o) => ids.includes(o))) : null;
+      if (val !== null) (out[mid] ??= {})[cid] = val;
+    }
+  }
+  return out;
+}
+
+// Dernier récap : une photo en mots (pas d'ids), relue prudemment ; illisible = oublié.
+function sanitizeLastInstall(x) {
+  if (!x || typeof x !== 'object' || typeof x.date !== 'string' || Number.isNaN(Date.parse(x.date))) return null;
+  const arr = (a) => (Array.isArray(a) ? a.filter((y) => y && typeof y === 'object') : []);
+  const str = (v) => (typeof v === 'string' ? v.slice(0, 300) : '');
+  const strs = (a) => (Array.isArray(a) ? a.map(str).filter(Boolean) : []);
+  const num = (n) => (Number.isInteger(n) && n >= 0 ? n : 0);
+  const place = (v, ok) => (ok.includes(v) ? v : ok[0]);
+  return {
+    date: x.date, build: str(x.build), added: num(x.added), removed: num(x.removed), demo: x.demo === true,
+    choices: arr(x.choices).map((c) => ({ modName: str(c.modName), label: str(c.label), selected: strs(c.selected), isDefault: c.isDefault === true, demo: c.demo === true })),
+    deps: arr(x.deps).map((d) => ({ label: str(d.label), place: place(d.place, ['game', 'outside']), present: d.present === true, neededBy: strs(d.neededBy) })),
+    missing: arr(x.missing).map((m) => ({ id: str(m.id), neededBy: strs(m.neededBy) })),
+    reserves: strs(x.reserves),
+    byFolder: arr(x.byFolder).map((f) => ({ folder: f.folder === null ? null : str(f.folder), place: place(f.place, ['game', 'outside', 'detected']),
+      entries: arr(f.entries).map((e) => ({ what: str(e.what), from: str(e.from), demo: e.demo === true })) })),
   };
 }
 
@@ -362,7 +403,7 @@ const DECISION_TONE = { conflit: 'bad', retenu: 'ok', ajoutable: 'active', incom
 const FIT_LABEL = { addable: 'peut aller avec le choix conseillé', avoid: 'à éviter avec le choix conseillé' };
 const STUDY_TONE = { 'Exceptionnelle': 'ok', 'Très forte': 'ok', 'Forte': 'ok', 'Bonne': 'plain', 'Moyenne': 'plain', 'Faible': 'muted', 'Dépassée': 'muted' };
 const studyTag = (m) => (m.study ? `<span class="study-t ${STUDY_TONE[m.study.innovation] ?? 'plain'}" title="${esc(`Innovation selon ton étude : ${m.study.value}`)}">${esc(m.study.innovation.toLowerCase())}</span>` : '');
-const requiresHtml = (m) => (m.requires === null || m.requires === undefined ? '<span class="warn">on ne sait pas</span>' : esc(m.requires.map((f) => idx.cat.frameworks.find((x) => x.id === f)?.label ?? f).join(', ') || 'rien'));
+const requiresHtml = (m) => (m.requires === null || m.requires === undefined ? '<span class="warn">on ne sait pas</span>' : esc(m.requires.map((f) => idx.deps.get(f)?.label ?? f).join(', ') || 'rien'));
 const chip = (id, cls = '') => `<button class="chip ${cls}" data-sheet="${id}" title="Fiche : ${esc(nm(id))}">${esc(nm(id))}</button>`;
 // Coûts visuels du catalogue (nul / faible / moyen / élevé) dits avec des mots simples ; la valeur brute reste en infobulle.
 const FPS_WORD = { nul: 'ne perd rien', faible: 'perd un peu', moyen: 'perd moyennement', 'élevé': 'perd beaucoup' };
@@ -742,9 +783,12 @@ function openSheet(id) {
 
 // ------------------------------------------------------------ pied de fenêtre
 
+// Ce que le moteur a besoin de savoir pour conseiller les choix d'installation : carte graphique et langue.
+const installCtx = () => ({ gpuTier: gpuTier(), lang: typeof navigator !== 'undefined' ? navigator.language : null });
+
 function profileFacts() {
   const cmp = E.compare(idx, profile.installed, profile.selection, []);
-  const plan = E.preparePlan(idx, profile);
+  const plan = E.preparePlan(idx, profile, installCtx());
   return { adds: cmp.added.length, removes: cmp.removed.length, blocking: plan.blocking.length, plan };
 }
 
@@ -784,9 +828,58 @@ function costOf(ids) {
 }
 
 // Installer = ce que l'utilisateur a choisi, et c'est tout. Le prototype web n'écrit rien dans le jeu :
-// la liste est affichée, exportable, et peut être marquée comme installée (simulation).
+// la fenêtre montre les choix, les outils nécessaires et où irait chaque fichier ; « Installer (essai) »
+// note le profil comme installé (simulation) et ouvre le récap.
+const PLACE_WORD = { game: 'dans le jeu', outside: 'hors du jeu' };
+const optLabels = (c, ids) => c.options.filter((o) => ids.includes(o.id)).map((o) => o.label).join(' + ');
+
+function choiceHtml(c) {
+  const type = c.pick === 'one' ? 'radio' : 'checkbox';
+  const name = `ic-${c.mod}-${c.id}`;
+  const opts = c.options.map((o) => {
+    const req = o.requires.map((r) => { const d = idx.deps.get(r); return d ? `${d.label} (${PLACE_WORD[d.place]})` : r; });
+    return `<label class="iopt${o.selected ? ' on' : ''}">
+        <input type="${type}" name="${esc(name)}" value="${esc(o.id)}" data-ichoice-mod="${esc(c.mod)}" data-ichoice-id="${esc(c.id)}" ${o.selected ? 'checked' : ''}>
+        <span class="ol"><span class="oname2">${esc(o.label)}${o.selected ? ' <em class="active">choisi</em>' : ''}${o.isDefaultOption ? ' <em class="ok">conseillé pour toi</em>' : ''}</span>
+        ${o.pitch ? `<small>${esc(o.pitch)}</small>` : ''}${req.length ? `<small>Demande en plus : ${esc(req.join(', '))}.</small>` : ''}</span></label>`;
+  }).join('');
+  const many = c.pick === 'many' ? `<p class="faint ihint">Tu peux en prendre plusieurs${c.min ? ` (au moins ${c.min})` : ''}.</p>` : '';
+  const back = c.isDefault ? '' : ` Tu as choisi autre chose. <button class="linkbtn" data-ichoice-reset="${esc(c.mod)}" data-ichoice-id="${esc(c.id)}">Revenir au conseil</button>`;
+  return `<div class="ichoice">
+      <div class="iq"><b>${esc(c.modName)} : ${esc(c.label)}</b>${c.demo ? ' <span class="warn">exemple inventé</span>' : ''}<span class="iqq">${esc(c.question)}</span></div>
+      <p class="iwhy">Conseillé pour toi : <b>${esc(optLabels(c, c.default))}</b>, car ${esc(c.why)}.${back}</p>
+      ${many}<div class="iopts">${opts}</div></div>`;
+}
+
+function depsHtml(install) {
+  const rows = install.deps.map((d) => `<li>
+      <span class="dname">${esc(d.label)}</span>
+      <span class="dmeta">${esc(PLACE_WORD[d.place])} · ${d.status === 'installed' ? '<span class="faint">déjà installé</span>' : '<b>sera installé</b>'}${d.nexus_id ? ` · <span class="faint" title="${esc(d.nexus_id_note ?? '')}">Nexus n° ${d.nexus_id}${d.nexus_id_note ? ' (à vérifier)' : ''}</span>` : ''}${d.demo ? ' · <span class="warn">exemple inventé</span>' : ''}</span>
+      <small>nécessaire pour ${esc(d.neededBy.join(', '))}</small></li>`).join('');
+  const miss = install.missing.map((m) => `<li class="blk"><span class="dname bad">${esc(m.id)}</span><span class="dmeta bad">manque : pas dans la liste des outils</span><small>nécessaire pour ${esc(m.neededBy.join(', '))}</small></li>`).join('');
+  return `<ol class="deplist">${rows}${miss}${rows || miss ? '' : '<li class="empty">Aucun outil en plus.</li>'}</ol>
+    ${install.reserves.length ? `<div class="notice warn"><b>À vérifier</b><ul>${install.reserves.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>` : ''}`;
+}
+
+// Récap par dossier : dans le jeu, hors du jeu, puis ce que l'installateur trouvera en ouvrant l'archive.
+function foldersHtml(byFolder, { done = false } = {}) {
+  const part = (place, title, intro = '') => {
+    const groups = byFolder.filter((f) => f.place === place);
+    if (!groups.length) return '';
+    return `<h4 class="fpart">${title}</h4>${intro ? `<p class="faint fintro">${intro}</p>` : ''}${groups.map((f) => `<div class="fgrp">
+        ${f.folder ? `<div class="fname">${esc(f.folder)}</div>` : ''}
+        <ul>${f.entries.map((e) => `<li>${esc(e.what)} <span class="faint">· ${esc(e.from)}${!done && e.status === 'installed' ? ' · déjà là' : ''}</span></li>`).join('')}</ul></div>`).join('')}`;
+  };
+  const det = byFolder.find((f) => f.place === 'detected');
+  return part('game', 'Dans le dossier du jeu') + part('outside', 'Hors du jeu', 'Dans un dossier de MEM, pas dans le jeu.') +
+    (det ? `<h4 class="fpart">Dossiers trouvés à l'installation</h4>
+      <p class="faint fintro">On ne sait pas encore où vont leurs fichiers : l'installateur regardera dans chaque archive.</p>
+      <p class="fdet">${esc(det.entries.map((e) => e.from).join(', '))}</p>` : '');
+}
+
 function openPlan() {
-  const plan = E.preparePlan(idx, profile);
+  const plan = E.preparePlan(idx, profile, installCtx());
+  const install = plan.install;
   const blk = selectionBlockers();
   // Ce qui bloque d'abord, puis par ordre alphabétique.
   const byName = (x, y) => (blk.has(y.mod) - blk.has(x.mod)) || x.name.localeCompare(y.name, 'fr');
@@ -806,14 +899,56 @@ function openPlan() {
   const item = (a) => `<li class="${blk.has(a.mod) ? 'blk' : ''}"><span class="iname">${esc(a.name)}</span>${meta(a)}</li>`;
   const body = `<p class="lead">C'est un essai : rien n'est téléchargé, rien ne change dans le jeu. Voici ce qui serait installé.</p>
     ${plan.blocking.length ? `<div class="notice bad"><b>À régler avant d'installer</b><ul>${plan.blocking.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></div>` : ''}
+    ${install.choices.length ? `<h3 class="sub">Tes choix <span>${install.choices.length}</span></h3>
+    <p class="intro">Certains mods ont plusieurs façons de s'installer. On te conseille la meilleure pour ton PC ; tu peux changer.</p>
+    ${install.choices.map(choiceHtml).join('')}` : ''}
+    <h3 class="sub">Les outils nécessaires <span>dépendances</span></h3>
+    <p class="intro">Installés en premier, dans cet ordre.</p>${depsHtml(install)}
     ${toAdd.length || !toKeep.length ? `<h3 class="sub">À installer <span>${toAdd.length}</span></h3>
     <ul class="inst">${toAdd.map(item).join('') || `<li class="empty">${toKeep.length ? 'Rien de nouveau.' : 'Aucun mod choisi.'}</li>`}</ul>` : ''}
     ${toKeep.length ? `<h3 class="sub">Déjà installés <span>${toKeep.length}</span></h3><ul class="inst">${toKeep.map(item).join('')}</ul>` : ''}
     ${toRemove.length ? `<h3 class="sub">À enlever <span>${toRemove.length}</span></h3><ul class="inst">${toRemove.map((a) => `<li><span class="iname">${esc(a.name)}</span></li>`).join('')}</ul>` : ''}
-    ${plan.frameworks.length ? `<h3 class="sub">Outils installés en plus <span>dépendances</span></h3><p class="deps">${plan.frameworks.map((f) => esc(f.label)).join(', ')}</p>` : ''}`;
+    <h3 class="sub">Ce qui sera copié, et où</h3>
+    ${install.demo ? '<p class="note"><span class="warn">Exemples inventés</span> : les dossiers et les fichiers servent à montrer l\'idée, ils ne décrivent pas les vrais mods.</p>' : ''}
+    <div class="folders">${foldersHtml(install.byFolder)}</div>`;
   const foot = `<button class="btn" data-export-plan title="Fichier JSON">Enregistrer la liste</button>
-    <button class="btn primary" data-commit-profile ${plan.blocking.length ? 'disabled title="Règle d\'abord les problèmes en rouge"' : 'title="Pour de faux : met à jour la liste des mods installés"'}>Marquer comme installé</button>`;
+    <button class="btn primary" data-commit-profile ${plan.blocking.length ? 'disabled title="Règle d\'abord les problèmes en rouge"' : 'title="Pour de faux : rien n\'est écrit dans le jeu, la liste des mods installés est mise à jour"'}>Installer (essai)</button>`;
   openModal('Installer la sélection', body, foot);
+}
+
+// Récap d'une installation (essai) : où chaque chose a été copiée, outils vérifiés, choix faits.
+function recapHtml(li) {
+  const deps = li.deps.map((d) => `<li><span class="dname">${esc(d.label)}</span>
+      <span class="dmeta">${d.present ? '<span class="ok">présent</span>' : '<span class="bad">manque</span>'} · ${esc(PLACE_WORD[d.place])}</span>
+      <small>nécessaire pour ${esc(d.neededBy.join(', '))}</small></li>`).join('');
+  const miss = li.missing.map((m) => `<li class="blk"><span class="dname bad">${esc(m.id)}</span><span class="dmeta bad">manque : pas dans la liste des outils, rien n'a pu être installé</span>
+      <small>nécessaire pour ${esc(m.neededBy.join(', '))}</small></li>`).join('');
+  const choices = li.choices.map((c) => `<li><b>${esc(c.modName)} : ${esc(c.label)}</b> ${esc(c.selected.join(' + '))} <span class="faint">· ${c.isDefault ? 'conseillé pour toi' : 'ton choix'}${c.demo ? ' · exemple inventé' : ''}</span></li>`).join('');
+  return `<div class="notice"><b>Essai : rien n'a été écrit dans le jeu.</b> Voici ce qui aurait été copié, et où.</div>
+    <p class="note">Le ${esc(fmtDate(li.date))}${li.build ? ` · jeu ${esc(li.build)}` : ''} · ${li.added} mod${li.added > 1 ? 's' : ''} ajouté${li.added > 1 ? 's' : ''}, ${li.removed} enlevé${li.removed > 1 ? 's' : ''}.</p>
+    <h3 class="sub">Copié où</h3>
+    ${li.demo ? '<p class="note"><span class="warn">Exemples inventés</span> : dossiers et fichiers de démonstration.</p>' : ''}
+    <div class="folders">${foldersHtml(li.byFolder, { done: true }) || '<p class="empty">Rien à copier.</p>'}</div>
+    <h3 class="sub">Dépendances vérifiées</h3>
+    <ol class="deplist">${deps}${miss}${deps || miss ? '' : '<li class="empty">Aucun outil nécessaire.</li>'}</ol>
+    ${li.reserves.length ? `<div class="notice warn"><b>À vérifier</b><ul>${li.reserves.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>` : ''}
+    ${li.choices.length ? `<h3 class="sub">Tes choix</h3><ul class="recap-choices">${choices}</ul>` : ''}`;
+}
+
+function openRecap(li) {
+  openModal('Récap de l\'installation (essai)', recapHtml(li), '<button class="btn" data-close>Fermer</button>');
+}
+
+// Photo en mots de l'installation, gardée dans le profil (Profil, « Dernière installation »).
+function installSnapshot(inst, cmp) {
+  return {
+    date: now(), build: profile.build, added: cmp.added.length, removed: cmp.removed.length, demo: inst.demo,
+    choices: inst.choices.map((c) => ({ modName: c.modName, label: c.label, selected: c.options.filter((o) => o.selected).map((o) => o.label), isDefault: c.isDefault, demo: c.demo })),
+    deps: inst.deps.map((d) => ({ label: d.label, place: d.place, present: d.status === 'installed', neededBy: d.neededBy })),
+    missing: inst.missing.map((m) => ({ id: m.id, neededBy: m.neededBy })),
+    reserves: inst.reserves,
+    byFolder: inst.byFolder.map((f) => ({ folder: f.folder, place: f.place, entries: f.entries.map((e) => ({ what: e.what, from: e.from, demo: e.demo })) })),
+  };
 }
 
 // ------------------------------------------------------------ autres onglets
@@ -838,6 +973,10 @@ function viewProfil() {
           <dt>Version du jeu</dt><dd>${esc(profile.build)} <span class="faint">(à changer en haut)</span></dd>
           <dt>Jeu installé</dt><dd class="faint">pas cherché dans la version web</dd>
         </dl>
+        <h2 class="h2b">Dernière installation</h2>
+        ${profile.lastInstall ? `<p class="intro">Un essai : rien n'a été écrit dans le jeu.</p>
+        <p class="last-inst">Le ${esc(fmtDate(profile.lastInstall.date))} · ${profile.lastInstall.byFolder.filter((f) => f.folder).length} dossiers · ${profile.lastInstall.deps.length} outils vérifiés
+          <button class="btn small" data-open-last-install>Revoir le récap</button></p>` : '<p class="empty">Aucune pour l\'instant.</p>'}
         <h2 class="h2b">Mods installés ${count(profile.installed)}</h2>
         <p class="intro">Ceux que tu as notés comme installés.</p>${list(profile.installed)}
         <h2 class="h2b">Toujours gardés ${count(profile.pinned)}</h2>
@@ -968,7 +1107,7 @@ function viewImpact() {
       <section class="sec"><h2>Poids pour l'ordinateur</h2>
         <p class="intro">Plus il y a de mods, plus c'est lourd à faire tourner et à garder à jour.</p>
         <dl class="kv big"><dt>Mods</dt><dd><b>${profile.selection.length}</b></dd>
-        <dt title="Dépendances (frameworks)">Outils en plus</dt><dd><b>${E.preparePlan(idx, profile).frameworks.length}</b> <span class="faint">dépendances</span></dd>
+        <dt title="Dépendances (frameworks)">Outils en plus</dt><dd><b>${E.resolveInstall(idx, profile, installCtx()).deps.length}</b> <span class="faint">dépendances</span></dd>
         <dt>Lourdeur</dt><dd><b>${esc(loadLabel(cb.low, cb.high))}</b>${cb.unknown ? ` <span class="faint">(${cb.unknown} inconnu${cb.unknown > 1 ? 's' : ''})</span>` : ''}</dd>
         <dt title="Charge de maintenance">Mises à jour à suivre</dt><dd><b>${esc(maintWord(cb.maint))}</b></dd></dl>
         <p class="note">C'est une estimation, pas une mesure de fluidité ni de mémoire.</p></section>
@@ -1030,14 +1169,27 @@ function onClick(e) {
   if (ds.applyFront !== undefined) { applyCombo(ui.domain, recs[ui.domain].front[+ds.applyFront].mods); ui.tab = 'modules'; return update(); }
   if (ds.preset !== undefined) { applyPreset(ds.preset); return update(); }
   if ('plan' in ds) return openPlan();
-  if ('exportPlan' in ds) return download(`mem-plan-${profile.build}.json`, { ...E.preparePlan(idx, profile), variants: profile.variants });
+  if ('exportPlan' in ds) return download(`mem-plan-${profile.build}.json`, { ...E.preparePlan(idx, profile, installCtx()), variants: profile.variants, installChoices: profile.installChoices });
   if ('commitProfile' in ds) {
     const before = [...profile.installed];
+    const inst = E.resolveInstall(idx, profile, installCtx());
     profile.installed = [...profile.selection];
+    // Essai : les outils requis et connus sont notés présents ; un outil inconnu reste « manque ».
+    profile.installedDeps = uniq([...profile.installedDeps, ...inst.deps.map((d) => d.id)]);
     const cmp = E.compare(idx, before, profile.installed, []);
-    journal('installation', `Noté comme installé, pour de faux (aucun fichier touché) : +${cmp.added.length} / −${cmp.removed.length}.`);
-    $('#modal').close();
-    return update();
+    profile.lastInstall = installSnapshot(E.resolveInstall(idx, profile, installCtx()), cmp);
+    journal('installation', `Noté comme installé, pour de faux (aucun fichier touché) : +${cmp.added.length} / −${cmp.removed.length}, ${inst.deps.length} outils vérifiés.`);
+    update();
+    return openRecap(profile.lastInstall);
+  }
+  if ('openLastInstall' in ds) return profile.lastInstall && openRecap(profile.lastInstall);
+  if (ds.ichoiceReset) {
+    const m = idx.mods.get(ds.ichoiceReset);
+    const c = m?.install?.choices?.find((x) => x.id === ds.ichoiceId);
+    if (!c) return;
+    if (profile.installChoices[m.id]) delete profile.installChoices[m.id][c.id];
+    journal('installation', `${m.name}, ${c.label} : retour au conseil.`);
+    return refreshPlan();
   }
   if ('exportProfile' in ds) return download(`mem-profil-${profile.name.replace(/\W+/g, '-')}.json`, { ...profile, exported_at: now(), catalog_version: idx.cat.catalog_version });
   if ('reset' in ds) {
@@ -1064,7 +1216,35 @@ function onKey(e) {
   }
 }
 
+// Après un changement de choix : on garde la position dans la fenêtre.
+function refreshPlan() {
+  const y = $('#modal-body').scrollTop;
+  update();
+  openPlan();
+  $('#modal-body').scrollTop = y;
+}
+
+// Un point de choix d'installation change : « un parmi » = la case cochée ; « plusieurs » = toutes les cases cochées,
+// jamais moins que le minimum (la case se recoche).
+function onInstallChoice(t) {
+  const m = idx.mods.get(t.dataset.ichoiceMod);
+  const c = m?.install?.choices?.find((x) => x.id === t.dataset.ichoiceId);
+  if (!c) return;
+  let val;
+  if (c.pick === 'one') val = t.value;
+  else {
+    const boxes = [...document.querySelectorAll('input[data-ichoice-mod]')].filter((b) => b.dataset.ichoiceMod === m.id && b.dataset.ichoiceId === c.id);
+    val = boxes.filter((b) => b.checked).map((b) => b.value);
+    if (val.length < (c.min ?? 0)) { t.checked = true; return; }
+  }
+  (profile.installChoices[m.id] ??= {})[c.id] = val;
+  const labels = c.options.filter((o) => (Array.isArray(val) ? val : [val]).includes(o.id)).map((o) => o.label).join(' + ');
+  journal('installation', `${m.name}, ${c.label} : ${labels}.`);
+  refreshPlan();
+}
+
 function onChange(e) {
+  if (e.target.dataset.ichoiceMod) return onInstallChoice(e.target);
   if (e.target.dataset.variant) {
     profile.variants[e.target.dataset.variant] = e.target.value;
     journal('graphismes', `${nm(e.target.dataset.variant)} : réglage ${e.target.value}.`);

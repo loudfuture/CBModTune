@@ -15,7 +15,8 @@ Colonnes des tableaux : **Oblig.** = le code lit le champ sans valeur par défau
 | `catalog_version` | chaîne | oui | version du catalogue, recopiée dans le journal et le plan. | aucune |
 | `notice` | chaîne | non | avertissement lisible sur la nature fictive des données. Non affiché par l'interface. | aucune |
 | `game` | objet | oui | `id`, `name`, `builds[]` (versions proposées dans le sélecteur), `default_build`. | aucune |
-| `frameworks[]` | liste | oui | `id`, `label` : dépendances techniques citées par `mods[].requires`. | aucune |
+| `frameworks[]` | liste | oui | outils **dans le jeu** (CET, RED4ext…) cités par `requires` (voir Outils). | voir Outils |
+| `tools[]` | liste | non | outils **hors du jeu** (même forme que `frameworks`, `place: "outside"` par défaut). Absent = aucun. | voir Outils |
 | `domains[]` | liste | oui | modules d'expérience (voir plus bas). | voir Domaines |
 | `capabilities[]` | liste | oui | mécaniques atomiques. | voir Capacités |
 | `mods[]` | liste | oui | mods du catalogue. | voir Mods |
@@ -89,7 +90,7 @@ L'écran dédié est aujourd'hui câblé sur le seul domaine `graphismes`.
 | `role` | chaîne | oui | rôle concret en quelques mots. | aucune |
 | `domains[]` | ids de domaines | oui | modules où le mod apparaît ; un mod peut en avoir plusieurs (The Gangs of Night City, Reinforcements). | chaque id doit exister |
 | `release` | objet | oui | `version` (chaîne, `DEMO` en démonstration) ; `game_builds[]` = versions du jeu prises en charge, **null = inconnu** (réserve, pas de blocage). Une version absente de la liste bloque le mod. | aucune |
-| `requires[]` | ids de frameworks ou null | oui | dépendances ; **null = non renseigné** (réserve dans le plan), `[]` = aucune. | aucune (ids non contrôlés) |
+| `requires[]` | ids de `frameworks` / `tools`, ou null | oui | dépendances directes ; **null = non renseigné** (réserve dans le plan), `[]` = aucune. Les dépendances des outils eux-mêmes sont suivies par `resolveInstall`. | aucune (un id inconnu donne une réserve à la résolution, pas une erreur de catalogue) |
 | `tech_cost` | nombre 0..1 ou null | oui (null admis) | coût technique estimé. **null ou absent = inconnu** : la composante P devient une fourchette (+0,5 sur la borne haute par mod inconnu). | aucune |
 | `maintenance` | nombre 0..1 | non | charge de maintenance ; absent = 0. | aucune |
 | `claims[]` | liste | oui | capacités déclarées (voir Claims). | voir Claims |
@@ -97,6 +98,7 @@ L'écran dédié est aujourd'hui câblé sur le seul domaine `graphismes`.
 | `study` | objet | non | étude de l'utilisateur (voir ci-dessous). | aucune |
 | `visual` | objet | non | données d'impact visuel (mods graphiques, voir ci-dessous). | aucune |
 | `variants[]` | liste | non | variantes du mod (voir ci-dessous). | voir ci-dessous |
+| `install` | objet | non | ce qui est copié et les points de choix à l'installation (voir Installation). Absent = « dossiers détectés à l'installation ». | voir Installation |
 
 ### Claims (`claims[]`, aussi dans `variants[].claims`)
 
@@ -146,6 +148,59 @@ seuls des mods graphiques ont des variantes, et leur domaine ne passe pas par `r
 | `source` | chaîne | oui dans `study` | auteur et date de l'étude. | aucune |
 
 Affichée dans le tableau et la fiche, **jamais utilisée dans la note**. Présente sur les 18 mods du §11.
+
+## Outils (`frameworks[]`, `tools[]`)
+
+Les deux listes ont la même forme ; un identifiant ne peut pas être dans les deux.
+
+| Champ | Type | Oblig. | Sens | Validation |
+|---|---|---|---|---|
+| `id` | chaîne | oui | identifiant cité par `requires` (`cet`, `red4ext`…). | non vide, unique sur les deux listes |
+| `label` | chaîne | oui | nom affiché. | non vide |
+| `place` | `game` ou `outside` | non | `game` = dans le dossier du jeu (défaut des `frameworks`), `outside` = hors du jeu, dans un dossier de MEM (défaut des `tools`). | valeur connue si présent |
+| `requires[]` | ids d'outils | non | dépendances entre outils (ArchiveXL, TweakXL, Codeware → RED4ext). Absent = aucune. | liste si présent ; ids non contrôlés |
+| `nexus_id` | entier ou null | non | identifiant Nexus. Ceux des six frameworks sont donnés **de mémoire**, jamais cherchés sur Nexus (§12). | entier ou null si présent |
+| `nexus_id_note` | chaîne | non | réserve sur le numéro (« à vérifier par l'utilisateur ») ; l'interface affiche « (à vérifier) ». | aucune |
+| `demo` | booléen | non | `true` = l'outil lui-même est inventé pour la démo (affiché « exemple inventé »). | aucune |
+| `note` | chaîne | non | remarque. Non affichée. | aucune |
+| `install.files[]` | liste | non | fichiers copiés (voir Installation) ; `install.demo: true` = fichiers inventés. | voir Installation |
+
+Démo : les six frameworks ont `place: "game"` et des fichiers de démonstration ; `tools[]` contient deux outils
+**inventés** (`aic-local-llm` « Moteur d'IA sur ton PC », `omni-voices-engine` « Moteur de voix Omni Voices »), hors du jeu.
+
+## Installation (`mods[].install`)
+
+Principe (spec §20 point 21) : aucune logique écrite pour un mod. Tout est donné par les données et résolu par
+`resolveInstall`. Le prototype n'écrit rien : ces données servent au plan et au récap.
+
+| Champ | Type | Oblig. | Sens | Validation |
+|---|---|---|---|---|
+| `demo` | booléen | non | `true` = fichiers, dossiers et choix **inventés** pour la démo ; affichés « exemple inventé ». | aucune |
+| `note` | chaîne | non | remarque sur la nature des données. Non affichée. | aucune |
+| `files[]` | liste | non | `{to, what, place?}` : `to` = dossier de destination (relatif au jeu, ou chemin hors du jeu), `what` = ce qui y est copié, en mots simples ; `place` = `game` (défaut pour un mod ou une option) ou `outside`. | `to` et `what` non vides ; `place` connue |
+| `choices[]` | liste | non | points de choix (voir ci-dessous). | voir ci-dessous |
+
+Dossiers du jeu utilisés par la démo (à vérifier sur une vraie installation) : `archive/pc/mod`, `mods/<nom>` (REDmod),
+`bin/x64/plugins/cyber_engine_tweaks/mods/<nom>`, `red4ext/plugins/<nom>`, `r6/scripts/<nom>`, `r6/tweaks/<nom>`,
+`engine/config/platform/pc`, plus `bin/x64`, `red4ext`, `engine/tools` pour les outils. Hors du jeu :
+`%LOCALAPPDATA%\MEM\tools\<outil>`.
+
+### Points de choix (`install.choices[]`)
+
+| Champ | Type | Oblig. | Sens | Validation |
+|---|---|---|---|---|
+| `id` | chaîne | oui | identifiant, clé dans `profile.installChoices[modId]`. | non vide, unique dans le mod |
+| `label` | chaîne | oui | nom court (« Voix »). | non vide |
+| `question` | chaîne | oui | la question posée (« Quelle voix pour les personnages ? »). | non vide |
+| `pick` | `one` ou `many` | oui | `one` = un seul parmi les options ; `many` = plusieurs, quand elles ne s'excluent pas. | valeur connue |
+| `min` | entier | non | `many` seulement : nombre minimum d'options (défaut 0). `one` vaut toujours exactement 1. | 0 ≤ min ≤ nombre d'options |
+| `options[]` | liste | oui | `{id, label, pitch?, requires?[], files?[]}` : `pitch` = une phrase simple ; `requires` = outils ajoutés si l'option est choisie ; `files` = ce qu'elle copie. | au moins une ; ids uniques ; `requires` liste |
+| `defaults[]` | liste | oui | règles `{if?, then, why}`, lues dans l'ordre ; la **première** dont toutes les conditions sont vraies donne le défaut. La dernière, **sans `if`**, est le repli. `if` : `gpu` (`normal` / `premium`) et/ou `lang` (code de langue court, `fr`). `then` : un id (`one`) ou une liste d'ids (`many`, au moins `min`). `why` : la raison, en mots simples. | dernier défaut sans `if` ; clés et valeurs de `if` connues (sauf `lang`, libre) ; `then` valide |
+
+Démo : AI Companions porte trois points de choix, **inventés** sauf les noms Omni Voices et Pocket (donnés par
+l'utilisateur) : Voix (Omni Voices contre Pocket, `one`, Omni Voices si GPU premium) ; Packs de langue (`many`, `min: 1`,
+langue du navigateur + English, sinon English) ; Cerveau de l'IA (service en ligne avec clé d'API, ou modèle sur le PC
+qui demande l'outil `aic-local-llm` hors du jeu ; local si GPU premium). Sept autres mods ont des `files` de démonstration.
 
 ## Relations (`relations[]`)
 
@@ -200,14 +255,43 @@ retenus de chaque module, jusqu'à stabilité). Les modifications manuelles ult�
 - `modContribution` : apport d'un mod en points de note du module = note de la sélection avec ce mod − sans lui
   (coché : ce qu'on perd en le retirant ; non coché : ce qu'on gagne en l'ajoutant). Les autres mods bloquants sont
   écartés de la base ; `blocked` si le mod lui-même bloque.
-- `preparePlan` : lecture seule ; actions ajouter / retirer / conserver par rapport au profil installé, frameworks requis,
-  points bloquants (version, conflit confirmé), réserves (version inconnue, dépendances non renseignées, paires non
-  prouvées, ensemble de 3 mods ou plus sans preuve). `deployAllowed` est toujours `false`.
+- `preparePlan(idx, profile, ctx?)` : lecture seule ; actions ajouter / retirer / conserver par rapport au profil installé,
+  frameworks directement requis, points bloquants (version, conflit confirmé), réserves (version inconnue, dépendances
+  non renseignées, paires non prouvées, ensemble de 3 mods ou plus sans preuve). `deployAllowed` est toujours `false`.
+  Expose aussi `install = resolveInstall(idx, profile, ctx)`.
+- `resolveInstall(idx, profile, ctx)` : lecture seule. `ctx = {gpuTier: 'normal' | 'premium' | null, lang: 'fr-FR'…}`
+  (l'interface passe la carte graphique choisie ou détectée et `navigator.language`). Renvoie :
+  - `choices[]` : un par point de choix des mods sélectionnés : `{mod, modName, id, label, question, pick, min, demo,
+    options: [{id, label, pitch, requires, files, selected, isDefaultOption}], selected[], default[], isDefault,
+    userChoice, ignored, why, rule}`. Sélection = `profile.installChoices[modId][choiceId]` s'il est valide (ids
+    connus, sans doublon, un seul pour `one`, au moins `min` pour `many`), sinon le défaut par règle (`ignored: true`
+    si un choix enregistré était invalide). `why` = raison du défaut, même quand l'utilisateur a choisi autre chose.
+  - `deps[]` : outils requis par les mods sélectionnés **et** par les options choisies, transitivement, dans l'ordre
+    d'installation (un outil après ceux dont il a besoin ; sinon ordre de découverte) :
+    `{id, kind: 'framework' | 'tool', label, place, nexus_id, nexus_id_note, neededBy[] (noms des demandeurs directs ;
+    une option s'écrit « Mod : Option »), status: 'installed' | 'to_install', files[], demo, filesDemo}`.
+    `installed` si l'id est dans `profile.installedDeps`.
+  - `items[]` : tout ce qui serait installé, dans l'ordre : outils, puis chaque mod suivi de ses options choisies.
+    `{key, kind: 'framework' | 'tool' | 'mod' | 'option', label, nexus_id | null, parent? (option), files[], filesKnown,
+    demo, status}` ; une option a pour clé `modId#choiceId=optionId` et `parentLabel`. Contrat repris par le futur
+    gestionnaire de téléchargements : garder ces noms.
+  - `byFolder[]` : `{folder, place: 'game' | 'outside' | 'detected', entries: [{what, from, status, demo}]}`, dossiers du
+    jeu puis hors du jeu (ordre alphabétique), puis une seule entrée `detected` (`folder: null`) pour les mods et outils
+    sans `install.files` : « dossiers détectés à l'installation » (l'installateur réel lira la racine de l'archive).
+  - `reserves[]` : dépendances non renseignées (`requires: null`, une seule ligne pour tous ces mods), outil inconnu
+    des listes, boucle entre outils (chaque outil reste listé une fois) ; `missing[]` : `{id, neededBy}` des outils inconnus.
+  - `demo` : vrai si un élément utilisé est marqué inventé.
 
 ## Profil (localStorage `mem.profile.v1`, export JSON)
 
 `schema: 1`, `name`, `build`, `installed[]` (profil actuel déclaré), `selection[]` (proposition), `pinned[]`, `excluded[]`,
 `preset` (id ou null), `variants` (`{modId: nom de variante}`), `gpu` (`auto` / `normal` / `premium`), `gfxMode` (id de mode ou null),
 `journal[]` `{date, type, text, catalog_version, engine_version}`. (`snapshots[]`, présent dans d'anciens profils, est ignoré.)
-À l'import, les ids inconnus du catalogue, les variantes inexistantes et les valeurs hors liste sont écartés.
+Installation : `installChoices` (`{modId: {choiceId: id | [ids]}}`, choix faits dans la fenêtre « Installer la sélection »),
+`installedDeps[]` (ids d'outils notés présents par le dernier essai), `lastInstall` (photo en mots du dernier essai :
+`{date, build, added, removed, demo, choices: [{modName, label, selected[], isDefault, demo}], deps: [{label, place,
+present, neededBy[]}], missing[], reserves[], byFolder}`, rouverte depuis Profil, « Dernière installation »).
+À l'import, les ids inconnus du catalogue, les variantes inexistantes et les valeurs hors liste sont écartés ; pour
+l'installation : mods, points de choix, options et outils inconnus écartés, `lastInstall` illisible (date invalide) oublié.
+Un ancien profil sans ces champs se relit sans erreur (valeurs vides).
 L'état d'affichage (onglet, module, portée de l'inspecteur) est rangé à part, dans `mem.ui.v1`.
