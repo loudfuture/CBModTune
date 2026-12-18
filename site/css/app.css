@@ -417,6 +417,7 @@ dialog[open] { display: grid; grid-template-rows: auto 1fr auto; }
   .build select { flex: 1; min-width: 0; }
   .upd { width: 100%; flex-wrap: wrap; gap: 4px 10px; }
   .upd .btn { margin-left: auto; }
+  .upd .btn + .btn { margin-left: 0; }
   .mhead { align-items: flex-start; }
   .mhead h1 { font-size: 20px; }
   .mscore b { font-size: 28px; }

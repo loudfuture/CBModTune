@@ -33,6 +33,8 @@
   calcul pur dans `site/js/sync-core.js`. Ne pas ajouter de phrase « à jour » : les boutons suffisent.
 - **GitHub** : https://github.com/loudfuture/CBModTune (public, remote `origin`, compte `gh` connecté sur ce serveur).
   L'exe va dans une **Release** (`gh release create v<version avec - au lieu de +> dist/launcher/<exe>`), jamais dans le
-  code. La mise à jour automatique reste servie par le VPS (`/update/`). Pousser et publier une release : sur demande.
+  code. La mise à jour automatique reste servie par le VPS (`/update/`). Bouton « Page GitHub » à côté de « Mettre à jour ».
+  **Pousser sur GitHub après chaque passe, sans demander** (consigne de l'utilisateur, 18/12/2026, obligatoire) :
+  `git push origin main` après le commit ; quand l'exe a été republié sur le VPS, créer aussi la release.
 - **Commits** : toute passe (auto ou manuelle) se termine par un commit dont le message dit le type de passe.
-  Ne rien pousser sans demande explicite.
+  Pousser sur `origin` (GitHub) après chaque commit : autorisé et obligatoire (voir GitHub ci-dessus).

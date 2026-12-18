@@ -25,4 +25,18 @@ describe('interface : bouton de mise à jour', { skip: skip ?? false }, () => {
     // Les 404 attendus (manifeste, version.json) sont des messages réseau, pas des erreurs JS.
     assert.deepEqual(page.errors.filter((e) => !/Failed to load resource/.test(e)), []);
   });
+
+  test('un bouton « Page GitHub » à côté de « Mettre à jour » ouvre le dépôt dans un nouvel onglet', async () => {
+    const page = await bench.open();
+    const gh = page.locator('.topbar #updater a[data-github]');
+    assert.equal(await gh.count(), 1);
+    assert.equal((await gh.innerText()).trim(), 'Page GitHub');
+    assert.equal(await gh.getAttribute('href'), 'https://github.com/loudfuture/CBModTune');
+    assert.equal(await gh.getAttribute('target'), '_blank');
+    assert.match(await gh.getAttribute('rel'), /noopener/);
+    assert.match(await gh.getAttribute('class'), /\bbtn\b/);
+    // Juste après « Mettre à jour », sur la même ligne.
+    const [u, g] = await Promise.all([page.locator('[data-update]').boundingBox(), gh.boundingBox()]);
+    assert.ok(g.x > u.x && Math.abs((g.y + g.height / 2) - (u.y + u.height / 2)) < 4, `positions ${JSON.stringify({ u, g })}`);
+  });
 });
