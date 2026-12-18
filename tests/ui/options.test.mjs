@@ -68,7 +68,7 @@ describe('interface : fenêtre des fichiers et « installé par toi »', { skip:
     // Cocher Omni dans la fenêtre : +1 dans la barre, la ligne derrière suit.
     await page.locator(`${win} [data-opt-file][value="354363"]`).check();
     assert.deepEqual(await count(page), { state: 'more', n: 3 });
-    assert.equal(await page.locator(`[data-dl-row="${AIC}"] [data-dl-check][value="354363"]`).isChecked(), true);
+    assert.ok(JSON.parse(await page.evaluate(() => localStorage.getItem('mem.downloads.v2')))[AIC].checked.includes(354363), 'le choix est gardé (la fenêtre est le seul endroit des fichiers)');
     // Changer la voix dans la fenêtre : Pocket décoché, Omni coché (choix enregistré dans le profil).
     await page.locator(`${win} input[data-ichoice-id="voice"][value="pocket"]`).check(); // déjà conseillé : rien ne change
     await page.locator(`${win} input[data-ichoice-id="voice"][value="omni"]`).check();

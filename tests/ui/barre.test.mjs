@@ -167,22 +167,22 @@ describe('interface : barre d\'action (Installer, Jouer)', { skip: skip ?? false
     assert.deepEqual([(await bar(page)).state, (await bar(page)).count], ['more', 1], 'liste inconnue : AI Companions compte pour un fichier (ses outils sont déjà là)');
     await page.click('[data-tab="telechargements"]');
     const row = page.locator(`[data-dl-row="${AIC}"]`);
-    // Tes choix : sous la ligne du mod, au-dessus de ses fichiers
-    assert.match(await row.innerText(), /Tes choix[\s\S]*Voix[\s\S]*Pocket/i);
+    // Tes choix : résumés sur la ligne du mod ; choix et fichiers se changent dans la fenêtre « Fichiers ».
+    assert.match(await row.innerText(), /Voix : Pocket/);
     await row.locator('[data-dl-action="files"]').click();
-    await page.locator('#modal[open] [data-opt-window]').waitFor(); // fenêtre des fichiers (spec §20 point 38)
-    await page.click('#modal .modal-head [data-close]');
-    await row.locator('[data-dl-check]').first().waitFor();
-    const checked = () => row.locator('[data-dl-check]:checked').evaluateAll((l) => l.map((e) => Number(e.value)).sort());
+    const win = '#modal[open] [data-opt-window]';
+    await page.locator(`${win} [data-opt-file]`).first().waitFor();
+    const checked = () => page.locator(`${win} [data-opt-file]:checked`).evaluateAll((l) => l.map((e) => Number(e.value)).sort());
     assert.deepEqual(await checked(), [1, 2], 'principal + Pocket voices (choix Pocket)');
     assert.equal((await bar(page)).count, 2, 'deux fichiers à installer');
-    await page.locator(`[data-dl-row="${AIC}"] [data-dl-check][value="4"]`).check();
+    await page.locator(`${win} [data-opt-file][value="4"]`).check();
     assert.equal((await bar(page)).count, 3, 'une partie de plus : +1, tout de suite');
     // La voix passe à Omni : le fichier Pocket est décoché, Omni coché ; le reste ne bouge pas.
-    await page.locator(`input[data-ichoice-mod="${AIC}"][data-ichoice-id="voice"][value="omni"]`).check();
-    await page.waitForFunction((k) => document.querySelector(`[data-dl-row="${k}"] [data-dl-check][value="3"]`)?.checked, AIC);
+    await page.locator(`${win} input[data-ichoice-mod="${AIC}"][data-ichoice-id="voice"][value="omni"]`).check();
+    await page.waitForFunction((w) => document.querySelector(`${w} [data-opt-file][value="3"]`)?.checked, win);
     assert.deepEqual(await checked(), [1, 3, 4]);
     assert.equal((await bar(page)).count, 3);
+    await page.click('#modal .modal-head [data-close]');
     // Les cases et la liste survivent à un rechargement, sans redemander à Nexus.
     await page.reload();
     await page.waitForSelector('[data-nav-domain]');

@@ -11,7 +11,7 @@ const AIC = 'nexus:cyberpunk2077:35436'; // AI Companions, toujours dans la sél
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'apikey,application-name,application-version', 'content-type': 'application/json' };
 
 // Faux Nexus : clé GOOD seulement ; premium ou gratuit ; options pour forcer une réponse.
-async function fakeNexus(page, { premium = true, filesStatus = 200 } = {}) {
+async function fakeNexus(page, { premium = true, filesStatus = 200, delay = 0 } = {}) {
   const calls = [];
   await page.route('https://api.nexusmods.com/**', async (route) => {
     const req = route.request();
@@ -26,6 +26,7 @@ async function fakeNexus(page, { premium = true, filesStatus = 200 } = {}) {
     }
     let m = /^\/v1\/games\/cyberpunk2077\/mods\/(\d+)\/files\.json$/.exec(u.pathname);
     if (m) {
+      if (delay) await new Promise((r) => setTimeout(r, delay));
       if (filesStatus !== 200) return reply(filesStatus, { message: 'x' });
       const id = Number(m[1]);
       return reply(200, { file_updates: [], files: [
@@ -47,6 +48,12 @@ async function fakeNexus(page, { premium = true, filesStatus = 200 } = {}) {
 }
 
 // « Voir les fichiers » ouvre la fenêtre des fichiers du mod (spec §20 point 38) ; on la ferme pour la ligne.
+// Fenêtre des fichiers d'un mod (seul endroit où l'on voit et coche ses fichiers).
+const WIN = '#modal[open] [data-opt-window]';
+async function openFilesWindow(page, key) {
+  await page.click(`[data-dl-row="${key}"] [data-dl-action="files"]`);
+  await page.locator(`${WIN} [data-opt-file]`).first().waitFor();
+}
 async function closeFilesWindow(page) {
   await page.locator('#modal[open] [data-opt-window]').waitFor();
   await page.click('#modal .modal-head [data-close]');
@@ -81,26 +88,42 @@ describe('interface : compte Nexus et téléchargements', { skip: skip ?? false 
   before(async () => { bench = await startBench(); });
   after(async () => { await bench?.stop(); });
 
-  test('sans clé : Télécharger et Tout télécharger affichent une erreur rouge en toutes lettres, avec un bouton vers Réglages', async () => {
+  test('par loadout : groupes Preset ESSENTIALS, Graphismes Beau et Outils, chacun avec son avancement ; aucun bouton qui retire un mod', async () => {
     const page = await bench.open();
     const calls = await fakeNexus(page);
     assert.equal(await page.locator('.side-foot [data-tab="telechargements"]').innerText(), 'Téléchargements');
     assert.equal(await page.locator('.side-foot [data-tab="reglages"]').innerText(), 'Réglages');
     await page.click('[data-tab="telechargements"]');
-    assert.ok(await page.locator(`[data-dl-row="${AIC}"]`).count(), 'AI Companions a sa ligne');
-    assert.ok(await page.locator('[data-dl-row="fw:cet"]').count(), 'les outils demandés ont leur ligne');
+    assert.deepEqual(await page.$$eval('[data-dl-group]', (l) => l.map((e) => e.dataset.dlGroup)), ['preset', 'graphics', 'tools']);
+    assert.equal((await page.innerText('[data-dl-group="preset"] [data-dl-gname]')).trim(), 'ESSENTIALS');
+    assert.equal((await page.innerText('[data-dl-group="graphics"] [data-dl-gname]')).trim(), 'Beau');
+    assert.ok(await page.locator(`[data-dl-group="preset"] [data-dl-row="${AIC}"]`).count(), 'AI Companions dans le groupe du preset');
+    assert.ok(await page.locator('[data-dl-group="tools"] [data-dl-row="fw:cet"]').count(), 'les outils demandés dans leur groupe');
+    assert.match(await page.innerText('[data-dl-row="fw:cet"] .dl-for'), /^pour \d+ mods$/);
+    const gfxRows = await page.locator('[data-dl-group="graphics"] [data-dl-row]').count();
+    assert.equal(gfxRows, 3, 'les 3 mods du mode Beau');
+    for (const g of ['preset', 'graphics', 'tools']) {
+      const linked = await page.locator(`[data-dl-group="${g}"] [data-dl-row]:not([data-dl-status="nolink"])`).count();
+      assert.match(await page.innerText(`[data-dl-group="${g}"] [data-dl-gprog]`), new RegExp(`^0 / ${linked} prêt`), g);
+      assert.equal(await page.locator(`[data-dl-group="${g}"] [data-dl-gprog] [role="progressbar"]`).count(), 1, `barre du groupe ${g}`);
+    }
     const nolink = page.locator('[data-dl-status="nolink"]');
     if (await nolink.count()) assert.match(await nolink.first().innerText(), /Sans lien Nexus/);
+    assert.match(await page.innerText(`[data-dl-row="${AIC}"] [data-dl-state]`), /^À télécharger/);
+    // Pas de retrait mod par mod : ni Annuler, ni Télécharger, ni Retirer sur une ligne.
+    assert.equal(await page.locator('[data-dl-row] [data-dl-action="cancel"], [data-dl-row] [data-dl-action="start"], [data-dl-row] [data-dl-action="remove"]').count(), 0);
+    const rowWords = await page.$$eval('[data-dl-row] .dl-btns', (l) => l.map((e) => e.innerText).join(' '));
+    assert.doesNotMatch(rowWords, /Annuler|Retirer|Enlever|Supprimer|Télécharger/);
+    // Un seul contrôle global.
+    assert.deepEqual(await page.$$eval('.dl-page [data-dl-control] button', (l) => l.map((e) => e.dataset.dlAction)), ['all']);
 
-    for (const sel of [`[data-dl-row="${AIC}"] [data-dl-action="start"]`, '[data-dl-action="all"]']) {
-      await page.evaluate(() => { document.querySelector('[data-dl-banner]').innerHTML = ''; });
-      await page.click(sel);
-      const msg = page.locator('[data-dl-banner-msg="bad"]');
-      await msg.waitFor();
-      assert.equal((await msg.locator('b').innerText()).trim(), 'Pas de compte Nexus : ajoute ta clé dans Réglages.');
-      assert.equal(await msg.getAttribute('role'), 'alert');
-      assert.equal(await msg.locator('b').evaluate((el) => getComputedStyle(el).color), 'rgb(238, 93, 85)', 'texte rouge');
-    }
+    await page.evaluate(() => { document.querySelector('[data-dl-banner]').innerHTML = ''; });
+    await page.click('[data-dl-action="all"]');
+    const msg = page.locator('[data-dl-banner-msg="bad"]');
+    await msg.waitFor();
+    assert.equal((await msg.locator('b').innerText()).trim(), 'Pas de compte Nexus : ajoute ta clé dans Réglages.');
+    assert.equal(await msg.getAttribute('role'), 'alert');
+    assert.equal(await msg.locator('b').evaluate((el) => getComputedStyle(el).color), 'rgb(238, 93, 85)', 'texte rouge');
     await page.click('[data-dl-banner-msg="bad"] [data-tab="reglages"]');
     assert.equal((await page.innerText('.page h1')).trim(), 'Réglages');
     assert.equal(await page.locator('#nx-key').isVisible(), true);
@@ -109,6 +132,29 @@ describe('interface : compte Nexus et téléchargements', { skip: skip ?? false 
     for (const t of ['API Keys', 'tout en bas', 'Personal API Key', 'Request Api Key', 'Vérifier']) assert.ok(steps.includes(t), `tuto : « ${t} » absent`);
     assert.match(await page.innerText('.nx-warn'), /uniquement la clé du cadre « Personal API Key »/);
     assert.deepEqual(calls, [], 'aucun appel à Nexus sans clé');
+    assert.deepEqual(jsErrors(page), []);
+  });
+
+  test('la liste suit les choix : changer de preset ou de mode graphique change les groupes ; « Changer » mène à Presets', async () => {
+    const page = await bench.open();
+    await page.click('[data-tab="telechargements"]');
+    const n0 = await page.locator('[data-dl-group="preset"] [data-dl-row]').count();
+    await page.click('[data-dl-group="preset"] .dl-change');
+    assert.equal((await page.innerText('.mhead h1')).trim(), 'Presets');
+    await page.click('[data-preset="complete"]');
+    await page.click('[data-tab="telechargements"]');
+    assert.equal((await page.innerText('[data-dl-group="preset"] [data-dl-gname]')).trim(), 'COMPLETE');
+    assert.ok(await page.locator('[data-dl-group="preset"] [data-dl-row]').count() > n0, 'COMPLETE a plus de mods qu\'ESSENTIALS');
+    await page.click('[data-dl-group="graphics"] .dl-change');
+    await page.click('[data-mode="full"]');
+    await page.click('[data-tab="telechargements"]');
+    assert.equal((await page.innerText('[data-dl-group="graphics"] [data-dl-gname]')).trim(), 'Spectaculaire');
+    assert.equal(await page.locator('[data-dl-group="graphics"] [data-dl-row]').count(), 10);
+    await page.click('[data-tab="presets"]');
+    await page.click('[data-preset="vanilla"]');
+    await page.click('[data-tab="telechargements"]');
+    assert.equal(await page.locator('[data-dl-group]').count(), 0, 'Vanilla : rien à télécharger');
+    assert.match(await page.innerText('[data-dl-list]'), /sélection est vide/);
     assert.deepEqual(jsErrors(page), []);
   });
 
@@ -151,27 +197,30 @@ describe('interface : compte Nexus et téléchargements', { skip: skip ?? false 
     assert.match(await page.innerText('[data-dl-account]'), /Vee, Premium/);
     assert.match(await page.innerText('[data-dl-quota]'), /navigateur/);
     const row = page.locator(`[data-dl-row="${AIC}"]`);
-    await row.locator('[data-dl-action="files"]').click();
-    await closeFilesWindow(page);
-    await page.waitForSelector(`[data-dl-row="${AIC}"] input[data-dl-check]`);
-    const boxes = () => page.$$eval(`[data-dl-row="${AIC}"] input[data-dl-check]`, (l) => l.map((o) => [o.value, o.checked]));
+    await openFilesWindow(page, AIC);
+    const boxes = () => page.$$eval(`${WIN} input[data-opt-file]`, (l) => l.map((o) => [o.value, o.checked]));
     assert.deepEqual(await boxes(), [['354361', true], ['354362', false], ['354363', false]], 'MAIN d\'abord (le plus récent coché), pas d\'ancienne version');
-    assert.match(await row.innerText(), /1,2 Mo/);
-    assert.match(await row.innerText(), /optionnel/);
+    assert.match(await page.innerText(WIN), /1,2 Mo/);
+    assert.match(await page.innerText(WIN), /optionnel/);
+    assert.equal(await row.locator('input').count(), 0, 'aucune case sur la ligne : les fichiers sont dans la fenêtre');
 
     // Une partie seulement : l'optionnel.
-    await row.locator('input[data-dl-check][value="354361"]').uncheck();
-    await row.locator('input[data-dl-check][value="354363"]').check();
-    await page.click(`[data-dl-row="${AIC}"] [data-dl-action="start"]`);
+    await page.locator(`${WIN} input[data-opt-file][value="354361"]`).uncheck();
+    await page.locator(`${WIN} input[data-opt-file][value="354363"]`).check();
+    await closeFilesWindow(page);
+    await page.click('[data-dl-action="all"]');
     await page.waitForSelector(`[data-dl-row="${AIC}"][data-dl-status="link-ready"]`);
-    assert.equal(await page.getAttribute(`[data-dl-row="${AIC}"] [data-dl-f="354363"] a[data-dl-link]`, 'href'), 'https://supporter-files.nexus-cdn.com/1/35436/354363.zip?md5=a&expires=9');
+    assert.equal(await page.getAttribute(`[data-dl-row="${AIC}"] a[data-dl-link][data-dl-fid="354363"]`, 'href'), 'https://supporter-files.nexus-cdn.com/1/35436/354363.zip?md5=a&expires=9');
     assert.deepEqual(calls.find((c) => c.path.endsWith('/354363/download_link.json')).params, {}, 'premium : ni key ni expires');
     assert.equal(calls.filter((c) => c.path.endsWith('/354361/download_link.json')).length, 0, 'un fichier décoché n\'est pas demandé');
 
     // On recoche le principal : seul lui est demandé (l'optionnel a déjà son lien), chacun garde son état.
-    await row.locator('input[data-dl-check][value="354361"]').check();
-    await page.click(`[data-dl-row="${AIC}"] [data-dl-action="start"]`);
-    await page.waitForSelector(`[data-dl-row="${AIC}"] [data-dl-f="354361"][data-dl-fstatus="link-ready"]`);
+    await page.waitForSelector('.dl-page [data-dl-control] [data-dl-action="all"]');
+    await openFilesWindow(page, AIC);
+    await page.locator(`${WIN} input[data-opt-file][value="354361"]`).check();
+    await closeFilesWindow(page);
+    await page.click('[data-dl-action="all"]');
+    await page.waitForSelector(`[data-dl-row="${AIC}"] a[data-dl-link][data-dl-fid="354361"]`);
     assert.equal(await page.locator(`[data-dl-row="${AIC}"] a[data-dl-link]`).count(), 2);
     assert.equal(calls.filter((c) => c.path.endsWith('/354363/download_link.json')).length, 1, 'pas redemandé');
     assert.equal(calls.filter((c) => c.path.endsWith('/files.json') && c.path.includes('/35436/')).length, 1, 'liste lue une fois');
@@ -190,33 +239,38 @@ describe('interface : compte Nexus et téléchargements', { skip: skip ?? false 
     assert.equal(await nexus.getAttribute('href'), 'https://www.nexusmods.com/cyberpunk2077/mods/35436?tab=files');
     assert.equal(await nexus.getAttribute('target'), '_blank');
 
-    await row.locator('[data-dl-action="start"]').click();
+    await page.click('[data-dl-action="all"]');
     await page.waitForSelector(`[data-dl-row="${AIC}"][data-dl-status="needs-nxm"]`);
-    assert.match(await row.innerText(), /À ouvrir sur Nexus/);
+    assert.match(await row.locator('[data-dl-state]').innerText(), /Compte gratuit : à ouvrir sur Nexus/);
     assert.equal(calls.filter((c) => c.path.endsWith('download_link.json')).length, 0, 'aucun lien demandé sans nxm');
-
-    await page.fill('#dl-nxm', 'https://www.nexusmods.com/cyberpunk2077/mods/35436');
-    await page.click('[data-dl-action="nxm"]');
-    assert.match(await page.innerText('[data-dl-paste-msg] b.bad'), /nxm/);
-    await page.fill('#dl-nxm', 'nxm://cyberpunk2077/mods/35436/files/354361?key=abc&expires=1000');
-    await page.click('[data-dl-action="nxm"]');
-    assert.match(await page.innerText('[data-dl-paste-msg] b.bad'), /plus valable/);
+    // Le lien se colle sur la ligne du mod (dans son groupe).
+    const input = row.locator('[data-dl-nxm-input]');
+    const use = row.locator('[data-dl-action="nxm"]');
+    await input.fill('https://www.nexusmods.com/cyberpunk2077/mods/35436');
+    await use.click();
+    assert.match(await row.locator('[data-dl-paste-msg-row] b.bad').innerText(), /nxm/);
+    await input.fill('nxm://cyberpunk2077/mods/35436/files/354361?key=abc&expires=1000');
+    await use.click();
+    assert.match(await row.locator('[data-dl-paste-msg-row] b.bad').innerText(), /plus valable/);
 
     const ts = futureTs();
-    await page.fill('#dl-nxm', `nxm://cyberpunk2077/mods/35436/files/354362?key=Kx_9-a&expires=${ts}&user_id=1`);
-    await page.press('#dl-nxm', 'Enter');
-    await page.waitForSelector(`[data-dl-row="${AIC}"] [data-dl-f="354362"][data-dl-fstatus="link-ready"]`);
-    assert.equal(await page.getAttribute(`[data-dl-row="${AIC}"] [data-dl-f="354361"]`, 'data-dl-fstatus'), 'needs-nxm', 'le principal attend toujours son lien nxm');
+    await input.fill(`nxm://cyberpunk2077/mods/35436/files/354362?key=Kx_9-a&expires=${ts}&user_id=1`);
+    await input.press('Enter');
+    for (let i = 0; i < 100 && !calls.some((c) => c.path.endsWith('/354362/download_link.json')); i++) await page.waitForTimeout(100);
+    await page.waitForTimeout(300);
     const link = calls.find((c) => c.path.endsWith('/354362/download_link.json'));
     assert.deepEqual(link.params, { key: 'Kx_9-a', expires: String(ts) });
-    assert.equal(await page.isChecked(`[data-dl-row="${AIC}"] input[data-dl-check][value="354362"]`), true, 'le fichier du lien est coché');
-    assert.equal(await page.getAttribute(`[data-dl-row="${AIC}"] [data-dl-f="354362"]`, 'data-dl-fstatus'), 'link-ready');
+    assert.equal(await page.getAttribute(`[data-dl-row="${AIC}"]`, 'data-dl-status'), 'needs-nxm', 'le principal attend toujours son lien nxm');
+    await openFilesWindow(page, AIC);
+    assert.equal(await page.isChecked(`${WIN} input[data-opt-file][value="354362"]`), true, 'le fichier du lien est coché');
+    await closeFilesWindow(page);
 
     // Lien d'un mod absent de la liste : une ligne s'ajoute.
     await page.fill('#dl-nxm', `nxm://cyberpunk2077/mods/990001/files/9900011?key=k&expires=${ts}`);
-    await page.click('[data-dl-action="nxm"]');
+    await page.click('.dl-paste [data-dl-action="nxm"]');
     await page.waitForSelector('[data-dl-row="nxm:990001"][data-dl-status="link-ready"]');
     assert.match(await page.innerText('[data-dl-row="nxm:990001"]'), /Mod Nexus n°990001/);
+    assert.ok(await page.locator('[data-dl-group="other"] [data-dl-row="nxm:990001"]').count(), 'groupe « Ajoutés par lien nxm:// »');
     assert.deepEqual(jsErrors(page), []);
   });
 
@@ -229,40 +283,46 @@ describe('interface : compte Nexus et téléchargements', { skip: skip ?? false 
     assert.deepEqual((await page.$$eval('.dl-facts dt', (l) => l.map((e) => e.innerText.trim()))), ['Nexus account', 'Folder', 'Quota']);
     assert.match(await page.innerText('[data-dl-account]'), /^Not connected\s+Add your key in Settings$/);
     assert.match(await page.innerText('.dl-facts'), /your browser's Downloads folder/);
-    await page.click(`[data-dl-row="${AIC}"] [data-dl-action="start"]`);
+    assert.equal((await page.innerText('[data-dl-group="preset"] .dl-gk')).trim().toLowerCase(), 'preset');
+    assert.equal((await page.innerText('[data-dl-group="graphics"] [data-dl-gname]')).trim(), 'Nice');
+    assert.match(await page.innerText('[data-dl-group="tools"] .dl-gt'), /tools needed/i);
+    assert.match(await page.innerText('[data-dl-group="preset"] [data-dl-gprog]'), /^0 \/ \d+ ready$/);
+    assert.equal((await page.innerText('[data-dl-group="preset"] .dl-change')).trim(), 'Change');
+    await page.click('[data-dl-action="all"]');
     await page.locator('[data-dl-banner-msg="bad"]').waitFor();
     assert.equal((await page.innerText('[data-dl-banner-msg="bad"] [data-tab="reglages"]')).trim(), 'Open Settings');
     const nolink = page.locator('[data-dl-status="nolink"] [data-dl-state]');
-    if (await nolink.count()) assert.equal((await nolink.first().innerText()).trim(), 'No Nexus link · no known Nexus page for this mod');
-    assert.match(await page.innerText('[data-dl-row="fw:cet"] .dl-for'), /^Tool needed by /);
+    if (await nolink.count()) assert.equal((await nolink.first().innerText()).trim(), 'No Nexus link');
+    assert.match(await page.innerText('[data-dl-row="fw:cet"] .dl-for'), /^for \d+ mods$/);
 
     await connect(page);
     await page.click('[data-tab="telechargements"]');
     assert.match(await page.innerText('[data-dl-account]'), /^Vee, Free account · Settings$/);
-    assert.equal((await page.innerText('.dl-paste h2')).trim(), 'Free account: paste the Nexus link');
-    assert.match(await page.innerText('.dl-paste'), /Mod Manager Download/);
-    assert.equal((await page.innerText('[data-dl-action="nxm"]')).trim(), 'Use this link');
+    assert.equal((await page.innerText('.dl-paste label')).trim(), 'nxm:// link');
+    assert.match(await page.getAttribute('.dl-paste', 'title'), /Mod Manager Download/);
+    assert.equal((await page.innerText('.dl-paste [data-dl-action="nxm"]')).trim(), 'Use this link');
     const row = page.locator(`[data-dl-row="${AIC}"]`);
-    assert.equal((await row.locator('[data-dl-action="start"]').innerText()).trim(), 'Download');
+    assert.equal((await row.locator('[data-dl-action="files"]').innerText()).trim(), 'Files');
     assert.equal((await row.locator('a[data-dl-nexus]').innerText()).trim(), 'Open on Nexus');
-    await row.locator('[data-dl-action="files"]').click();
+    assert.match(await row.locator('[data-dl-choices-sum]').innerText(), /^Voice: Pocket/);
+    await openFilesWindow(page, AIC);
+    assert.match(await page.innerText(WIN), /To download \(1\.2 MB\)/);
+    assert.match(await page.innerText(WIN), /optional/);
     await closeFilesWindow(page);
-    await page.waitForSelector(`[data-dl-row="${AIC}"] input[data-dl-check]`);
-    assert.match(await row.innerText(), /Files from Nexus: check the ones you want\./);
-    assert.match(await row.innerText(), /main, 1\.2 MB|main, 1,2/);
-    assert.match(await row.innerText(), /optional/);
-    await row.locator('[data-dl-action="start"]').click();
+    await page.click('[data-dl-action="all"]');
     await page.waitForSelector(`[data-dl-row="${AIC}"][data-dl-status="needs-nxm"]`);
-    assert.match(await row.locator('[data-dl-state]').innerText(), /^Open on Nexus · then "Mod Manager Download" for each file, and paste the link at the top\.$/);
+    assert.equal((await row.locator('[data-dl-state]').innerText()).trim(), 'Free account: open on Nexus');
+    assert.equal((await row.locator('[data-dl-action="nxm"]').innerText()).trim(), 'Use this link');
+    assert.match(await row.locator('[data-dl-nxm-input]').getAttribute('title'), /^On Nexus, "Mod Manager Download"/);
     await page.fill('#dl-nxm', `nxm://cyberpunk2077/mods/990001/files/9900011?key=k&expires=${futureTs()}`);
-    await page.click('[data-dl-action="nxm"]');
+    await page.click('.dl-paste [data-dl-action="nxm"]');
     await page.waitForSelector('[data-dl-row="nxm:990001"][data-dl-status="link-ready"]');
     assert.equal((await page.innerText('[data-dl-paste-msg]')).trim(), 'Link received for "Nexus mod #990001".');
     assert.match(await page.innerText('[data-dl-row="nxm:990001"]'), /Nexus mod #990001/);
-    assert.match(await page.innerText('[data-dl-row="nxm:990001"] [data-dl-state]'), /^Link ready · click "Download the file"/);
-    assert.equal((await page.innerText('[data-dl-row="nxm:990001"] [data-dl-action="start"]')).trim(), 'Download again');
+    assert.match((await page.innerText('[data-dl-row="nxm:990001"] [data-dl-state]')).trim(), /^Link ready\s*· Download the file$/);
+    assert.match(await page.innerText('[data-dl-group="other"] .dl-gt'), /Added by nxm:\/\/ link/i);
 
-    const text = await ownText(page, '.dl-page', '.dl-name, .dl-fn, [data-dl-choices], [data-dl-quota]');
+    const text = await ownText(page, '.dl-page', '.dl-name, .dl-fn, [data-dl-choices], [data-dl-quota], [data-dl-gname]');
     assert.deepEqual(frenchIn(text), [], text);
     // Le choix de langue redessine l'onglet en français, message collé compris.
     await page.selectOption('#lang-select', 'fr');
@@ -284,6 +344,74 @@ describe('interface : compte Nexus et téléchargements', { skip: skip ?? false 
     assert.deepEqual(jsErrors(page), []);
   });
 
+  test('Pause / Reprendre pour tout l\'ensemble : la file est gardée, rien ne part en pause, la pause survit à un rechargement', async () => {
+    const page = await bench.open();
+    const calls = await fakeNexus(page, { premium: true, delay: 300 });
+    await connect(page);
+    await page.click('[data-tab="telechargements"]');
+    await page.click('[data-dl-action="all"]');
+    await page.waitForSelector('.dl-page [data-dl-control] [data-dl-action="pause"]');
+    assert.deepEqual(await page.$$eval('.dl-page [data-dl-control] button', (l) => l.map((e) => e.dataset.dlAction)), ['pause', 'stop']);
+    await page.click('[data-dl-action="pause"]');
+    assert.deepEqual(await page.$$eval('.dl-page [data-dl-control] button', (l) => l.map((e) => e.dataset.dlAction)), ['resume', 'stop']);
+    assert.equal((await page.innerText('[data-dl-paused]')).trim(), 'En pause');
+    const saved = JSON.parse(await page.evaluate(() => localStorage.getItem('mem.downloads.pause.v1')));
+    assert.equal(saved.paused, true);
+    assert.ok(saved.keys.length > 1, 'les lignes qui attendaient sont gardées');
+    // Le travail en cours finit, puis plus rien ne part.
+    await page.waitForTimeout(500);
+    const n = calls.length;
+    await page.waitForTimeout(900);
+    assert.equal(calls.length, n, 'aucune demande à Nexus pendant la pause');
+    assert.ok(await page.locator('[data-dl-row][data-dl-status="paused"]').count() > 0);
+    assert.equal(await page.locator('[data-dl-row][data-dl-status="queued"]').count(), 0);
+    assert.match(await page.innerText('[data-dl-row][data-dl-status="paused"] [data-dl-state]'), /En pause/);
+
+    await page.reload();
+    await page.waitForSelector('[data-nav-domain]');
+    await page.click('[data-tab="telechargements"]');
+    assert.deepEqual(await page.$$eval('.dl-page [data-dl-control] button', (l) => l.map((e) => e.dataset.dlAction)), ['resume', 'stop'], 'pause gardée');
+    const pausedRows = await page.locator('[data-dl-row][data-dl-status="paused"]').count();
+    assert.ok(pausedRows > 0, 'les lignes en attente restent « En pause » après un rechargement');
+
+    await page.click('[data-dl-action="resume"]');
+    await page.waitForFunction(() => !document.querySelector('[data-dl-row][data-dl-status="paused"], [data-dl-row][data-dl-status="queued"], [data-dl-row][data-dl-status="listing"], [data-dl-row][data-dl-status="linking"]')
+      && document.querySelector('.dl-page [data-dl-control] [data-dl-action="all"]'), null, { timeout: 30000 });
+    assert.equal(await page.evaluate(() => localStorage.getItem('mem.downloads.pause.v1')), null);
+    assert.ok(calls.length > n, 'Reprendre relance les demandes');
+    assert.equal(await page.locator('[data-dl-row][data-dl-status="link-ready"]').count(), await page.locator('[data-dl-row]:not([data-dl-status="nolink"])').count(), 'tout l\'ensemble est prêt');
+    assert.match(await page.innerText('[data-dl-group="preset"] [data-dl-gprog]'), /✓/);
+    assert.deepEqual(jsErrors(page), []);
+  });
+
+  test('Arrêter vide la file (en cours ou en pause) ; les lignes redeviennent « À télécharger »', async () => {
+    const page = await bench.open();
+    const calls = await fakeNexus(page, { premium: true, delay: 300 });
+    await connect(page);
+    await page.click('[data-tab="telechargements"]');
+    await page.click('[data-dl-action="all"]');
+    await page.waitForSelector('.dl-page [data-dl-control] [data-dl-action="stop"]');
+    await page.click('[data-dl-action="stop"]');
+    await page.waitForSelector('.dl-page [data-dl-control] [data-dl-action="all"]');
+    await page.waitForTimeout(500);
+    const n = calls.length;
+    await page.waitForTimeout(700);
+    assert.equal(calls.length, n, 'plus rien ne part après Arrêter');
+    assert.equal(await page.locator('[data-dl-row][data-dl-status="queued"], [data-dl-row][data-dl-status="paused"]').count(), 0);
+    assert.ok(await page.locator('[data-dl-row][data-dl-status="idle"]').count() > 0);
+
+    // En pause, puis Arrêter.
+    await page.click('[data-dl-action="all"]');
+    await page.click('[data-dl-action="pause"]');
+    await page.click('[data-dl-action="stop"]');
+    await page.waitForSelector('.dl-page [data-dl-control] [data-dl-action="all"]');
+    assert.equal(await page.evaluate(() => localStorage.getItem('mem.downloads.pause.v1')), null);
+    assert.equal(await page.locator('[data-dl-paused]').count(), 0);
+    await page.waitForTimeout(500);
+    assert.equal(await page.locator('[data-dl-row][data-dl-status="paused"], [data-dl-row][data-dl-status="queued"]').count(), 0);
+    assert.deepEqual(jsErrors(page), []);
+  });
+
   test('390 px : Réglages et Téléchargements tiennent sans débordement', async () => {
     const page = await bench.open({ width: 390, height: 844 });
     await fakeNexus(page, { premium: false });
@@ -291,9 +419,9 @@ describe('interface : compte Nexus et téléchargements', { skip: skip ?? false 
     const over = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.equal(await over(), 0, 'Réglages');
     await page.click('[data-tab="telechargements"]');
-    await page.click(`[data-dl-row="${AIC}"] [data-dl-action="files"]`);
+    await openFilesWindow(page, AIC);
+    assert.equal(await page.evaluate(() => { const b = document.querySelector('#modal-body'); return b.scrollWidth - b.clientWidth; }), 0, 'fenêtre des fichiers');
     await closeFilesWindow(page);
-    await page.waitForSelector(`[data-dl-row="${AIC}"] input[data-dl-check]`);
     assert.equal(await over(), 0, 'Téléchargements');
     const wide = await page.$$eval('.dl-page *', (l) => l.filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1).map((e) => e.className || e.tagName).slice(0, 5));
     assert.deepEqual(wide, []);

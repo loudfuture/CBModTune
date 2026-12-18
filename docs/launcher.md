@@ -145,8 +145,9 @@ fichiers absents ou non JSON (tests locaux qui servent `site/`) → « Vérifica
 ## Téléchargements Nexus (compte personnel)
 
 Code : `site/js/nexus.js` (compte, appels à l'API, fonctions pures), `site/js/downloads.js` (gestionnaire par mod),
-`site/css/downloads.css`. Deux pages, liens en bas de la barre latérale : **Réglages** (compte Nexus) et
-**Téléchargements** (une ligne par mod, avec ses fichiers). Télécharger n'écrit rien dans le jeu : c'est
+`site/css/downloads.css`, logique pure de l'onglet dans `site/js/dl-core.js`. Deux pages, liens en bas de la barre
+latérale : **Réglages** (compte Nexus) et **Téléchargements** (l'ensemble choisi, groupé par preset, mode graphique et
+outils, voir « L'onglet par loadout » ci-dessous). Télécharger n'écrit rien dans le jeu : c'est
 le bouton « Installer » de la barre d'action qui copie (sections « Installation dans le jeu » et « Le bouton Installer et le bouton Jouer »).
 
 ### Règles suivies (documentation Nexus lue le 18/12/2026)
@@ -160,7 +161,8 @@ client officiel `https://github.com/Nexus-Mods/node-nexus-api`, politique d'usag
 - **Identification** : `Application-Name: CBModTune` et `Application-Version: x.y.z` (version de `package.json`) à chaque
   appel, comme la politique l'exige ; dans l'exe aussi `User-Agent: CBModTune/x.y.z (Windows; Neutralino 6.11.0)`
   (un navigateur interdit de changer le User-Agent).
-- **Chaque appel part d'un clic** (Vérifier, Voir les fichiers, Télécharger, Tout télécharger, Utiliser ce lien) :
+- **Chaque appel part d'un clic** (Vérifier, Fichiers, Tout télécharger, Reprendre, Réessayer, Utiliser ce lien,
+  Installer) :
   la politique interdit d'utiliser la clé sans action de l'utilisateur. Aucun appel au démarrage ; une seule
   demande à la fois (file d'attente).
 - **Quotas** : 2 500 demandes par 24 h, puis 100 par heure ; Nexus les renvoie dans les en-têtes `X-RL-Daily-*` et
@@ -181,13 +183,13 @@ client officiel `https://github.com/Nexus-Mods/node-nexus-api`, politique d'usag
 | Appel (GET) | Quand | Usage |
 |---|---|---|
 | `/v1/users/validate.json` | « Vérifier » dans Réglages | nom, `is_premium` |
-| `/v1/games/cyberpunk2077/mods/{mod}/files.json` | « Voir les fichiers », premier « Télécharger », ou Installer (élément à installer dont la liste n'est pas lue ou a plus d'un jour, avant l'étape options) | liste des fichiers |
-| `/v1/games/cyberpunk2077/mods/{mod}/files/{fichier}/download_link.json` | « Télécharger » (premium) ou lien nxm collé (gratuit, avec `key` et `expires`) | lien du CDN |
+| `/v1/games/cyberpunk2077/mods/{mod}/files.json` | « Fichiers » (fenêtre des fichiers), premier « Tout télécharger », ou Installer (élément à installer dont la liste n'est pas lue ou a plus d'un jour, avant l'étape options) | liste des fichiers |
+| `/v1/games/cyberpunk2077/mods/{mod}/files/{fichier}/download_link.json` | « Tout télécharger » / « Reprendre » / Installer (premium) ou lien nxm collé (gratuit, avec `key` et `expires`) | lien du CDN |
 
 - **Liste** : la liste générique `[{ key, label, nexusId|null, parent?, hints? }]` vient du plan d'installation
   (`resolveInstall().items` : les outils dans l'ordre, puis les mods). Sans identifiant Nexus : « Sans lien Nexus ».
-- **Parties de mods (plusieurs fichiers par mod)** : après « Voir les fichiers » (ou le premier « Télécharger »), la
-  ligne liste les **vrais** fichiers du mod donnés par `files.json` (principal, optionnels, divers, mises à jour),
+- **Parties de mods (plusieurs fichiers par mod)** : « Fichiers » ouvre la fenêtre des fichiers du mod (la première
+  fois, la liste est lue chez Nexus ; seul endroit où l'on voit et coche ses fichiers, point 38) ; elle liste les **vrais** fichiers du mod donnés par `files.json` (principal, optionnels, divers, mises à jour),
   avec une case chacun. Coché par défaut : le dernier fichier `MAIN` mis en ligne, plus les fichiers non principaux
   dont le nom contient un choix d'installation de l'utilisateur (`hints`, par ex. « Pocket », « Omni Voices »,
   « Français » ; accents et casse ignorés, 3 lettres au moins ; `defaultFileChoice` dans `nexus.js`). Rien n'est
@@ -195,11 +197,13 @@ client officiel `https://github.com/Nexus-Mods/node-nexus-api`, politique d'usag
   archivés cachés. Chaque fichier coché est téléchargé avec **son propre état** (file, lien, %, terminé, erreur) ;
   l'état de la ligne résume ceux des fichiers cochés. Les cases sont gardées (`mem.downloads.v2`, qui reprend
   `mem.downloads.v1`).
-- **Premium** : « Télécharger » → un lien par fichier coché, donné par l'API → téléchargement. « Tout télécharger »
-  met toutes les lignes en file ; un fichier déjà téléchargé n'est pas repris (« Télécharger à nouveau » le refait).
+- **Premium** : « Tout télécharger » met tout l'ensemble en file → un lien par fichier coché, donné par l'API →
+  téléchargement ; un fichier déjà téléchargé n'est pas repris. Plus de bouton par ligne (Télécharger, Annuler,
+  Télécharger à nouveau) : seul « Réessayer » reste sur une ligne en erreur.
 - **Gratuit** : « Ouvrir sur Nexus » ouvre la page des fichiers du mod dans le navigateur ; l'utilisateur clique
-  « Mod Manager Download » (une fois par fichier voulu), copie le lien `nxm://…` et le colle dans le champ en haut de
-  Téléchargements. CBModTune vérifie le lien (jeu, mod, fichier, clé, expiration), coche ce fichier sur la ligne du mod (ou
+  « Mod Manager Download » (une fois par fichier voulu), copie le lien `nxm://…` et le colle **sur la ligne du mod** (champ
+  qui apparaît quand la ligne dit « Compte gratuit : à ouvrir sur Nexus »), ou dans le champ « Lien nxm:// » en haut
+  (n'importe quel mod, hors de la liste compris ; étapes en info-bulle). CBModTune vérifie le lien (jeu, mod, fichier, clé, expiration), coche ce fichier sur la ligne du mod (ou
   ajoute une ligne « Mod Nexus n°… »), puis demande le lien de téléchargement avec `key` et `expires`. La vitesse reste celle que Nexus donne aux comptes gratuits.
 - **Lien accepté** : `https` et hôte `*.nexus-cdn.com` ou `*.nexusmods.com` seulement ; sinon rien n'est téléchargé.
 - **Fichier déjà là (18/12/2026, spec §20 point 38)** : avant de demander un lien, CBModTune regarde dans
@@ -243,21 +247,89 @@ client officiel `https://github.com/Nexus-Mods/node-nexus-api`, politique d'usag
   curl) et toute suite `key=` / `expires=` / `md5=` d'une adresse est masquée.
 - Vérification : code HTTP 2xx et **taille** égale à celle annoncée par Nexus (`size_in_bytes` exacte si fournie,
   sinon `size_kb` à 1 Ko près). La liste des fichiers ne donne pas d'empreinte : pas de vérification d'empreinte.
-  Taille différente, erreur, ou « Annuler » : le `.part` est effacé.
-- « Annuler » arrête le processus (`os.updateSpawnedProcess(id, 'exit')` ; sous Windows, Neutralino termine aussi
-  les processus enfants de `cmd.exe`, d'après le code de tiny-process-library de la 6.11).
-- Les téléchargements terminés sont notés dans `mem.downloads.v1` (localStorage) et réaffichés « Terminé ».
+  Taille différente, erreur, ou « Arrêter » : le `.part` est effacé ; « Pause » le garde.
+- « Pause » et « Arrêter » arrêtent le processus (`os.updateSpawnedProcess(id, 'exit')` ; sous Windows, Neutralino
+  termine aussi les processus enfants de `cmd.exe`, d'après le code de tiny-process-library de la 6.11).
+- **Reprise** (`continue-at = "-"`, ajouté par `buildCurlConfig({ resume: true })`) : curl repart de la taille du
+  `.part`. Seulement si la taille attendue est connue et que le morceau est plus petit (`resumePlan`) ; sinon le
+  morceau est effacé et le fichier recommence. Si le serveur ne sait pas reprendre (curl 33 ou 36, HTTP 416 ;
+  `resumeFailed`), le morceau est effacé et le fichier recommence aussitôt, une fois. La taille vérifiée à la fin est
+  celle du fichier entier (morceau + suite). Le lien du CDN est redemandé à l'API à chaque départ (les liens
+  expirent) : c'est le même fichier Nexus (même `file_id`), donc la suite colle.
+- Les téléchargements terminés sont notés dans `mem.downloads.v2` (localStorage) et réaffichés « Prêt » ; un fichier
+  en pause n'y est jamais noté.
 
 **Droits natifs ajoutés** (`neutralino.config.json`), et pourquoi :
 
 | Droit | Pourquoi |
 |---|---|
 | `os.spawnProcess` | lancer curl et suivre sa sortie (progression, fin) |
-| `os.updateSpawnedProcess` | envoyer la demande sur l'entrée standard de curl, l'arrêter (« Annuler ») |
+| `os.updateSpawnedProcess` | envoyer la demande sur l'entrée standard de curl, l'arrêter (« Pause », « Arrêter ») |
 | `commandAllowList` : `C:\Windows\System32\curl.exe` | seul ce programme, à ce chemin exact, en plus de `*CBModTune.exe` |
 | (écriture dans `${NL_PATH}/downloads`) | renommer `.part` en fichier final, effacer un `.part` ; depuis l'installation réelle, plus de `filesystemScopes` (voir « Installation dans le jeu ») |
 
 `net.request` (déjà présent pour la mise à jour) sert aux appels à l'API : requête native, en-têtes de quota lisibles.
+
+### L'onglet par loadout, Pause / Reprendre / Arrêter (18/12/2026, spec §20 point 39)
+
+Demande de l'utilisateur : « pouvoir stop / pause les téléchargements, pas pouvoir retirer mods par mods car auto, et
+présenter pas en liste normale de DL comme n'importe quel manager mais montrer sous la forme de presets/graphismes
+choisis qui se complètent ».
+
+- **Groupes** (`groupItems`, `site/js/dl-core.js`) : **Preset** + son nom (ESSENTIALS, COMPLETE, Custom) et ses mods,
+  **Graphismes** + le mode (Beau, Superbe, Spectaculaire, Perso) et ses mods, **Outils nécessaires** (« pour N mods »,
+  liste en info-bulle), puis **Ajoutés par lien nxm://** s'il y en a. Groupe vide : absent. Les groupes viennent de
+  `downloadItems()` (`site/js/main.js`) : chaque élément porte `group` (`preset` | `graphics` | `tools`) et `groupName`
+  (nom du preset ou du mode, lu à chaque appel, donc dans la langue choisie) ; un mod est « graphics » s'il est dans
+  le module Graphismes. `initDownloads({ groupLinks })` donne la cible du lien « Changer » de chaque groupe
+  (Presets ; module Graphismes).
+- **Avancement d'un groupe** (`groupProgress`) : « N / M prêts » et une barre (moyenne des éléments : prêt = 100 %,
+  sinon l'avancement de ses fichiers cochés) ; vert avec « ✓ » quand tout est prêt. Un élément sans lien Nexus est
+  montré (« Sans lien Nexus ») mais ne compte pas : il ne pourrait jamais être prêt.
+- **Ligne compacte** : nom, n° Nexus, état en un mot (Prêt ou Installé par toi, vert ; N % ou En pause N % gris avec
+  une barre ; À télécharger ; Dans la file ; Compte gratuit : à ouvrir sur Nexus, ambre ; Erreur, rouge, avec la
+  phrase ; Arrêté ; Lien prêt avec « Télécharger le fichier » dans le navigateur), « Fichiers » (ouvre la fenêtre des
+  fichiers du mod, `showFiles`, la seule où l'on voit et coche ses fichiers) ; « Réessayer » en erreur, « Ouvrir sur
+  Nexus » pour un compte gratuit. **Aucun bouton qui retire ou annule un seul mod** : la liste suit les choix, on la
+  change dans Presets / Graphismes. Les choix d'un mod (voix, langues…) tiennent en une ligne sous son nom (« Voix :
+  Pocket · Packs de langue : English », `choicesSummary` de `main.js`) ; un clic ouvre la même fenêtre, où ils se
+  changent (sans compte Nexus aussi : elle s'ouvre alors sans lire la liste). Ils sont aussi demandés dans l'étape
+  options d'Installer (point 38).
+- **« Installé par toi »** (`self`, point 38) : ligne verte, comptée prête dans son groupe, jamais en file ni en pause,
+  sans autre bouton que « Fichiers » (la fenêtre permet de le confier de nouveau à CBModTune).
+- **Un seul contrôle, en haut** (`controls`) : au repos « Tout télécharger » ; en cours « Pause » + « Arrêter » ; en
+  pause « En pause », « Reprendre » + « Arrêter ». Le même contrôle (sans « Tout télécharger ») apparaît dans la
+  fenêtre d'Installer pendant l'étape de téléchargement : `ensureDownloads` le pose sous la ligne de progression
+  (`[data-inst-progress]`), sans toucher `install.js`.
+  - **Pause** : plus rien ne part ; la file est gardée ; le processus curl en cours est arrêté et son `.part`
+    gardé ; le fichier reprend sa place en tête de file. Une demande à l'API déjà partie finit, puis la file
+    s'arrête. La pause est gardée entre deux lancements (`mem.downloads.pause.v1` : `{ paused, keys }`, les lignes qui
+    attendaient) ; après un redémarrage, ces lignes disent « En pause » et « Reprendre » les remet en file.
+  - **Reprendre** : la file repart, le fichier interrompu reprend son `.part` (voir « Reprise » plus haut).
+  - **Arrêter** : la file est vidée, le téléchargement en cours arrêté, les `.part` effacés (aussi ceux d'une pause
+    gardée) ; les lignes redeviennent « À télécharger » ; les fichiers finis restent.
+  - Un lien nxm collé ou « Réessayer » pendant une pause attend « Reprendre » (en pause, rien ne part).
+- **Installer pendant une pause** : choix fait, Installer **reprend** les téléchargements (cliquer Installer, c'est
+  demander les fichiers) ; `downloadsBusy()` est faux en pause, donc Installer ne dit plus « un téléchargement est en
+  cours ». Pause depuis la fenêtre d'Installer : l'installation attend (« Reprendre » dans la fenêtre ou dans
+  l'onglet) ; « Arrêter » la laisse continuer avec ce qui est prêt, les autres fichiers passent dans la fenêtre des
+  problèmes (« pas téléchargé »). Fermer la fenêtre pendant une pause laisse l'installation en attente (barre
+  « Installation… ») jusqu'à Reprendre ou Arrêter dans Téléchargements.
+- **Barre d'action** : le nombre N compare les choix et le jeu (`pendingChanges`), il ne dépend pas des
+  téléchargements ; Installer ne copie que les fichiers notés dans `mem.downloads.v2`, où un fichier en pause n'est
+  jamais : un fichier en pause n'est donc jamais pris pour prêt.
+
+Essais : `tests/dl-loadout.test.mjs` (groupes, avancement, contrôle, reprise, pause gardée, `rowStatus` en pause,
+`continue-at`) ; `tests/ui/telechargements.test.mjs` (groupes, nom du preset et du mode, changer de preset ou de mode
+change les groupes, aucun bouton par mod, Pause / Reprendre avec la file gardée et un rechargement, Arrêter, en
+anglais, 390 px). Bout en bout (18/12/2026), binaire Linux de la version d'essai lancé sous `CBModTune.exe` en mode
+cloud, faux Nexus qui sert lentement deux archives de 4 Mo (l'une accepte `Range`, l'autre l'ignore) : Pause → curl
+arrêté, `.part` gardé et figé, rien dans `mem.downloads.v2`, compte de la barre inchangé ; Reprendre → `Range:
+bytes=<taille du .part>-`, fichier identique octet par octet ; Arrêter → curl arrêté, `.part` effacé, ligne « À
+télécharger », fichiers finis gardés ; pause gardée après un redémarrage ; Installer pendant la pause → reprend, Pause
+/ Arrêter dans sa fenêtre, Pause puis Reprendre depuis la fenêtre ; serveur sans reprise → fichier recommencé,
+identique ; installation menée jusqu'au récap. Non vérifié sous Windows (arrêt de curl à travers `cmd.exe`, reprise
+sur le vrai CDN de Nexus).
 
 ### Dans le navigateur (prototype web)
 

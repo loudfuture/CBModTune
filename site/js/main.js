@@ -39,6 +39,10 @@ const domLabel = (d) => loc(d, 'label');
 const domModule = (d) => loc(d, 'module') ?? loc(d, 'label');
 const depLabel = (id) => (idx.deps.has(id) ? loc(idx.deps.get(id), 'label') : id);
 const moduleIds = (d) => E.modulesMods(idx, d);
+// Nom du profil affiché : le nom par défaut (« Mon profil » / « My profile », « Profil » / « Profile ») suit la langue
+// tant que l'utilisateur ne l'a pas renommé.
+const DEFAULT_NAMES = { 'Mon profil': 1, 'My profile': 1, Profil: 2, Profile: 2 };
+const profileName = (p = profile) => (DEFAULT_NAMES[p.name] === 1 ? tr('Mon profil', 'My profile') : DEFAULT_NAMES[p.name] === 2 ? tr('Profil', 'Profile') : p.name);
 const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
 const uniq = (a) => [...new Set(a)];
 const sEn = (n) => (n === 1 ? '' : 's'); // pluriel anglais : « 0 mods », « 1 mod » (le français garde « 0 mod »)
@@ -382,7 +386,7 @@ function sidebar() {
       ${doms}
     </nav>
     <div class="side-foot">
-      <button class="slink" data-tab="profil" ${cur(ui.tab === 'profil')} title="${tr('Ton profil', 'Your profile')}">${esc(profile.name)}</button>
+      <button class="slink" data-tab="profil" ${cur(ui.tab === 'profil')} title="${tr('Ton profil', 'Your profile')}">${esc(profileName())}</button>
       <button class="slink" data-tab="telechargements" ${cur(ui.tab === 'telechargements')}>${tr('Téléchargements', 'Downloads')}</button>
       <button class="slink" data-tab="reglages" ${cur(ui.tab === 'reglages')}>${tr('Réglages', 'Settings')}</button>
     </div>`;
@@ -1050,6 +1054,12 @@ function choicesHtml(item, compact = false) {
   return list.length ? `<div class="dl-choices" data-dl-choices="${esc(item.key)}"><div class="dl-ch-h">${tr('Tes choix', 'Your choices')}</div>${list.map((c) => choiceHtml(c)).join('')}</div>` : '';
 }
 
+// Les choix d'un mod en une ligne, pour l'onglet Téléchargements (« Voix : Pocket · Packs de langue : English »).
+function choicesSummary(item) {
+  const list = item.kind === 'mod' ? choicesByMod.get(item.key) ?? [] : [];
+  return list.map((c) => `${c.label}${tr(' : ', ': ')}${optLabels(c, c.options.filter((o) => o.selected).map((o) => o.id)) || '—'}`).join(' · ');
+}
+
 // « N problèmes à régler » : ce qui empêche d'installer (deux mods qui se disputent, version du jeu non prise en charge).
 function openProblems() {
   const plan = E.preparePlan(idx, profile, installCtx());
@@ -1079,8 +1089,14 @@ function downloadItems() {
     const v = (idx.mods.get(id)?.variants ?? []).length ? (profile.variants[id] ?? defaultVariant(id)) : null;
     if (v) hints.set(id, [...(hints.get(id) ?? []), v]);
   }
+  // Groupes de l'onglet Téléchargements (spec §20 point 39) : les mods du preset, ceux du mode graphique, les outils.
+  const gfx = new Set(moduleIds(GFX));
+  const pName = activePreset() ? offerName(activePreset().id) : 'Custom';
+  const gName = currentModeName();
   return inst.items.filter((i) => i.kind !== 'option').map((i) => ({
     key: i.kind === 'mod' ? i.key : `fw:${i.key}`, // même clé que itemsFromSelection (downloads.js)
+    group: i.kind !== 'mod' ? 'tools' : gfx.has(i.key) ? 'graphics' : 'preset',
+    groupName: i.kind !== 'mod' ? '' : gfx.has(i.key) ? gName : pName,
     kind: i.kind === 'mod' ? 'mod' : 'framework',
     label: i.label,
     nexusId: Number.isInteger(i.nexus_id) && i.nexus_id > 0 ? i.nexus_id : null,
@@ -1132,7 +1148,7 @@ function viewProfil() {
       <section class="sec">
         <h2>${tr('Toi', 'You')}</h2>
         <dl class="kv">
-          <dt><label for="profile-name">${tr('Nom', 'Name')}</label></dt><dd><input type="text" id="profile-name" value="${esc(profile.name)}" maxlength="60"></dd>
+          <dt><label for="profile-name">${tr('Nom', 'Name')}</label></dt><dd><input type="text" id="profile-name" value="${esc(profileName())}" maxlength="60"></dd>
           <dt>${tr('Dossier du jeu', 'Game folder')}</dt><dd>${inLauncher() ? (gameDir() ? `<code>${esc(window.NL_OS === 'Windows' ? gameDir().replace(/\//g, '\\') : gameDir())}</code>` : `<button class="linkbtn" data-tab="reglages">${tr('à choisir dans Réglages', 'pick it in Settings')}</button>`) : `<span class="faint">${tr('se choisit dans l\'application CBModTune.exe', 'picked in the CBModTune.exe app')}</span>`}</dd>
         </dl>
         <h2 class="h2b">${tr('Dernière installation', 'Last install')}</h2>
@@ -1436,7 +1452,8 @@ async function boot() {
   document.addEventListener('change', onChange);
   initSettings({ rerender: render });
   initDownloads({ getItems: downloadItems, game: cat.game.id, rerender: render, extraHtml: installedSectionHtml, changed: renderStatus, choicesHtml, openModal,
-    inGame: (key) => new Set((installedFiles() ?? []).filter((f) => f.key === key && !f.broken).map((f) => f.fileId)) });
+    inGame: (key) => new Set((installedFiles() ?? []).filter((f) => f.key === key && !f.broken).map((f) => f.fileId)),
+    choicesSummary, groupLinks: { preset: { tab: 'presets' }, graphics: { module: GFX } } });
   initInstall({ openModal, closeModal: () => $('#modal').open && $('#modal').close(), rerender: render, onChanged: onInstallChanged,
     refreshBar: renderStatus, journal: (type, text) => { journal(type, text); save(); } });
   update();
