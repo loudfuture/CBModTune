@@ -38,6 +38,10 @@
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
+/* Finition d'application : la souris ne surligne pas le contenu (texte, images) ; les champs restent sélectionnables. */
+body { -webkit-user-select: none; user-select: none; }
+input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-select: text; }
+img, svg { -webkit-user-drag: none; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--font); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
 button, select, input { font: inherit; color: inherit; }
 a { color: var(--active); }

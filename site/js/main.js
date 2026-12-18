@@ -995,7 +995,7 @@ function viewProfil() {
         <h2>Toi</h2>
         <dl class="kv">
           <dt><label for="profile-name">Nom</label></dt><dd><input type="text" id="profile-name" value="${esc(profile.name)}" maxlength="60"></dd>
-          <dt>Version du jeu</dt><dd>${esc(profile.build)} <span class="faint">(à changer en haut)</span></dd>
+          <dt>Ton jeu</dt><dd>version ${esc(profile.build)}${profile.build === idx.cat.game.default_build ? ' <span class="faint">(celle pour laquelle MEM est pensé)</span>' : ' <span class="faint">(MEM est pensé pour la ' + esc(idx.cat.game.default_build) + ', à changer en haut)</span>'}</dd>
           <dt>Dossier du jeu</dt><dd>${inLauncher() ? (gameDir() ? `<code>${esc(window.NL_OS === 'Windows' ? gameDir().replace(/\//g, '\\') : gameDir())}</code>` : '<button class="linkbtn" data-tab="reglages">à choisir dans Réglages</button>') : '<span class="faint">se choisit dans l\'application MEM.exe</span>'}</dd>
         </dl>
         <h2 class="h2b">Dernière installation</h2>
@@ -1276,7 +1276,9 @@ async function boot() {
     $('#view').innerHTML = `<div class="page"><div class="notice bad">Impossible de lire la liste des mods : ${esc(err.message)}</div></div>`;
     return;
   }
-  $('#build-select').innerHTML = cat.game.builds.map((b) => `<option value="${esc(b)}">${esc(b)}</option>`).join('');
+  // La version par défaut est celle pour laquelle MEM est pensé (2.5) : dite dans la liste, sans phrase en plus.
+  const buildLabel = (b) => (b === cat.game.default_build ? `${b} · version prévue` : `${b} · ancienne`);
+  $('#build-select').innerHTML = cat.game.builds.map((b) => `<option value="${esc(b)}">${esc(buildLabel(b))}</option>`).join('');
   const savedUi = load(UISTORE);
   if (savedUi) ui = { ...ui, ...savedUi };
   if (!['modules', 'impact', 'profil', 'presets', 'telechargements', 'reglages'].includes(ui.tab)) ui.tab = 'modules';

@@ -40,6 +40,11 @@ describe('interface : vanilla', { skip: skip ?? false }, () => {
     await goModule(page, 'graphismes');
     assert.equal(await page.getAttribute('[data-mode="essential"][aria-pressed]', 'aria-pressed'), 'true', 'mode Beau choisi');
     assert.equal(await sideLabel(page, '[data-nav-domain="graphismes"]'), 'Beau');
+    assert.equal((await page.locator('#build-select option:checked').innerText()).trim(), '2.5 · version prévue', 'MEM est pensé pour la 2.5');
+    // Finition : la souris ne surligne pas le contenu ; les champs restent sélectionnables.
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('main, .page, body')).userSelect), 'none');
+    await page.click('[data-tab="reglages"]');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#nx-key')).userSelect), 'text', 'la clé Nexus se colle et se sélectionne');
     assert.deepEqual(page.errors, []);
   });
 

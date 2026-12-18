@@ -634,6 +634,11 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     la même interface (`site/`), avec en plus ce que le navigateur ne peut pas faire (téléchargements Nexus, mise à
     jour automatique, installation). Le mode navigateur reste dans le code pour les tests et les captures.
 
+33. **Version du jeu reformulée, contenu non surlignable** (18/12/2026). En haut : « Ton jeu » et, dans la liste,
+    « 2.5 · version prévue » / « 2.1 · ancienne » (info-bulle : MEM est pensé pour la 2.5 ; un jeu plus ancien écarte
+    les mods qui n'y marchent pas). La souris ne surligne plus le texte ni les images de l'application ; les champs
+    (clé Nexus, chemin du jeu) restent sélectionnables.
+
 ### Non fait / en attente
 
 - NightCoop et SPARKY Protocol : non ajoutés, rôle à confirmer par l'utilisateur.
