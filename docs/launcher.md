@@ -181,7 +181,7 @@ client officiel `https://github.com/Nexus-Mods/node-nexus-api`, politique d'usag
 | Appel (GET) | Quand | Usage |
 |---|---|---|
 | `/v1/users/validate.json` | « Vérifier » dans Réglages | nom, `is_premium` |
-| `/v1/games/cyberpunk2077/mods/{mod}/files.json` | « Voir les fichiers » ou premier « Télécharger » | liste des fichiers |
+| `/v1/games/cyberpunk2077/mods/{mod}/files.json` | « Voir les fichiers », premier « Télécharger », ou Installer (élément à installer dont la liste n'est pas lue ou a plus d'un jour, avant l'étape options) | liste des fichiers |
 | `/v1/games/cyberpunk2077/mods/{mod}/files/{fichier}/download_link.json` | « Télécharger » (premium) ou lien nxm collé (gratuit, avec `key` et `expires`) | lien du CDN |
 
 - **Liste** : la liste générique `[{ key, label, nexusId|null, parent?, hints? }]` vient du plan d'installation
@@ -202,6 +202,26 @@ client officiel `https://github.com/Nexus-Mods/node-nexus-api`, politique d'usag
   Téléchargements. CBModTune vérifie le lien (jeu, mod, fichier, clé, expiration), coche ce fichier sur la ligne du mod (ou
   ajoute une ligne « Mod Nexus n°… »), puis demande le lien de téléchargement avec `key` et `expires`. La vitesse reste celle que Nexus donne aux comptes gratuits.
 - **Lien accepté** : `https` et hôte `*.nexus-cdn.com` ou `*.nexusmods.com` seulement ; sinon rien n'est téléchargé.
+- **Fichier déjà là (18/12/2026, spec §20 point 38)** : avant de demander un lien, CBModTune regarde dans
+  `<dossier de CBModTune>/downloads/` s'il y a déjà un fichier au nom qu'il lui donnerait (nom Nexus nettoyé par
+  `sanitizeFileName`, ou la forme préfixée `<mod>-<fichier> nom`) et à la **taille annoncée par Nexus** (`sizeMatches`) :
+  il l'adopte (« téléchargé ») sans réseau. Sans taille annoncée par Nexus, rien n'est adopté (rien à vérifier).
+  « Télécharger à nouveau » et un lien nxm collé passent outre. Logique pure : `localNames`, `canAdopt`
+  (`site/js/options-core.js`).
+- **« J'ai déjà ce fichier »** (fenêtre des fichiers et étape options, application seulement) : l'utilisateur choisit
+  l'archive sur son PC (`os.showOpenDialog`) ; si sa taille n'est pas celle annoncée par Nexus, CBModTune le dit
+  (« Ce n'est pas le bon fichier : il fait …, Nexus annonce … ») et refuse ; sinon il la **copie** dans `downloads/`
+  sous le nom qu'il lui donne (l'original reste où il est ; aucune écriture hors de `downloads/`), la note téléchargée
+  et la coche. Fonction testable sans la fenêtre native : `importOwnFile(clé, fichier, chemin)` (`downloads.js`).
+- **Fenêtre des fichiers** (« Voir les fichiers » sur la ligne d'un mod) : les choix du mod (voix, langues…, avec le
+  conseil et sa raison courte), ses fichiers Nexus cochables avec leur état — « Déjà dans le jeu » (manifestes de
+  CBModTune), « Déjà téléchargé », « À télécharger (taille) » —, « J'ai déjà ce fichier » et, pour le mod, « Je l'ai déjà
+  installé moi-même » (absent si CBModTune l'a installé). La liste est lue si besoin, les fichiers déjà là adoptés.
+- **« Je l'ai déjà installé moi-même »** : l'élément devient « Installé par toi » : ni téléchargé (ni par Installer, ni
+  par « Tout télécharger »), ni installé, ni compté dans « Installer (N) », et CBModTune ne retire rien de lui
+  (`self` dans `pendingChanges` / `syncPlan`, `sync-core.js`). Ses outils manquants ne sont pas signalés comme tels
+  quand c'est un outil. Réversible (« Le confier à CBModTune »). Gardé dans `mem.selfinstalled.v1`. CBModTune ne
+  vérifie pas ce qu'il y a dans le jeu : c'est la parole de l'utilisateur.
 
 ### Dans l'exe : curl
 
@@ -441,6 +461,7 @@ droits de fichiers se règlent à l'exécution.
 | Droit ajouté | Pourquoi |
 |---|---|
 | `os.showFolderDialog` | « Choisir le dossier… » du jeu |
+| `os.showOpenDialog` | « J'ai déjà ce fichier » : choisir une archive déjà téléchargée (lue, puis copiée dans `downloads/`) |
 | `filesystem.getStats`, `readDirectory`, `readFile`, `writeFile`, `createDirectory`, `copy` | vérifier le jeu, lister l'archive ouverte, manifestes, copier, sauvegarder, remettre |
 | `commandAllowList` : `C:\Windows\System32\tar.exe` | ouvrir les archives (programme de Windows) |
 | `commandAllowList` : `C:\Program Files\7-Zip\7z.exe` | second choix si tar n'y arrive pas (7-Zip déjà installé par l'utilisateur) |
@@ -533,20 +554,29 @@ graphique, de variante, de choix, cocher une partie dans Téléchargements, fini
 
 1. Vérifications : compte Nexus, application, dossier du jeu (avec `bin\x64\Cyberpunk2077.exe`), aucun
    téléchargement en cours, jeu fermé. Sinon, erreur rouge au-dessus de la barre, avec le bouton vers Réglages.
-2. `syncPlan` : quoi retirer, quoi ajouter. Un manifeste plus récent, gardé, qui a écrasé un fichier d'un manifeste
+2. `syncPlan` : quoi retirer, quoi ajouter (un élément « installé par toi » : rien). Un manifeste plus récent, gardé, qui a écrasé un fichier d'un manifeste
    retiré est **retiré puis remis** (sans cela la désinstallation exacte serait impossible, `uninstallBlockers`) ; une
    partie gardée est remise après un nouveau fichier principal du même mod (`installOrder`).
-3. Téléchargement de ce qui manque (`ensureDownloads` : la file habituelle, un appel à la fois, liste des fichiers
+3. **Étape options** (18/12/2026, spec §20 point 38), avant tout téléchargement : pour les éléments à ajouter,
+   CBModTune lit la liste des fichiers Nexus si elle ne l'est pas (ou a plus d'un jour : un nouveau fichier doit se
+   voir), rien d'autre ; adopte les fichiers déjà dans `downloads/` ; puis, s'il y a quelque chose à décider (un
+   choix du catalogue, ou plus d'un fichier sur Nexus) **qui n'a jamais été confirmé**, ou si un nouveau fichier
+   (marqué « Nouveau ») ou un nouveau point de choix est apparu depuis, la fenêtre « Installation : options » montre,
+   par mod, le bloc de la fenêtre des fichiers (choix, fichiers et leur état, « J'ai déjà ce fichier », « Je l'ai déjà
+   installé moi-même »), pré-rempli avec les choix actuels. « Continuer » garde la confirmation
+   (`mem.downloads.v2`, `confirmed` : fichiers vus et points de choix) et poursuit ; « Annuler » ou la croix arrêtent
+   tout, rien n'est téléchargé ni écrit. Décision pure : `needsOptions` (`options-core.js`).
+4. Téléchargement de ce qui manque (`ensureDownloads` : la file habituelle, un appel à la fois, liste des fichiers
    d'abord) avec la progression dans la fenêtre « Installation ». Compte gratuit : les fichiers restent « À ouvrir sur
    Nexus » (seule voie permise) et sont signalés.
-4. Préparation (archives ouvertes dans `staging/`, rien n'est écrit dans le jeu). Si quelque chose ne va pas (archive
+5. Préparation (archives ouvertes dans `staging/`, rien n'est écrit dans le jeu). Si quelque chose ne va pas (archive
    non reconnue, variantes, FOMOD, pas téléchargé, outil manquant, fichier à remettre impossible à préparer) : fenêtre
    « Installation : à vérifier », « Installer le reste » / « Annuler ». Un fichier à remettre qui n'a pas pu être
    préparé n'est pas retiré, ni ce qu'il a écrasé (`keepFailedReinstalls`).
-5. Sans problème, ou après « Installer le reste » : retrait (désinstallation exacte, du plus récent au plus ancien),
+6. Sans problème, ou après « Installer le reste » : retrait (désinstallation exacte, du plus récent au plus ancien),
    puis copie, puis récap (avec « Retiré du jeu »). **Pas de fenêtre de confirmation** : le nombre sur le bouton dit
    ce qui va changer, le récap dit ce qui a changé, « Tout annuler » et les sauvegardes rendent tout réversible.
-6. « Installer puis Jouer » : le jeu n'est lancé que si rien n'a échoué et rien n'a été laissé de côté ; sinon le
+7. « Installer puis Jouer » : le jeu n'est lancé que si rien n'a échoué et rien n'a été laissé de côté ; sinon le
    récap commence par « Jeu pas lancé : l'installation n'a pas tout fait. »
 
 ### Jouer : comment le jeu est lancé, et pourquoi ainsi
@@ -609,7 +639,7 @@ Jouer : « Le jeu se lance depuis l'application CBModTune.exe. » La barre march
 
 - `nativeAllowList` : `app.exit`, `os.execCommand`, `net.request`, `filesystem.writeBinaryFile`, `filesystem.move`,
   `filesystem.remove`, pour les téléchargements Nexus `os.spawnProcess`, `os.updateSpawnedProcess`, et pour
-  l'installation `os.showFolderDialog`, `filesystem.getStats`, `readDirectory`, `readFile`, `writeFile`,
+  l'installation `os.showFolderDialog`, `os.showOpenDialog` (« J'ai déjà ce fichier »), `filesystem.getStats`, `readDirectory`, `readFile`, `writeFile`,
   `createDirectory`, `copy` (voir « Installation dans le jeu »). Tout le reste de l'API native est refusé.
 - **Plus de `filesystemScopes`** depuis l'installation réelle : le dossier du jeu est choisi à l'exécution et
   Neutralino ne sait pas l'ajouter ; la limite (dossier du jeu + dossier de CBModTune) est tenue par le code de CBModTune
@@ -770,6 +800,22 @@ le test fait `chmod` puis lance `MEM.exe` comme l'ancien code l'aurait fait. La 
 après le renommage, elle, marche aussi sous Linux (le renommage garde le bit). Non vérifié : le renommage d'un exe
 en cours d'exécution sous Windows (comportement documenté, déjà utilisé par la mise à jour) et `Reinitialiser-CBModTune.cmd`
 (pas de Windows).
+
+Options pendant Installer et fichiers déjà présents (18/12/2026, spec §20 point 38), binaire Linux d'essai (faux Nexus
+servant de vraies archives zip, script `main.mjs` et captures dans `~/.claude/jobs/d72c6104/tmp/install-choix/`) :
+`downloads/` contient déjà « AI Companions 1.0.zip » (bonne taille) et un « AIC Pocket voices.zip » d'une autre taille,
+sans aucun état CBModTune → premier Installer : liste Nexus lue, étape « Installation : options » avec AI Companions
+seul (ses outils n'ont qu'un fichier), principal « Déjà téléchargé », Pocket « À télécharger » (pas adopté), aucune
+demande de lien avant « Continuer », rien d'écrit dans le jeu ; « J'ai déjà ce fichier » (appelé par
+`importOwnFile`) : archive tronquée refusée (« il fait 50 octets, Nexus annonce 164 octets », rien copié), bonne
+archive copiée dans `downloads/` (original laissé) et montrée « Déjà téléchargé », cochée ; « Continuer » → liens
+demandés seulement pour les outils et Pocket, **aucun pour le principal adopté ni pour le fichier donné** ; installé ;
+fenêtre des fichiers : « Déjà dans le jeu » ; Tout annuler puis Installer → **pas d'étape** et rien demandé à Nexus ;
+nouveau fichier sur Nexus (liste de plus d'un jour) → l'étape revient, seul le nouveau fichier « Nouveau » ;
+« Annuler » → rien d'écrit ; « Je l'ai déjà installé moi-même » → « Installer 6 » devient « Installer 3 », Installer
+n'installe que les outils, rien demandé à Nexus pour AI Companions, récap sans outil « manque », ligne « Installé par
+toi » ; aucune demande pour l'outil hors du jeu `aic-local-llm` (sans lien Nexus) ; 1440 et 390 px sans débordement ;
+aucune erreur JS. Non vérifié : `os.showOpenDialog` réel sous Windows (la fenêtre native ne se pilote pas).
 
 Non vérifié : l'exe Windows lui-même (pas de Windows ici), en particulier WebView2, la relance par `cmd.exe`
 et le renommage de l'exe en cours

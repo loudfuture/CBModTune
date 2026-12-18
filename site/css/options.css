@@ -1,0 +1,20 @@
+/* Bloc d'options d'un mod : fenêtre des fichiers (Téléchargements) et étape options d'Installer (spec §20 point 38). */
+.opt-mod { padding: 10px 0 12px; border-bottom: 1px solid var(--line); }
+.opt-mod:last-child { border-bottom: 0; }
+.opt-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.opt-h b { font-weight: 600; margin-right: auto; }
+.opt-choices { margin: 6px 0 2px; }
+.ichoice.compact { padding: 6px 0; border-bottom: 0; }
+.ichoice.compact .iq { gap: 2px 10px; }
+.ichoice.compact .iq .faint { font-size: 12.5px; }
+.ichoice.compact .iopts { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 12px; }
+.ichoice.compact .iopt { padding: 4px 8px; }
+.opt-files { list-style: none; margin: 6px 0 0; padding: 0; }
+.opt-f { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; padding: 5px 0; border-top: 1px solid var(--line); }
+.opt-fl { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; cursor: pointer; }
+.opt-fl input { margin: 0; accent-color: var(--active); align-self: center; }
+.opt-fn { overflow-wrap: anywhere; }
+.opt-fs { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.opt-msg { margin: 6px 0 0; font-size: 13px; }
+.opt-msg.bad { color: var(--bad); }
+.opt-msg.ok { color: var(--ok); }

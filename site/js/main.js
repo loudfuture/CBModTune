@@ -1016,9 +1016,18 @@ function costOf(ids) {
 const placeWord = (p) => ({ game: tr('dans le jeu', 'in the game'), outside: tr('hors du jeu', 'outside the game') }[p]);
 const optLabels = (c, ids) => c.options.filter((o) => ids.includes(o.id)).map((o) => o.label).join(' + ');
 
-function choiceHtml(c) {
+// compact : fenêtre des fichiers et étape options d'Installer (downloads.js) — sans la question ni les descriptions,
+// la raison du conseil en une ligne ; noms de groupe à part (les mêmes choix sont aussi dans la page derrière).
+function choiceHtml(c, compact = false) {
   const type = c.pick === 'one' ? 'radio' : 'checkbox';
-  const name = `ic-${c.mod}-${c.id}`;
+  const name = `${compact ? 'icw' : 'ic'}-${c.mod}-${c.id}`;
+  if (compact) {
+    const opts = c.options.map((o) => `<label class="iopt${o.selected ? ' on' : ''}">
+        <input type="${type}" name="${esc(name)}" value="${esc(o.id)}" data-ichoice-mod="${esc(c.mod)}" data-ichoice-id="${esc(c.id)}" ${o.selected ? 'checked' : ''}>
+        <span class="ol"><span class="oname2">${esc(o.label)}${o.isDefaultOption ? ` <em class="ok">${tr('conseillé', 'recommended')}</em>` : ''}</span></span></label>`).join('');
+    return `<div class="ichoice compact" data-ichoice-box="${esc(c.mod)}:${esc(c.id)}">
+      <div class="iq"><b>${esc(c.label)}</b><span class="faint">${esc(c.why)}</span></div><div class="iopts">${opts}</div></div>`;
+  }
   const opts = c.options.map((o) => {
     const req = o.requires.map((r) => { const d = idx.deps.get(r); return d ? `${loc(d, 'label')} (${placeWord(d.place)})` : r; });
     return `<label class="iopt${o.selected ? ' on' : ''}">
@@ -1035,9 +1044,10 @@ function choiceHtml(c) {
 }
 
 let choicesByMod = new Map(); // rempli par downloadItems()
-function choicesHtml(item) {
+function choicesHtml(item, compact = false) {
   const list = item.kind === 'mod' ? choicesByMod.get(item.key) ?? [] : [];
-  return list.length ? `<div class="dl-choices" data-dl-choices="${esc(item.key)}"><div class="dl-ch-h">${tr('Tes choix', 'Your choices')}</div>${list.map(choiceHtml).join('')}</div>` : '';
+  if (compact) return list.length ? `<div class="opt-choices" data-opt-choices="${esc(item.key)}">${list.map((c) => choiceHtml(c, true)).join('')}</div>` : '';
+  return list.length ? `<div class="dl-choices" data-dl-choices="${esc(item.key)}"><div class="dl-ch-h">${tr('Tes choix', 'Your choices')}</div>${list.map((c) => choiceHtml(c)).join('')}</div>` : '';
 }
 
 // « N problèmes à régler » : ce qui empêche d'installer (deux mods qui se disputent, version du jeu non prise en charge).
@@ -1354,7 +1364,9 @@ function onInstallChoice(t) {
   let val;
   if (c.pick === 'one') val = t.value;
   else {
-    const boxes = [...document.querySelectorAll('input[data-ichoice-mod]')].filter((b) => b.dataset.ichoiceMod === m.id && b.dataset.ichoiceId === c.id);
+    // Les cases du même groupe seulement (la fenêtre des fichiers montre aussi ces choix, par-dessus la page).
+    const scope = t.closest('.ichoice') ?? document;
+    const boxes = [...scope.querySelectorAll('input[data-ichoice-mod]')].filter((b) => b.dataset.ichoiceMod === m.id && b.dataset.ichoiceId === c.id);
     val = boxes.filter((b) => b.checked).map((b) => b.value);
     if (val.length < (c.min ?? 0)) { t.checked = true; return; }
   }
@@ -1423,7 +1435,8 @@ async function boot() {
   document.addEventListener('keydown', onKey);
   document.addEventListener('change', onChange);
   initSettings({ rerender: render });
-  initDownloads({ getItems: downloadItems, game: cat.game.id, rerender: render, extraHtml: installedSectionHtml, changed: renderStatus, choicesHtml });
+  initDownloads({ getItems: downloadItems, game: cat.game.id, rerender: render, extraHtml: installedSectionHtml, changed: renderStatus, choicesHtml, openModal,
+    inGame: (key) => new Set((installedFiles() ?? []).filter((f) => f.key === key && !f.broken).map((f) => f.fileId)) });
   initInstall({ openModal, closeModal: () => $('#modal').open && $('#modal').close(), rerender: render, onChanged: onInstallChanged,
     refreshBar: renderStatus, journal: (type, text) => { journal(type, text); save(); } });
   update();

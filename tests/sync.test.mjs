@@ -196,6 +196,20 @@ test('syncPlan : le fichier principal change → les parties gardées sont remis
   assert.deepEqual(q.add, [{ key: 'a', fileId: 4 }]);
 });
 
+test('pendingChanges : un élément « installé par toi » (self) ne compte jamais, ni à ajouter ni à retirer', () => {
+  assert.deepEqual(pendingChanges([{ key: 'a', files: [1, 2], self: true }, { key: 'b', files: null, self: true }], []),
+    { total: 0, adds: 0, removes: 0, swaps: 0, nothingInstalled: true });
+  assert.equal(pendingChanges([{ key: 'a', files: [3], self: true }], [inst('a', 1)]).total, 0, 'un ancien fichier installé par CBModTune n\'est pas retiré');
+  assert.equal(pendingChanges([{ key: 'a', files: [1], self: true }, { key: 'c', files: [5] }], []).total, 1, 'les autres comptent');
+});
+
+test('syncPlan : un élément « installé par toi » n\'est ni téléchargé, ni installé, ni retiré', () => {
+  const ms = [man(1, 'a', 1, ['x/a'])];
+  assert.deepEqual(syncPlan([{ key: 'b', files: [2], self: true }], []), { remove: [], add: [], reinstall: [] });
+  assert.deepEqual(syncPlan([{ key: 'b', files: null, self: true }], []), { remove: [], add: [], reinstall: [] });
+  assert.deepEqual(syncPlan([{ key: 'a', files: [3], self: true }], ms), { remove: [], add: [], reinstall: [] });
+});
+
 test('syncPlan : un mod ajouté par un lien nxm:// n\'est pas retiré', () => {
   assert.deepEqual(syncPlan([], [man(1, 'nxm:5', 50, ['x'])]).remove, []);
 });
