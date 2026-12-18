@@ -8,6 +8,10 @@ import {
   gameRunningCommand, parseGameRunning, stamp, manifestName, backupRel, relKey,
 } from '../site/js/install-core.js';
 import { defaultFileChoice } from '../site/js/nexus.js';
+import { useLang } from '../site/js/i18n.js';
+
+// Les attentes ci-dessous sont en français (langue au choix) ; l'anglais (langue par défaut) a son test à la fin.
+useLang('fr');
 
 test('chemins : normalisés, jamais de « .. », dedans ou dehors (casse ignorée sous Windows)', () => {
   assert.equal(normPath('C:\\GOG Games\\Cyberpunk 2077\\'), 'C:/GOG Games/Cyberpunk 2077');
@@ -229,4 +233,19 @@ test('anciens téléchargements (un fichier par mod) relus dans la nouvelle form
   assert.equal(rowStatus({ ...base, checked: new Set([1, 2]), states: st({ 1: 'done' }) }), 'idle');
   assert.equal(rowStatus({ ...base, checked: new Set([1, 2]), states: st({ 1: 'link-ready' }) }), 'idle', 'un fichier coché pas encore demandé : la ligne attend');
   assert.equal(rowStatus({ ...base, checked: new Set([1, 2]), states: st({ 1: 'link-ready', 2: 'done' }) }), 'link-ready');
+});
+
+test('en anglais (langue par défaut) : messages d\'archive et détail d\'erreur', async () => {
+  const { processDetail } = await import('../site/js/downloads.js');
+  useLang('en');
+  try {
+    assert.equal(detectLayout(['x.txt']).message, 'CBModTune doesn\'t recognize this archive\'s layout (no archive, bin, r6, red4ext, engine or mods folder, and no .archive file). Nothing is copied.');
+    assert.equal(detectLayout(['__MACOSX/x']).message, 'The archive is empty: nothing to copy.');
+    assert.match(detectLayout(['fomod/ModuleConfig.xml', 'a/archive/pc/mod/a.archive']).message, /FOMOD.*can't read yet\. Nothing is copied\./);
+    assert.match(detectLayout(['../../Windows/evil.dll']).message, /dangerous paths/);
+    assert.equal(detectLayout(['Version A/archive/pc/mod/a.archive', 'Version B/archive/pc/mod/b.archive']).message,
+      'The archive contains several variants (Version A, Version B): CBModTune doesn\'t know which one to pick. Nothing is copied.');
+    assert.match(detectLayout(['x.archive', 'B/y.archive']).message, /\(root\)/);
+    assert.equal(processDetail(2, 'tar.exe: Error opening archive\r\n'), 'code 2: tar.exe: Error opening archive');
+  } finally { useLang('fr'); }
 });

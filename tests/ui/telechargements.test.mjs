@@ -49,6 +49,19 @@ async function fakeNexus(page, { premium = true, filesStatus = 200 } = {}) {
 const jsErrors = (page) => page.errors.filter((e) => !/Failed to load resource/.test(e));
 const futureTs = () => Math.floor(Date.now() / 1000) + 3600;
 
+// Mots témoins du français (« a » et « ou » exclus : faux positifs) ; le texte est coupé en mots, accents compris.
+const FR_WORDS = new Set(['le', 'la', 'les', 'des', 'du', 'de', 'un', 'une', 'ton', 'ta', 'tes', 'pour', 'dans', 'sur', 'et', 'est', 'à',
+  'fichier', 'fichiers', 'dossier', 'jeu', 'coche', 'colle', 'aucun', 'rien', 'lien', 'réglages', 'annuler', 'ouvrir', 'compte',
+  'gratuit', 'connecté', 'attente', 'terminé', 'erreur', 'lecture', 'principal', 'optionnel', 'divers', 'outil', 'nécessaire', 'réessayer', 'clé']);
+const frenchIn = (text) => text.split(/[^\p{L}']+/u).map((w) => w.toLowerCase()).filter((w) => FR_WORDS.has(w) || w.startsWith('télécharg') || /^(l|d|n|qu|s|c|j|t)'/.test(w));
+// Texte d'une zone sans les parties qui viennent d'autres fichiers (noms de mods et de fichiers, choix d'installation, quotas).
+const ownText = (page, sel, skip) => page.$eval(sel, (el, skip) => {
+  const c = el.cloneNode(true);
+  for (const x of c.querySelectorAll(skip)) x.remove();
+  document.body.append(c); const t = c.innerText; c.remove();
+  return t;
+}, skip);
+
 async function connect(page, key = GOOD) {
   await page.click('[data-tab="reglages"]');
   await page.fill('#nx-key', key);
@@ -197,6 +210,56 @@ describe('interface : compte Nexus et téléchargements', { skip: skip ?? false 
     await page.click('[data-dl-action="nxm"]');
     await page.waitForSelector('[data-dl-row="nxm:990001"][data-dl-status="link-ready"]');
     assert.match(await page.innerText('[data-dl-row="nxm:990001"]'), /Mod Nexus n°990001/);
+    assert.deepEqual(jsErrors(page), []);
+  });
+
+  test('en anglais : Téléchargements sans clé puis compte gratuit, aucun mot français dans les textes de l\'onglet', async () => {
+    const page = await bench.open(undefined, { lang: 'en' });
+    await fakeNexus(page, { premium: false });
+    await page.click('[data-tab="telechargements"]');
+    assert.equal((await page.innerText('.dl-page h1')).trim(), 'Downloads');
+    assert.equal((await page.innerText('[data-dl-action="all"]')).trim(), 'Download all');
+    assert.deepEqual((await page.$$eval('.dl-facts dt', (l) => l.map((e) => e.innerText.trim()))), ['Nexus account', 'Folder', 'Quota']);
+    assert.match(await page.innerText('[data-dl-account]'), /^Not connected\s+Add your key in Settings$/);
+    assert.match(await page.innerText('.dl-facts'), /your browser's Downloads folder/);
+    await page.click(`[data-dl-row="${AIC}"] [data-dl-action="start"]`);
+    await page.locator('[data-dl-banner-msg="bad"]').waitFor();
+    assert.equal((await page.innerText('[data-dl-banner-msg="bad"] [data-tab="reglages"]')).trim(), 'Open Settings');
+    const nolink = page.locator('[data-dl-status="nolink"] [data-dl-state]');
+    if (await nolink.count()) assert.equal((await nolink.first().innerText()).trim(), 'No Nexus link · no known Nexus page for this mod');
+    assert.match(await page.innerText('[data-dl-row="fw:cet"] .dl-for'), /^Tool needed by /);
+
+    await connect(page);
+    await page.click('[data-tab="telechargements"]');
+    assert.match(await page.innerText('[data-dl-account]'), /^Vee, Free account · Settings$/);
+    assert.equal((await page.innerText('.dl-paste h2')).trim(), 'Free account: paste the Nexus link');
+    assert.match(await page.innerText('.dl-paste'), /Mod Manager Download/);
+    assert.equal((await page.innerText('[data-dl-action="nxm"]')).trim(), 'Use this link');
+    const row = page.locator(`[data-dl-row="${AIC}"]`);
+    assert.equal((await row.locator('[data-dl-action="start"]').innerText()).trim(), 'Download');
+    assert.equal((await row.locator('a[data-dl-nexus]').innerText()).trim(), 'Open on Nexus');
+    await row.locator('[data-dl-action="files"]').click();
+    await page.waitForSelector(`[data-dl-row="${AIC}"] input[data-dl-check]`);
+    assert.match(await row.innerText(), /Files from Nexus: check the ones you want\./);
+    assert.match(await row.innerText(), /main, 1\.2 MB|main, 1,2/);
+    assert.match(await row.innerText(), /optional/);
+    await row.locator('[data-dl-action="start"]').click();
+    await page.waitForSelector(`[data-dl-row="${AIC}"][data-dl-status="needs-nxm"]`);
+    assert.match(await row.locator('[data-dl-state]').innerText(), /^Open on Nexus · then "Mod Manager Download" for each file, and paste the link at the top\.$/);
+    await page.fill('#dl-nxm', `nxm://cyberpunk2077/mods/990001/files/9900011?key=k&expires=${futureTs()}`);
+    await page.click('[data-dl-action="nxm"]');
+    await page.waitForSelector('[data-dl-row="nxm:990001"][data-dl-status="link-ready"]');
+    assert.equal((await page.innerText('[data-dl-paste-msg]')).trim(), 'Link received for "Nexus mod #990001".');
+    assert.match(await page.innerText('[data-dl-row="nxm:990001"]'), /Nexus mod #990001/);
+    assert.match(await page.innerText('[data-dl-row="nxm:990001"] [data-dl-state]'), /^Link ready · click "Download the file"/);
+    assert.equal((await page.innerText('[data-dl-row="nxm:990001"] [data-dl-action="start"]')).trim(), 'Download again');
+
+    const text = await ownText(page, '.dl-page', '.dl-name, .dl-fn, [data-dl-choices], [data-dl-quota]');
+    assert.deepEqual(frenchIn(text), [], text);
+    // Le choix de langue redessine l'onglet en français, message collé compris.
+    await page.selectOption('#lang-select', 'fr');
+    assert.equal((await page.innerText('.dl-page h1')).trim(), 'Téléchargements');
+    assert.equal((await page.innerText('[data-dl-row="nxm:990001"] .dl-name b')).trim(), 'Mod Nexus n°990001');
     assert.deepEqual(jsErrors(page), []);
   });
 

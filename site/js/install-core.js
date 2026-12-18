@@ -8,6 +8,7 @@
 // - chaque fichier écrit est noté dans un manifeste AVANT d'être copié ; un fichier du jeu remplacé est
 //   d'abord sauvegardé ; désinstaller rend l'état exact d'avant, et ne touche jamais un fichier qui a changé depuis ;
 // - jamais d'écriture hors du dossier du jeu choisi et du dossier de CBModTune (isInside).
+import { tr } from './i18n.js';
 
 export const GAME_EXE_REL = 'bin/x64/Cyberpunk2077.exe';
 // Emplacements courants (proposés seulement s'ils contiennent le jeu).
@@ -23,13 +24,16 @@ export const KNOWN_ROOTS = ['archive', 'bin', 'r6', 'red4ext', 'engine', 'mods']
 const JUNK = /(^|\/)(__MACOSX(\/|$)|\.DS_Store$|Thumbs\.db$|desktop\.ini$)/i;
 const RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
 
+// Textes lus au moment de l'appel (langue choisie, site/js/i18n.js) : getters, jamais de tr() au chargement.
 export const LAYOUT_TXT = {
-  empty: 'L\'archive est vide : rien à copier.',
-  unsafe: 'L\'archive contient des chemins dangereux (qui sortent du dossier). Rien n\'est copié.',
-  fomod: 'Cette archive a un installateur à choix (FOMOD), que CBModTune ne sait pas encore lire. Rien n\'est copié.',
-  unknown: 'CBModTune ne reconnaît pas la forme de cette archive (pas de dossier archive, bin, r6, red4ext, engine ou mods, ni de fichier .archive). Rien n\'est copié.',
-  ambiguous: (list) => `L'archive contient plusieurs variantes (${list}) : CBModTune ne sait pas laquelle choisir. Rien n'est copié.`,
+  get empty() { return tr('L\'archive est vide : rien à copier.', 'The archive is empty: nothing to copy.'); },
+  get unsafe() { return tr('L\'archive contient des chemins dangereux (qui sortent du dossier). Rien n\'est copié.', 'The archive contains dangerous paths (that point outside the folder). Nothing is copied.'); },
+  get fomod() { return tr('Cette archive a un installateur à choix (FOMOD), que CBModTune ne sait pas encore lire. Rien n\'est copié.', 'This archive has an installer with choices (FOMOD), which CBModTune can\'t read yet. Nothing is copied.'); },
+  get unknown() { return tr('CBModTune ne reconnaît pas la forme de cette archive (pas de dossier archive, bin, r6, red4ext, engine ou mods, ni de fichier .archive). Rien n\'est copié.', 'CBModTune doesn\'t recognize this archive\'s layout (no archive, bin, r6, red4ext, engine or mods folder, and no .archive file). Nothing is copied.'); },
+  ambiguous: (list) => tr(`L'archive contient plusieurs variantes (${list}) : CBModTune ne sait pas laquelle choisir. Rien n'est copié.`,
+    `The archive contains several variants (${list}): CBModTune doesn't know which one to pick. Nothing is copied.`),
 };
+const rootName = () => tr('(racine)', '(root)');
 
 // ---------------------------------------------------------------- chemins
 
@@ -124,7 +128,7 @@ export function detectLayout(files) {
   }
   if (cand.size) {
     if (cand.size > 1) {
-      const names = [...cand.keys()].map((k) => k || '(racine)').slice(0, 4).join(', ');
+      const names = [...cand.keys()].map((k) => k || rootName()).slice(0, 4).join(', ');
       return { ok: false, reason: 'ambiguous', message: LAYOUT_TXT.ambiguous(names) };
     }
     const [prefix] = [...cand.keys()];
@@ -141,7 +145,7 @@ export function detectLayout(files) {
   const archives = list.filter((p) => ['archive', 'xl'].includes(ext(p)));
   if (!archives.length) return { ok: false, reason: 'unknown', message: LAYOUT_TXT.unknown };
   const dirs = [...new Set(archives.map(dirOf))];
-  if (dirs.length > 1) return { ok: false, reason: 'ambiguous', message: LAYOUT_TXT.ambiguous(dirs.map((d) => d || '(racine)').slice(0, 4).join(', ')) };
+  if (dirs.length > 1) return { ok: false, reason: 'ambiguous', message: LAYOUT_TXT.ambiguous(dirs.map((d) => d || rootName()).slice(0, 4).join(', ')) };
   return {
     ok: true, kind: 'archive', prefix: dirs[0],
     files: archives.map((p) => ({ from: p, to: `archive/pc/mod/${baseOf(p)}` })),
@@ -353,8 +357,8 @@ export function parseGameRunning(os, code, out) {
 // ---------------------------------------------------------------- textes
 
 export const ACTION_FR = {
-  'new': 'nouveau',
-  'replace-game': 'remplace un fichier du jeu (sauvegardé)',
-  'replace-mem': 'remplace un fichier installé avant par CBModTune (sauvegardé)',
-  'replace-run': 'remplace un fichier copié juste avant (sauvegardé)',
+  get 'new'() { return tr('nouveau', 'new'); },
+  get 'replace-game'() { return tr('remplace un fichier du jeu (sauvegardé)', 'replaces a game file (backed up)'); },
+  get 'replace-mem'() { return tr('remplace un fichier installé avant par CBModTune (sauvegardé)', 'replaces a file CBModTune installed earlier (backed up)'); },
+  get 'replace-run'() { return tr('remplace un fichier copié juste avant (sauvegardé)', 'replaces a file copied just before (backed up)'); },
 };

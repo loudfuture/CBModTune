@@ -11,6 +11,16 @@ const voice = (page, id) => page.locator(`input[data-ichoice-mod="${AIC}"][data-
 const lang = (page, id) => page.locator(`input[data-ichoice-mod="${AIC}"][data-ichoice-id="lang"][value="${id}"]`);
 const stored = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('mem.profile.v1')));
 const rowText = (page) => page.innerText(`[data-dl-row="${AIC}"]`);
+// Mots témoins du français (« a » et « ou » exclus : faux positifs) ; le texte est coupé en mots, accents compris.
+const FR_WORDS = new Set(['le', 'la', 'les', 'des', 'du', 'de', 'un', 'une', 'ton', 'ta', 'pour', 'dans', 'sur', 'et', 'est', 'à', 'ce',
+  'fichier', 'fichiers', 'dossier', 'jeu', 'colle', 'aucun', 'rien', 'choisir', 'chercher', 'vérifier', 'oublier', 'choisi', 'chemin', 'installé', 'tout', 'annuler']);
+const frenchIn = (text) => text.split(/[^\p{L}']+/u).map((w) => w.toLowerCase()).filter((w) => FR_WORDS.has(w) || w.startsWith('télécharg') || /^(l|d|n|qu|s|c|j|t)'/.test(w));
+// Mode application imité (signature du launcher dans le navigateur, sans Neutralino) : affichage seulement.
+async function fakeLauncher(page) {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 test MEM-launcher/neutralino' }));
+  await page.reload();
+  await page.waitForSelector('[data-nav-domain]');
+}
 
 async function openChoices(page) {
   await page.click('[data-tab="telechargements"]');
@@ -60,6 +70,49 @@ describe('interface : choix d\'installation', { skip: skip ?? false }, () => {
     await page.click(`[data-ichoice-reset="${AIC}"][data-ichoice-id="voice"]`);
     assert.equal(await voice(page, 'pocket').isChecked(), true, 'Revenir au conseil');
     assert.deepEqual(page.errors, []);
+  });
+
+  test('en anglais : Réglages, dossier du jeu dans le navigateur (l\'application seulement), sans mot français', async () => {
+    const page = await bench.open(undefined, { lang: 'en' });
+    await page.click('[data-tab="reglages"]');
+    assert.equal((await page.innerText('.game-sec h2')).trim(), 'Game folder');
+    assert.equal((await page.innerText('.game-sec .note')).trim(), 'Installing happens in the CBModTune.exe app.');
+    assert.deepEqual(frenchIn(await page.innerText('.game-sec')), []);
+    assert.deepEqual(page.errors, []);
+  });
+
+  test('en anglais : dossier du jeu et « Installé dans le jeu » en mode application (imité), sans mot français', async () => {
+    const page = await bench.open(undefined, { lang: 'en' });
+    await fakeLauncher(page);
+    await page.click('[data-tab="reglages"]');
+    const sec = page.locator('.game-sec');
+    assert.match(await sec.locator('h2').innerText(), /^Game folder\s+not set$/);
+    assert.match(await sec.locator('h2').getAttribute('title'), /^CBModTune copies mods into this folder/);
+    assert.deepEqual(await sec.locator('button').allInnerTexts(), ['Choose folder…', 'Find the game', 'Check']);
+    assert.equal((await sec.locator('label[for="game-path"]').innerText()).trim(), 'Or paste the path');
+    assert.equal(await sec.locator('#game-path').getAttribute('placeholder'), 'Paste a path, e.g. D:\\Games\\Cyberpunk 2077');
+    assert.match(await sec.locator('.kv').innerText(), /^Folder\s+not set$/);
+    assert.deepEqual(frenchIn(await sec.innerText()), []);
+    await sec.locator('[data-game-action="check"]').click();
+    await page.waitForSelector('[data-game-msg]');
+    assert.equal((await page.innerText('[data-game-msg]')).trim(), 'Choose the game folder, or paste its path in the field.');
+    await page.fill('#game-path', 'D:\\Games\\Cyberpunk 2077');
+    await page.click('[data-game-action="check"]');
+    await page.waitForFunction(() => /Details:/.test(document.querySelector('[data-game-msg]')?.innerText ?? ''));
+    assert.match(await page.innerText('[data-game-msg]'), /^This folder doesn't contain bin\\x64\\Cyberpunk2077\.exe\. Choose the game's main folder \(the one with bin, archive and r6\)\. \(Details: D:\/Games\/Cyberpunk 2077 — app functions unavailable \(.*\), restart the app\.\)$/);
+
+    await page.click('[data-tab="telechargements"]');
+    await page.waitForSelector('[data-inst-section] .empty');
+    assert.match(await page.innerText('[data-inst-section] h2'), /^Installed in the game by CBModTune\s*0$/);
+    assert.equal((await page.innerText('[data-inst-section] .empty')).trim(), 'Nothing installed by CBModTune yet.');
+    assert.deepEqual(frenchIn(await page.innerText('[data-inst-section]')), []);
+    // Changer de langue efface le message d'une action précédente (il était dans l'ancienne langue).
+    await page.click('[data-tab="reglages"]');
+    await page.click('[data-game-action="check"]');
+    await page.waitForSelector('[data-game-msg]');
+    await page.selectOption('#lang-select', 'fr');
+    assert.equal((await page.innerText('.game-sec h2')).trim().startsWith('Dossier du jeu'), true);
+    assert.equal(await page.locator('[data-game-msg]').count(), 0);
   });
 
   test('un ancien récap d\'essai (avant l\'installation réelle) est oublié sans erreur', async () => {
