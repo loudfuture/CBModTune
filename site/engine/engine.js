@@ -1,4 +1,4 @@
-// Moteur de décision MEM — fonctions pures, aucune dépendance au DOM.
+// Moteur de décision CBModTune — fonctions pures, aucune dépendance au DOM.
 // Spécification : docs/cahier-des-charges.md §8, §9, §10.
 // Toutes les valeurs « inconnues » restent null : jamais de zéro par défaut.
 

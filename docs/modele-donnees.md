@@ -157,7 +157,7 @@ Les deux listes ont la même forme ; un identifiant ne peut pas être dans les d
 |---|---|---|---|---|
 | `id` | chaîne | oui | identifiant cité par `requires` (`cet`, `red4ext`…). | non vide, unique sur les deux listes |
 | `label` | chaîne | oui | nom affiché. | non vide |
-| `place` | `game` ou `outside` | non | `game` = dans le dossier du jeu (défaut des `frameworks`), `outside` = hors du jeu, dans un dossier de MEM (défaut des `tools`). | valeur connue si présent |
+| `place` | `game` ou `outside` | non | `game` = dans le dossier du jeu (défaut des `frameworks`), `outside` = hors du jeu, dans un dossier de CBModTune (défaut des `tools`). | valeur connue si présent |
 | `requires[]` | ids d'outils | non | dépendances entre outils (ArchiveXL, TweakXL, Codeware → RED4ext). Absent = aucune. | liste si présent ; ids non contrôlés |
 | `nexus_id` | entier ou null | non | identifiant Nexus. Ceux des six frameworks sont donnés **de mémoire**, jamais cherchés sur Nexus (§12). | entier ou null si présent |
 | `nexus_id_note` | chaîne | non | réserve sur le numéro (« à vérifier par l'utilisateur ») ; l'interface affiche « (à vérifier) ». | aucune |
@@ -171,7 +171,7 @@ Démo : les six frameworks ont `place: "game"` et des fichiers de démonstration
 ## Installation (`mods[].install`)
 
 Principe (spec §20 point 21) : aucune logique écrite pour un mod. Tout est donné par les données et résolu par
-`resolveInstall`. Ces données servent au plan affiché dans le navigateur ; l'installation réelle de MEM.exe (spec §20
+`resolveInstall`. Ces données servent au plan affiché dans le navigateur ; l'installation réelle de CBModTune.exe (spec §20
 point 30) ne s'en sert pas pour copier : elle lit les vrais fichiers des archives téléchargées et détecte leur racine.
 
 | Champ | Type | Oblig. | Sens | Validation |
@@ -184,7 +184,7 @@ point 30) ne s'en sert pas pour copier : elle lit les vrais fichiers des archive
 Dossiers du jeu utilisés par la démo (à vérifier sur une vraie installation) : `archive/pc/mod`, `mods/<nom>` (REDmod),
 `bin/x64/plugins/cyber_engine_tweaks/mods/<nom>`, `red4ext/plugins/<nom>`, `r6/scripts/<nom>`, `r6/tweaks/<nom>`,
 `engine/config/platform/pc`, plus `bin/x64`, `red4ext`, `engine/tools` pour les outils. Hors du jeu :
-`%LOCALAPPDATA%\MEM\tools\<outil>`.
+`%LOCALAPPDATA%\CBModTune\tools\<outil>`.
 
 ### Points de choix (`install.choices[]`)
 

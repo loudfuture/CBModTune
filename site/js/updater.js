@@ -2,7 +2,7 @@
 //
 // Deux cas :
 // - dans l'application Windows (Neutralino, reconnue à son user agent) : lit le manifeste de mise à jour,
-//   télécharge la nouvelle version, vérifie son empreinte SHA-256, remplace MEM.exe (exe autonome)
+//   télécharge la nouvelle version, vérifie son empreinte SHA-256, remplace CBModTune.exe (exe autonome)
 //   ou resources.neu (ancienne installation en zip) dans le dossier de l'application, puis redémarre ;
 // - dans le navigateur (prototype web) : compare ../update/manifest.json au version.json du site
 //   et recharge la page sans cache si la version diffère.
@@ -11,6 +11,8 @@
 // pour une adresse inconnue) donne « Vérification impossible », jamais une installation.
 
 export const DEFAULT_MANIFEST_URL = 'http://100.117.232.60:8328/update/manifest.json';
+// Identifiant interne, gardé depuis l'ancien nom (MEM) : le changer casserait inLauncher() dans les fenêtres déjà
+// ouvertes et ne servirait à rien (docs/launcher.md, « Renommage en CBModTune »).
 const UA_MARK = 'MEM-launcher/neutralino'; // modes.window.extendUserAgentWith (neutralino.config.json)
 
 export const inLauncher = () => navigator.userAgent.includes(UA_MARK);
@@ -29,8 +31,8 @@ const MSG = {
   damaged: 'Le fichier reçu est abîmé. Rien n\'a été changé.',
   failed: 'La mise à jour n\'a pas pu s\'installer. Réessaie plus tard.',
   devMode: 'Mise à jour impossible dans ce mode de lancement.',
-  installedRestartByHand: 'Mise à jour installée. Ferme MEM et rouvre-le pour la voir.',
-  badName: 'Pour se mettre à jour, le fichier doit s\'appeler MEM.exe. Renomme-le puis réessaie.',
+  installedRestartByHand: 'Mise à jour installée. Ferme CBModTune et rouvre-le pour la voir.',
+  badName: 'Pour se mettre à jour, le fichier doit s\'appeler CBModTune.exe. Renomme-le puis réessaie.',
 };
 
 // Lit un document de version : un objet JSON avec un champ « version » texte non vide, sinon null.
@@ -69,7 +71,7 @@ let clientPromise = null;
 // Exporté : un seul chargement du client pour toute l'application (persist.js, téléchargements…).
 // L'adresse change à chaque chargement (?t=…) : jamais de copie en cache portant le jeton d'un ancien lancement.
 // Sans jeton (page rechargée alors que le serveur l'a déjà donné), on n'appelle pas init() : le client
-// afficherait sa barre rouge NE_CL_IVCTOKN ; MEM reste utilisable, sans les fonctions natives.
+// afficherait sa barre rouge NE_CL_IVCTOKN ; CBModTune reste utilisable, sans les fonctions natives.
 export function loadClient() {
   if (!clientPromise) {
     clientPromise = new Promise((resolve, reject) => {
@@ -159,19 +161,47 @@ async function checkInLauncher(ui, manifestURL = releaseManifestURL()) {
 
 // Exe autonome (ressources intégrées, NL_RESMODE « embedded ») : Neutralino ne lit que ce qu'il a
 // intégré, un resources.neu posé à côté serait ignoré. On remplace donc l'exe entier :
-// MEM.exe.new est écrit et vérifié, l'exe en cours est renommé MEM.exe.old (Windows autorise à renommer
-// un programme qui tourne, pas à l'écraser), MEM.exe.new prend sa place, puis relance.
-// MEM.exe.old est supprimé au lancement suivant (cleanupOldExe). filesystemScopes n'autorise que ces chemins.
-const EXE = 'MEM.exe';
+// CBModTune.exe.new est écrit et vérifié, l'exe en cours est renommé <son nom>.old (Windows autorise à renommer
+// un programme qui tourne, pas à l'écraser), CBModTune.exe.new devient CBModTune.exe, puis relance de CBModTune.exe.
+// Les .old sont effacés au lancement suivant (cleanupOldExe).
+//
+// Renommage (18/12/2026, ancien nom MEM) : l'exe s'appelle désormais CBModTune.exe. Un exe lancé sous l'ancien nom
+// (MEM.exe, ou « MEM (1).exe » enregistré par un navigateur) se renomme tout seul au démarrage puis se relance
+// (migrateExeName) ; la mise à jour accepte les deux noms et installe toujours sous CBModTune.exe.
+// Voir docs/launcher.md, « Renommage en CBModTune ».
+export const EXE = 'CBModTune.exe';
+export const OLD_EXE = 'MEM.exe';
 const baseName = (p) => String(p).split(/[\\/]/).pop();
+const NAME_RE = /^(MEM|CBModTune)(?: \(\d{1,3}\))?\.exe$/i;
+
+// Nom de l'exe lancé : 'new' (CBModTune.exe ou une copie « CBModTune (1).exe »), 'old' (MEM.exe ou « MEM (1).exe »),
+// ou null (autre nom : on ne touche à rien).
+export function exeNameKind(name) {
+  const m = NAME_RE.exec(String(name ?? '').trim());
+  if (!m) return null;
+  return m[1].toLowerCase() === 'mem' ? 'old' : 'new';
+}
+
+// Chemin d'un fichier voisin de l'exe lancé, écrit comme le chemin de lancement (mêmes séparateurs) : sert à
+// relancer par une commande qui passe commandAllowList (*CBModTune.exe). arg0 sans dossier : NL_PATH.
+export function siblingPath(arg0, name, nlPath, os) {
+  const a = String(arg0 ?? '');
+  if (/[\\/]/.test(a)) return a.replace(/[^\\/]+$/, name);
+  const p = `${String(nlPath ?? '.').replace(/[\\/]+$/, '')}/${name}`;
+  return os === 'Windows' ? p.replace(/\//g, '\\') : p;
+}
+
+// Restes d'une mise à jour à effacer au lancement : <nom de l'exe, ancien ou nouveau>.old.
+export const isOldLeftover = (entry) => /\.old$/i.test(String(entry)) && exeNameKind(String(entry).replace(/\.old$/i, '')) !== null;
 
 async function updateExe(N, ui, manifest, data, manifestURL) {
   const exe = data.exe && typeof data.exe === 'object' ? data.exe : null;
   if (!exe || !isHex64(exe.sha256) || !Number.isInteger(exe.size) || typeof exe.base64URL !== 'string' || !sameOrigin(exe.base64URL, manifestURL)) {
     throw new UpdateError(MSG.unchecked);
   }
-  // Le fichier lancé doit être NL_PATH/MEM.exe (un navigateur peut l'avoir enregistré en « MEM (1).exe »).
-  if (baseName(window.NL_ARGS[0]).toLowerCase() !== EXE.toLowerCase()) throw new UpdateError(MSG.badName);
+  // Le fichier lancé doit être dans NL_PATH et porter l'un des deux noms (copies « (1) » d'un navigateur comprises).
+  const running = baseName(window.NL_ARGS[0]);
+  if (!exeNameKind(running)) throw new UpdateError(MSG.badName);
 
   ui.busy(MSG.download);
   let bytes;
@@ -184,35 +214,76 @@ async function updateExe(N, ui, manifest, data, manifestURL) {
   }
   if (bytes.length !== exe.size || (await sha256hex(bytes)) !== exe.sha256) throw new UpdateError(MSG.damaged);
 
-  const target = `${window.NL_PATH}/${EXE}`;
+  const dir = window.NL_PATH;
+  const target = `${dir}/${EXE}`;
+  const self = `${dir}/${running}`;
+  const isSelf = running.toLowerCase() === EXE.toLowerCase();
+  const moved = []; // [de, vers] déjà faits, pour tout remettre en cas d'échec
+  const move = async (a, b) => { await N.filesystem.move(a, b); moved.push([a, b]); };
+  const exists = async (p) => { try { await N.filesystem.getStats(p); return true; } catch { return false; } };
   try { await N.filesystem.writeBinaryFile(`${target}.new`, bytes.buffer); } catch { throw new UpdateError(MSG.failed); }
   try { await N.filesystem.remove(`${target}.old`); } catch { /* absent : normal */ }
   try {
-    await N.filesystem.move(target, `${target}.old`);
-  } catch { throw new UpdateError(MSG.failed); }
-  try {
-    await N.filesystem.move(`${target}.new`, target);
+    // L'exe en cours laisse la place ; sous l'ancien nom, un CBModTune.exe déjà là (qui ne tourne pas) aussi.
+    if (!isSelf) {
+      try { await N.filesystem.remove(`${self}.old`); } catch { /* absent : normal */ }
+      if (await exists(target)) await move(target, `${target}.old`);
+    }
+    await move(self, `${self}.old`);
+    await move(`${target}.new`, target);
   } catch {
-    // remettre l'exe en place : MEM doit toujours pouvoir redémarrer
-    try { await N.filesystem.move(`${target}.old`, target); } catch { /* rien de plus à tenter */ }
+    // tout remettre en place : l'application doit toujours pouvoir redémarrer
+    for (const [a, b] of moved.reverse()) { try { await N.filesystem.move(b, a); } catch { /* rien de plus à tenter */ } }
     throw new UpdateError(MSG.failed);
   }
   ui.busy(MSG.restart);
   ui.setVersion(manifest.version);
-  try { await restart(N); } catch { throw new UpdateError(MSG.installedRestartByHand); }
+  try { await restart(N, EXE); } catch { throw new UpdateError(MSG.installedRestartByHand); }
 }
 
-// Au lancement : l'ancien exe laissé par la dernière mise à jour ne tourne plus, on peut l'effacer.
+// Au lancement : les anciens exe laissés par la dernière mise à jour ne tournent plus, on peut les effacer
+// (MEM.exe.old, CBModTune.exe.old, et leurs copies « (1) »). Rien d'autre n'est effacé.
 async function cleanupOldExe(N) {
   if (window.NL_RESMODE !== 'embedded') return;
-  try { await N.filesystem.remove(`${window.NL_PATH}/${EXE}.old`); } catch { /* absent : normal */ }
+  let names = [`${EXE}.old`, `${OLD_EXE}.old`];
+  try {
+    const list = await N.filesystem.readDirectory(window.NL_PATH);
+    names = [...new Set([...names, ...list.filter((e) => e.type === 'FILE').map((e) => e.entry).filter(isOldLeftover)])];
+  } catch { /* lecture impossible : les deux noms connus suffisent */ }
+  for (const n of names) { try { await N.filesystem.remove(`${window.NL_PATH}/${n}`); } catch { /* absent : normal */ } }
+}
+
+// Au démarrage, avant tout le reste (main.js) : un exe lancé sous l'ancien nom (MEM.exe, « MEM (1).exe ») se renomme
+// en CBModTune.exe si ce nom est libre, puis se relance sous ce nom. Windows permet de renommer un programme qui
+// tourne. Profil, clé Nexus, téléchargements et installations sont dans le dossier de l'exe (.storage/, downloads/,
+// installs/…), dont le nom ne dépend pas de celui de l'exe : rien n'est perdu.
+// Rend true si l'application va se fermer pour se relancer sous le nouveau nom.
+export async function migrateExeName() {
+  if (!inLauncher()) return false;
+  const N = await loadClient().catch(() => null);
+  if (!N || window.NL_RESMODE !== 'embedded') return false;
+  const running = baseName(window.NL_ARGS?.[0] ?? '');
+  if (exeNameKind(running) !== 'old') return false;
+  const target = `${window.NL_PATH}/${EXE}`;
+  try { await N.filesystem.getStats(target); return false; } catch { /* nom libre */ }
+  try { await N.filesystem.move(`${window.NL_PATH}/${running}`, target); } catch { return false; }
+  try {
+    await restart(N, EXE);
+    return true;
+  } catch {
+    // relance impossible : on continue sous l'ancien processus ; le prochain lancement se fera sous le nouveau nom.
+    return false;
+  }
 }
 
 // Même principe que Neutralino.app.restartProcess (relancer NL_ARGS en arrière-plan, puis quitter), mais
 // chaque argument est entre guillemets : le chemin Windows (C:\...) passe alors commandAllowList, qui
-// refuse les « \ » hors guillemets et n'autorise que *MEM.exe.
-async function restart(N) {
-  const cmd = window.NL_ARGS.map((a) => `"${String(a).replace(/"/g, '')}"`).join(' ');
+// refuse les « \ » hors guillemets et n'autorise que *CBModTune.exe (et *MEM.exe, pendant la transition).
+// name : relancer ce fichier, voisin de l'exe en cours (CBModTune.exe), avec les mêmes arguments.
+async function restart(N, name) {
+  const args = [...window.NL_ARGS];
+  if (name) args[0] = siblingPath(args[0], name, window.NL_PATH, window.NL_OS);
+  const cmd = args.map((a) => `"${String(a).replace(/"/g, '')}"`).join(' ');
   await N.os.execCommand(cmd, { background: true });
   await N.app.exit();
 }

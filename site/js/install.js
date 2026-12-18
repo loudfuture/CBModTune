@@ -1,15 +1,15 @@
-// Installation réelle dans le jeu (application MEM.exe seulement), voir docs/launcher.md « Installation ».
+// Installation réelle dans le jeu (application CBModTune.exe seulement), voir docs/launcher.md « Installation ».
 //
 // Parcours : bouton « Installer » de la barre d'action → vérifications (compte Nexus, dossier du jeu, jeu fermé)
-// → téléchargement de ce qui manque → MEM ouvre chaque archive dans <MEM>/staging/ (tar.exe de Windows, 7-Zip en
+// → téléchargement de ce qui manque → CBModTune ouvre chaque archive dans <CBModTune>/staging/ (tar.exe de Windows, 7-Zip en
 // second choix) → retrait de ce qui n'est plus choisi (désinstallation exacte) → copie dans le jeu (outils d'abord,
 // puis les mods, puis leurs parties) → récap. Pas de fenêtre de confirmation : une fenêtre ne s'ouvre avant la copie
 // que s'il y a un problème (« Installer le reste » / « Annuler »). Le bouton « Jouer » est ici aussi (launchGame).
 //
-// Garde-fous : un manifeste par fichier téléchargé installé (<MEM>/installs/NNNNNN.json) écrit AVANT la copie ;
-// chaque fichier du jeu remplacé est d'abord sauvegardé (<MEM>/backups/<date>/<n°>/…) ; « Désinstaller » et
+// Garde-fous : un manifeste par fichier téléchargé installé (<CBModTune>/installs/NNNNNN.json) écrit AVANT la copie ;
+// chaque fichier du jeu remplacé est d'abord sauvegardé (<CBModTune>/backups/<date>/<n°>/…) ; « Désinstaller » et
 // « Tout annuler » remettent l'état exact d'avant ; rien n'est effacé dans le jeu hors du manifeste ; aucune
-// écriture hors du dossier du jeu choisi et du dossier de MEM (vérifié avant CHAQUE écriture, voir guard()).
+// écriture hors du dossier du jeu choisi et du dossier de CBModTune (vérifié avant CHAQUE écriture, voir guard()).
 // Toutes les décisions viennent de install-core.js (pur, testé) ; ce fichier lit le disque et exécute.
 import { inLauncher, loadClient } from './updater.js';
 import * as C from './install-core.js';
@@ -26,20 +26,20 @@ const memDir = () => C.normPath(window.NL_PATH);
 const KIND_FR = { framework: 'outil', tool: 'outil', mod: 'mod' };
 
 export const TXT = {
-  browser: 'L\'installation se fait dans l\'application MEM.exe.',
+  browser: 'L\'installation se fait dans l\'application CBModTune.exe.',
   noGame: 'Choisis le dossier du jeu dans Réglages.',
   badGame: 'Ce dossier ne contient pas bin\\x64\\Cyberpunk2077.exe. Choisis le dossier principal du jeu (celui qui contient bin, archive et r6).',
-  gameRunning: 'Cyberpunk 2077 est ouvert. Ferme le jeu, puis réessaie : MEM ne copie rien pendant que le jeu tourne.',
-  gameUnknown: 'MEM n\'a pas pu vérifier si le jeu est ouvert. Ferme-le avant de continuer.',
+  gameRunning: 'Cyberpunk 2077 est ouvert. Ferme le jeu, puis réessaie : CBModTune ne copie rien pendant que le jeu tourne.',
+  gameUnknown: 'CBModTune n\'a pas pu vérifier si le jeu est ouvert. Ferme-le avant de continuer.',
   busy: 'Un téléchargement est en cours. Attends qu\'il finisse, puis réessaie.',
   nothing: 'Aucun fichier téléchargé pour ta sélection. Télécharge d\'abord les fichiers.',
-  outside: 'MEM a refusé d\'écrire hors du dossier du jeu et du sien. Rien de plus n\'a été fait.',
-  manifestGame: 'Le dossier du jeu noté dans le manifeste ne contient plus bin\\x64\\Cyberpunk2077.exe : MEM n\'y touche pas.',
+  outside: 'CBModTune a refusé d\'écrire hors du dossier du jeu et du sien. Rien de plus n\'a été fait.',
+  manifestGame: 'Le dossier du jeu noté dans le manifeste ne contient plus bin\\x64\\Cyberpunk2077.exe : CBModTune n\'y touche pas.',
   installing: 'Une installation est déjà en cours.',
-  browserPlay: 'Le jeu se lance depuis l\'application MEM.exe.',
+  browserPlay: 'Le jeu se lance depuis l\'application CBModTune.exe.',
   alreadyRunning: 'Le jeu est déjà ouvert.',
-  playBadChar: 'Le chemin du dossier du jeu contient un caractère que MEM ne peut pas passer à Windows (% ! ^ & " < > | ou $). Renomme le dossier, puis choisis-le à nouveau dans Réglages.',
-  playFailed: 'MEM n\'a pas pu lancer le jeu.',
+  playBadChar: 'Le chemin du dossier du jeu contient un caractère que CBModTune ne peut pas passer à Windows (% ! ^ & " < > | ou $). Renomme le dossier, puis choisis-le à nouveau dans Réglages.',
+  playFailed: 'CBModTune n\'a pas pu lancer le jeu.',
   launched: 'Jeu lancé.',
   notLaunched: 'Jeu pas lancé : l\'installation n\'a pas tout fait.',
 };
@@ -79,7 +79,7 @@ export function gameFolderSection() {
     ? `<ul class="game-found">${found.map((p) => `<li><code>${esc(showPath(p))}</code> <button class="btn small" data-game-action="use" data-game-path="${esc(p)}">Utiliser</button></li>`).join('')}</ul>`
     : '<p class="note">Aucun des emplacements courants (GOG, Steam, Epic) ne contient le jeu. Choisis le dossier à la main.</p>';
   return `<section class="sec nx-sec game-sec">
-    <h2 title="MEM copie les mods dans ce dossier, qui doit contenir bin\\x64\\Cyberpunk2077.exe. Il n'écrit que dans ce dossier et dans le sien, et sauvegarde tout fichier du jeu qu'il remplace.">Dossier du jeu <span>${g ? 'choisi' : 'pas choisi'}</span></h2>
+    <h2 title="CBModTune copie les mods dans ce dossier, qui doit contenir bin\\x64\\Cyberpunk2077.exe. Il n'écrit que dans ce dossier et dans le sien, et sauvegarde tout fichier du jeu qu'il remplace.">Dossier du jeu <span>${g ? 'choisi' : 'pas choisi'}</span></h2>
     ${msg}
     <dl class="kv"><dt>Dossier</dt><dd data-game-path-now>${g ? `<code>${esc(showPath(g.path))}</code>` : '<span class="tag bad">pas choisi</span>'}</dd></dl>
     <div class="actions-group nx-actions">
@@ -122,7 +122,7 @@ async function gameAction(act, b) {
       gameMsg = null;
     } else if (act === 'forget') { writeGame(null); gameMsg = { tone: 'ok', text: 'Dossier du jeu oublié.' }; }
   } catch {
-    gameMsg = { tone: 'bad', text: 'MEM n\'a pas pu ouvrir la fenêtre de choix du dossier. Colle le chemin à la place.' };
+    gameMsg = { tone: 'bad', text: 'CBModTune n\'a pas pu ouvrir la fenêtre de choix du dossier. Colle le chemin à la place.' };
   } finally { gameBusy = false; ui.rerender(); }
 }
 
@@ -185,7 +185,7 @@ async function removeFile(path) {
   guard(path);
   const s = await stats(path);
   if (!s) return;
-  if (!s.isFile) throw new InstallError(`MEM n'efface que des fichiers qu'il a copiés : ${showPath(path)}`);
+  if (!s.isFile) throw new InstallError(`CBModTune n'efface que des fichiers qu'il a copiés : ${showPath(path)}`);
   const N = await loadClient();
   await N.filesystem.remove(path);
 }
@@ -198,7 +198,7 @@ async function removeEmptyDir(path) {
   if (entries.filter((e) => e.entry !== '.' && e.entry !== '..').length) return;
   await N.filesystem.remove(path);
 }
-// Dossier de travail de MEM (staging/ ou backups/) : seul cas où un dossier entier est effacé.
+// Dossier de travail de CBModTune (staging/ ou backups/) : seul cas où un dossier entier est effacé.
 async function removeMemTree(path) {
   const m = memDir();
   if (!C.isInside(path, `${m}/staging`, ci()) && !C.isInside(path, `${m}/backups`, ci())) throw new InstallError(TXT.outside);
@@ -241,7 +241,7 @@ function ensureManifests() {
   if (manifestsLoaded || !inLauncher()) return;
   if (!manifestsLoading) manifestsLoading = loadManifests().catch(() => { manifestsLoaded = true; }).finally(() => { manifestsLoading = null; ui.onChanged(null); });
 }
-// Clés des éléments installés par MEM (pour profile.installed / installedDeps).
+// Clés des éléments installés par CBModTune (pour profile.installed / installedDeps).
 export function installedKeys() { return [...new Set(manifests.map((m) => m.key))]; }
 // Ce qui est dans le jeu, fichier par fichier, pour la barre d'action ; null tant que les manifestes ne sont pas lus.
 export function installedFiles() {
@@ -376,7 +376,7 @@ export async function startSync(o) {
   return { started: true };
 }
 
-// Éléments qui comptent pour le jeu : pas les outils hors du jeu (MEM ne les installe pas, spec §20 point 30).
+// Éléments qui comptent pour le jeu : pas les outils hors du jeu (CBModTune ne les installe pas, spec §20 point 30).
 export const gameItems = (items) => (items ?? []).filter((i) => i.place !== 'outside');
 const itemFor = (items, key) => items.find((i) => i.key === key) ?? null;
 // Mod ajouté par un lien nxm:// collé, à remettre : on le retrouve par son manifeste.
@@ -388,7 +388,7 @@ function looseItem(key) {
 async function extract(u, runId) {
   const m = memDir();
   const rel = C.relativeTo(u.archivePath, m, ci());
-  if (!rel || !rel.startsWith('downloads/')) throw new InstallError('Ce fichier n\'est pas dans le dossier downloads de MEM.');
+  if (!rel || !rel.startsWith('downloads/')) throw new InstallError('Ce fichier n\'est pas dans le dossier downloads de CBModTune.');
   if (!(await stats(u.archivePath))?.isFile) throw new InstallError('Le fichier téléchargé a disparu du dossier downloads. Télécharge-le à nouveau.');
   const destRel = `staging/${runId}/${u.id}`;
   const dest = `${m}/${destRel}`;
@@ -407,9 +407,9 @@ async function extract(u, runId) {
   }
   const detail = ` (Détail : ${details.join(' ; ')})`;
   if (!cmdOk) {
-    if (!isWin()) throw new InstallError(`MEM n'a pas pu ouvrir cette archive.${detail}`);
+    if (!isWin()) throw new InstallError(`CBModTune n'a pas pu ouvrir cette archive.${detail}`);
     throw new InstallError(tools.includes('7z')
-      ? `MEM n'a pas pu ouvrir cette archive, même avec 7-Zip. Elle est peut-être abîmée : télécharge-la à nouveau.${detail}`
+      ? `CBModTune n'a pas pu ouvrir cette archive, même avec 7-Zip. Elle est peut-être abîmée : télécharge-la à nouveau.${detail}`
       : `Format non pris en charge : installe 7-Zip (7-zip.org), puis réessaie.${detail}`);
   }
   const N = await loadClient();
@@ -437,7 +437,7 @@ async function prepare(units, gd, ctx, notInstalled, runState, sync) {
       const layout = C.detectLayout(x.files);
       if (!layout.ok) { u.error = layout.message; continue; }
       u.files = layout.files; u.skipped = layout.skipped; u.layout = { kind: layout.kind, prefix: layout.prefix };
-    } catch (e) { u.error = userMsg(e, 'MEM n\'a pas pu ouvrir cette archive.'); }
+    } catch (e) { u.error = userMsg(e, 'CBModTune n\'a pas pu ouvrir cette archive.'); }
   }
   progress('Comparaison avec les fichiers du jeu…');
   const existing = new Set();
@@ -460,7 +460,7 @@ async function prepare(units, gd, ctx, notInstalled, runState, sync) {
   return { runId, gameDir: gd, units, plan, existing, owned, notInstalled, ctx, gameUnknown: runState === null, reinstallSeqs: new Set(sync?.reinstall ?? []) };
 }
 
-// Outils nécessaires : présents (installés par MEM, maintenant ou avant, ou prévus dans cette installation) ou manquants.
+// Outils nécessaires : présents (installés par CBModTune, maintenant ou avant, ou prévus dans cette installation) ou manquants.
 function depsState(ctx, keysNow) {
   return (ctx.deps ?? []).map((d) => ({ label: d.label, neededBy: d.neededBy ?? [], present: keysNow.has(`fw:${d.id}`), place: d.place }));
 }
@@ -565,7 +565,7 @@ async function execute() {
   if (!p || running) return;
   running = true;
   ui.refreshBar();
-  ui.openModal('Installation', `${progressHtml('Copie dans le jeu…')}<p class="note">Ne ferme pas MEM pendant la copie.</p>`);
+  ui.openModal('Installation', `${progressHtml('Copie dans le jeu…')}<p class="note">Ne ferme pas CBModTune pendant la copie.</p>`);
   const done = [];
   const removed = [];
   const failed = p.units.filter((u) => u.error).map((u) => ({ label: u.label, file: u.fileLabel ?? u.archiveName, why: u.error }));
@@ -683,7 +683,7 @@ async function uninstall(list, what) {
     const kept = [];
     for (const m of [...list].sort((a, b) => b.seq - a.seq)) kept.push(...(await uninstallOne(m)));
     instMsg = kept.length
-      ? { tone: 'warn', text: `${what} : désinstallé. Laissés tels quels car changés depuis (leur sauvegarde reste dans MEM) : ${kept.slice(0, 6).join(', ')}${kept.length > 6 ? '…' : ''}.` }
+      ? { tone: 'warn', text: `${what} : désinstallé. Laissés tels quels car changés depuis (leur sauvegarde reste dans CBModTune) : ${kept.slice(0, 6).join(', ')}${kept.length > 6 ? '…' : ''}.` }
       : { tone: 'ok', text: `${what} : désinstallé, le jeu est revenu comme avant.` };
     ui.journal('installation', `Désinstallé : ${what}.`);
   } catch (e) {
@@ -711,10 +711,10 @@ export function installedSectionHtml() {
       <button class="btn small" data-inst-uninstall="${esc(key)}" ${running ? 'disabled' : ''}>Désinstaller</button></li>`;
   }).join('');
   return `<section class="sec inst-sec" data-inst-section>
-    <h2>Installé dans le jeu par MEM <span>${byKey.size}</span></h2>
+    <h2>Installé dans le jeu par CBModTune <span>${byKey.size}</span></h2>
     ${msg}
     ${!manifestsLoaded ? '<p class="faint">Lecture…</p>' : byKey.size ? `<ul class="inst-list">${rowsHtml}</ul>
-      <div class="actions-group"><button class="btn small" data-inst-undo-all ${running ? 'disabled' : ''} title="Remet le jeu comme avant la première installation par MEM">Tout annuler</button></div>` : '<p class="empty">Rien d\'installé par MEM pour l\'instant.</p>'}
+      <div class="actions-group"><button class="btn small" data-inst-undo-all ${running ? 'disabled' : ''} title="Remet le jeu comme avant la première installation par CBModTune">Tout annuler</button></div>` : '<p class="empty">Rien d\'installé par CBModTune pour l\'instant.</p>'}
   </section>`;
 }
 
@@ -742,7 +742,7 @@ export function recapHtml(li) {
     <ol class="deplist">${deps || '<li class="empty">Aucun outil nécessaire.</li>'}</ol>
     ${li.notInstalled.length ? `<h3 class="sub">Pas installés</h3><ul class="inst">${li.notInstalled.map((x) => `<li><span class="iname">${esc(x.label)}</span><span class="${x.kind === 'mod' ? 'faint' : 'bad'}">${esc(x.why)}</span></li>`).join('')}</ul>` : ''}
     ${li.choices.length ? `<h3 class="sub">Tes choix</h3><ul class="recap-choices">${choices}</ul>` : ''}
-    <p class="note">Pour revenir en arrière : Téléchargements, « Installé dans le jeu par MEM », bouton « Désinstaller » ou « Tout annuler ».</p>`;
+    <p class="note">Pour revenir en arrière : Téléchargements, « Installé dans le jeu par CBModTune », bouton « Désinstaller » ou « Tout annuler ».</p>`;
 }
 
 // ---------------------------------------------------------------- branchement
@@ -751,7 +751,7 @@ export function initInstall(o) {
   ui = { ...ui, ...o };
   if (inLauncher()) {
     ensureManifests();
-    // Jeu ouvert ? (Jouer grisé) : au démarrage, quand MEM revient au premier plan, et toutes les 10 s.
+    // Jeu ouvert ? (Jouer grisé) : au démarrage, quand CBModTune revient au premier plan, et toutes les 10 s.
     setTimeout(pollGame, 1500);
     window.addEventListener('focus', () => pollGame());
     setInterval(() => { if (document.visibilityState !== 'hidden') pollGame(); }, 10000);
@@ -771,8 +771,8 @@ export function initInstall(o) {
     }
     if ('instUndoAll' in b.dataset) {
       if (!manifests.length) return;
-      if (!confirm('Tout annuler ? MEM retire tout ce qu\'il a copié dans le jeu et remet les fichiers sauvegardés.')) return;
-      uninstall([...manifests], 'Toutes les installations de MEM');
+      if (!confirm('Tout annuler ? CBModTune retire tout ce qu\'il a copié dans le jeu et remet les fichiers sauvegardés.')) return;
+      uninstall([...manifests], 'Toutes les installations de CBModTune');
     }
   });
   document.addEventListener('keydown', (e) => {

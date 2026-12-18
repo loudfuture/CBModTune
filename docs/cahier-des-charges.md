@@ -1,9 +1,9 @@
-# MOD EXPERIENCE MANAGER
+# CBModTune (anciennement MOD EXPERIENCE MANAGER, MEM)
 ## Cahier des charges fonctionnel et technique — dossier de transmission à un LLM
 
 **Version du document :** 1.0 — 12 décembre 2026  
 **Statut :** conception, aucun moteur de décision ni installateur opérationnel validé.  
-**Nom de travail :** Mod Experience Manager (MEM), modifiable.  
+**Nom :** CBModTune depuis le 18/12/2026 (§20 point 35) ; nom de travail d'origine : Mod Experience Manager (MEM). Les points datés du §20 gardent le nom de leur époque.  
 **Cible initiale :** Cyberpunk 2077, Windows 10/11, profil de référence Cyberpunk 2.5 (version cible demandée, à détecter et vérifier réellement).  
 **Ambition ultérieure :** moteur réutilisable pour d'autres jeux, sans développer le multijeu dans le MVP.
 
@@ -17,7 +17,7 @@ Priorité absolue : faire comprendre rapidement **ce que le jeu devient, quelle 
 
 Aujourd'hui, le joueur parcourt des centaines de fiches, compare des promesses, vérifie les versions, dépendances, conflits et recoupements, installe manuellement, puis recommence après quelques mois. Les gestionnaires traditionnels traitent principalement des fichiers et des listes de mods. Le problème est en amont : la décision fonctionnelle.
 
-MEM inverse cette logique : le joueur sélectionne des **modules d'expérience**, puis le logiciel compose et explique un ensemble de mods adapté à ses intentions, à son installation et à ses contraintes. Il conserve les décisions dans un profil évolutif. Le joueur peut reprendre le contrôle à tout moment.
+CBModTune inverse cette logique : le joueur sélectionne des **modules d'expérience**, puis le logiciel compose et explique un ensemble de mods adapté à ses intentions, à son installation et à ses contraintes. Il conserve les décisions dans un profil évolutif. Le joueur peut reprendre le contrôle à tout moment.
 
 Cas fondateur : jouer à Cyberpunk avec AI Companions (LLM), éventuellement enrichir les interactions, la population, les conséquences des actions et les événements. La fidélité absolue au vanilla n'est pas une obligation : les transformations sont bienvenues lorsqu'elles sont pertinentes. Le joueur ne veut ni fonctionnalités marketing sans effet tangible, ni dix mods qui réalisent la même chose, ni une campagne spoilée par le catalogue.
 
@@ -69,7 +69,7 @@ Cas fondateur : jouer à Cyberpunk avec AI Companions (LLM), éventuellement enr
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ MEM — Cyberpunk 2077                       Version du jeu : détectée     _ □ × │
+│ CBModTune — Cyberpunk 2077                 Version du jeu : détectée     _ □ × │
 ├──────────────────────────────────────────────────────────────────────────────┤
 │ Profil     Modules     Combinaisons     Impact global     Évolution          │
 ├──────────────┬───────────────────────────────────┬───────────────────────────┤
@@ -712,6 +712,21 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
       info-bulle.
     Gardés : le tuto de la clé Nexus, les erreurs rouges, les informations de la barre d'action, « pas encore
     vérifiées » sur la page de téléchargement. Test : `tests/ui/navigation.test.mjs` (« désencombrement »).
+
+35. **Renommage en CBModTune** (18/12/2026, demande de l'utilisateur : « REBRANDE POUR "CBModTune" et non plus
+    "MEM" » ; nom vérifié libre, aucun logiciel ni mod de ce nom). Partout où l'utilisateur le voit : titre de la
+    fenêtre et de la page, logo, messages, info-bulles, récap, accueil et page de téléchargement, en-tête Nexus
+    `Application-Name`, Neutralino (`applicationName`, titre, `description`, `cli.binaryName`), README, CLAUDE.md, docs.
+    L'exe s'appelle `CBModTune.exe` (`/download/CBModTune.exe`, `/update/CBModTune.exe.b64`, plus `/update/MEM.exe.b64`,
+    copie identique) ; `Reinitialiser-CBModTune.cmd` remplace `Reinitialiser-MEM.cmd` et reconnaît les deux noms.
+    - **Gardés sous l'ancien nom** (sinon profil perdu ou mise à jour cassée) : clés `mem.*`, `mem_local`,
+      `applicationId` `mem.cyberlauncher1.launcher`, marque `MEM-launcher/neutralino`, variables `MEM_*` des scripts,
+      dossiers `downloads/ installs/ backups/ staging/ .storage/ .tmp/`, manifestes d'installation.
+    - **Migration en un clic** : l'ancien `MEM.exe` installe le nouvel exe sous `MEM.exe` (son code n'a pas changé) ;
+      au démarrage, le nouvel exe voit qu'il s'appelle `MEM.exe` (ou « MEM (1).exe »), se renomme en `CBModTune.exe`
+      si ce nom est libre, se relance ; `MEM.exe.old` est effacé au lancement suivant. La mise à jour accepte les
+      deux noms et installe toujours sous `CBModTune.exe` ; `commandAllowList` : `*CBModTune.exe` et `*MEM.exe`.
+    Détails : `docs/launcher.md` « Renommage en CBModTune ».
 
 ### Non fait / en attente
 

@@ -1,14 +1,14 @@
 // Barre d'action (Installer / Jouer) : la partie PURE, testée par tests/sync.test.mjs. Aucun DOM, aucun disque.
 // Voir docs/launcher.md, « Le bouton Installer et le bouton Jouer », et la spec §20 point 32.
 //
-// Idée : comparer ce que l'utilisateur a choisi dans MEM (les fichiers Nexus de chaque élément de la liste) avec ce
-// qui est vraiment dans le jeu (manifestes de MEM). L'écart donne un nombre de changements, et ce nombre, à lui
+// Idée : comparer ce que l'utilisateur a choisi dans CBModTune (les fichiers Nexus de chaque élément de la liste) avec ce
+// qui est vraiment dans le jeu (manifestes de CBModTune). L'écart donne un nombre de changements, et ce nombre, à lui
 // seul, décide des libellés : « Installer (N) », « Installer en + (N) », « Réinstaller (N) » ou « ✓ Installé ».
 
 import { uninstallBlockers, relKey, normPath, catRank } from './install-core.js';
 
 // Clés installées que la liste ne connaît pas mais qu'on garde : un mod ajouté par un lien nxm:// collé dans
-// Téléchargements (hors de la liste de MEM). Il n'y a pas de case pour le « décocher » : on ne le retire que par
+// Téléchargements (hors de la liste de CBModTune). Il n'y a pas de case pour le « décocher » : on ne le retire que par
 // « Désinstaller ». Il ne compte donc jamais comme un changement à faire.
 export const LOOSE_PREFIX = 'nxm:';
 const isLoose = (key) => String(key).startsWith(LOOSE_PREFIX);
@@ -19,10 +19,10 @@ const byKey = (list) => {
   return m;
 };
 
-// Écart entre les choix de MEM et le jeu.
+// Écart entre les choix de CBModTune et le jeu.
 // desired   : [{ key, files: number[] | null }] — files = identifiants Nexus des fichiers cochés de l'élément ;
 //             null si la liste des fichiers n'est pas encore connue (alors l'élément compte pour un fichier : le
-//             fichier principal, que MEM prendra par défaut).
+//             fichier principal, que CBModTune prendra par défaut).
 // installed : [{ key, fileId: number | null, broken?: boolean }] — un par fichier installé (manifestes) ;
 //             fileId null quand on ne connaît que l'élément (navigateur : profile.installed).
 // Compte, élément par élément :
@@ -204,7 +204,7 @@ export function keepFailedReinstalls(manifests, remove, failedSeqs) {
 // le PREMIER mot de la commande à des motifs (« * » permis) : le motif « *\bin\x64\Cyberpunk2077.exe » ne laisse
 // lancer qu'un fichier qui s'appelle Cyberpunk2077.exe dans un dossier bin\x64. Sous Windows, Neutralino passe la
 // commande à « cmd.exe /c "…" » : le chemin, entre guillemets, ne doit contenir aucun caractère que cmd.exe
-// interprète (% ! ^ " & < > |) ; sinon MEM refuse et le dit. Rend { command, cwd } ou { error }.
+// interprète (% ! ^ " & < > |) ; sinon CBModTune refuse et le dit. Rend { command, cwd } ou { error }.
 export const PLAY_EXE_REL = 'bin/x64/Cyberpunk2077.exe';
 const SAFE_GAME_DIR = /^[\p{L}\p{N} ._()+,'\-[\]~#@{}=;/:]+$/u;
 export function playCommand(os, gameDir) {

@@ -4,7 +4,7 @@
 # sur http://100.117.232.60:8328/ via ~/bin/publier-site.sh.
 #
 #   /            accueil : « Essayer dans le navigateur » ou « Télécharger le launcher »
-#   /download/   page de présentation : MEM.exe (exe unique) et code source
+#   /download/   page de présentation : CBModTune.exe (exe unique) et code source
 #   /update/     manifest.json + resources.neu, lus par le bouton Mettre à jour du launcher
 #
 # À lancer depuis le dépôt principal (~/DEV/CYBERLAUNCHER1) : publier-site.sh refuse

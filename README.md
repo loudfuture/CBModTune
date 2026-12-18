@@ -1,6 +1,6 @@
-# MEM — Mod Experience Manager (launcher Windows)
+# CBModTune — launcher de mods pour Cyberpunk 2077 (anciennement MEM, Mod Experience Manager)
 
-Application Windows (`MEM.exe`, interface dans `site/`) de l'écran de décision décrit dans `docs/cahier-des-charges.md`
+Application Windows (`CBModTune.exe`, interface dans `site/`) de l'écran de décision décrit dans `docs/cahier-des-charges.md`
 (Cyberpunk 2077). On choisit des **modules d'expérience** ; le moteur compose,
 note et explique un combo de mods, montre le **Delta Stats** et les
 **associations** (complément, recoupement, remplacement, conflit) avec leur niveau de preuve.
@@ -9,7 +9,7 @@ note et explique un combo de mods, montre le **Delta Stats** et les
 Le catalogue est un jeu de **données de démonstration fictives** (`fixture: true`) :
 niveaux, versions, coûts et statuts techniques ne décrivent pas les mods réels.
 
-En ligne : http://100.117.232.60:8328/ (accueil et téléchargement de `MEM.exe`). Plus de version navigateur publiée
+En ligne : http://100.117.232.60:8328/ (accueil et téléchargement de `CBModTune.exe`). Plus de version navigateur publiée
 (18/12/2026) : `npm run serve` ne sert qu'au développement et aux tests.
 
 ## Lancer
@@ -30,10 +30,10 @@ Aucune étape de build : HTML, CSS et modules ES servis tels quels.
 
 - `/` : accueil, un bouton « Télécharger le launcher » (sources dans `landing/`) ;
 - `/download/` : présentation du launcher (le problème, les 3 étapes, captures, confiance, mise à jour) et téléchargement
-  de l'exe unique `MEM.exe` (rien à dézipper, aide au premier lancement face aux avertissements de Windows) et du code
-  source (`MEM-sources.zip`), « Pas encore disponible » si l'exe n'a pas été construit. Les captures
+  de l'exe unique `CBModTune.exe` (rien à dézipper, aide au premier lancement face aux avertissements de Windows) et du code
+  source (`CBModTune-sources.zip`), « Pas encore disponible » si l'exe n'a pas été construit. Les captures
   (`landing/img/`) sont produites par `npm run screens` (`scripts/screens.mjs`, sert `site/` en local) ;
-- `/update/` : `manifest.json`, `MEM.exe.b64`, `resources.neu` et `resources.neu.b64`, lus par le bouton Mettre à jour du launcher.
+- `/update/` : `manifest.json`, `CBModTune.exe.b64` (et `MEM.exe.b64`, même fichier sous l'ancien nom), `resources.neu` et `resources.neu.b64`, lus par le bouton Mettre à jour du launcher.
 
 Le launcher (Windows 10/11 64 bits, WebView2) est construit par `scripts/build-launcher.sh` dans `dist/launcher/`. Détails : `docs/launcher.md`.
 Une fois installé, il se met à jour lui-même : pas besoin de revenir sur la page de téléchargement.

@@ -113,7 +113,7 @@ describe('interface : compte Nexus et téléchargements', { skip: skip ?? false 
     assert.doesNotMatch(await page.innerText('.nx-sec'), new RegExp(GOOD), 'la clé n\'est pas affichée en entier');
 
     const v = calls.find((c) => c.path === '/v1/users/validate.json' && c.headers.apikey === GOOD);
-    assert.equal(v.headers['application-name'], 'MEM');
+    assert.equal(v.headers['application-name'], 'CBModTune');
     assert.match(v.headers['application-version'], /^\d+\.\d+\.\d+$/);
     assert.equal(await page.evaluate(() => localStorage.getItem('mem.profile.v1').includes('GOODKEY')), false, 'pas dans le profil');
 

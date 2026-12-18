@@ -7,7 +7,7 @@
 //   si la forme n'est pas reconnue, rien n'est copié et on le dit ;
 // - chaque fichier écrit est noté dans un manifeste AVANT d'être copié ; un fichier du jeu remplacé est
 //   d'abord sauvegardé ; désinstaller rend l'état exact d'avant, et ne touche jamais un fichier qui a changé depuis ;
-// - jamais d'écriture hors du dossier du jeu choisi et du dossier de MEM (isInside).
+// - jamais d'écriture hors du dossier du jeu choisi et du dossier de CBModTune (isInside).
 
 export const GAME_EXE_REL = 'bin/x64/Cyberpunk2077.exe';
 // Emplacements courants (proposés seulement s'ils contiennent le jeu).
@@ -26,9 +26,9 @@ const RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
 export const LAYOUT_TXT = {
   empty: 'L\'archive est vide : rien à copier.',
   unsafe: 'L\'archive contient des chemins dangereux (qui sortent du dossier). Rien n\'est copié.',
-  fomod: 'Cette archive a un installateur à choix (FOMOD), que MEM ne sait pas encore lire. Rien n\'est copié.',
-  unknown: 'MEM ne reconnaît pas la forme de cette archive (pas de dossier archive, bin, r6, red4ext, engine ou mods, ni de fichier .archive). Rien n\'est copié.',
-  ambiguous: (list) => `L'archive contient plusieurs variantes (${list}) : MEM ne sait pas laquelle choisir. Rien n'est copié.`,
+  fomod: 'Cette archive a un installateur à choix (FOMOD), que CBModTune ne sait pas encore lire. Rien n\'est copié.',
+  unknown: 'CBModTune ne reconnaît pas la forme de cette archive (pas de dossier archive, bin, r6, red4ext, engine ou mods, ni de fichier .archive). Rien n\'est copié.',
+  ambiguous: (list) => `L'archive contient plusieurs variantes (${list}) : CBModTune ne sait pas laquelle choisir. Rien n'est copié.`,
 };
 
 // ---------------------------------------------------------------- chemins
@@ -166,10 +166,10 @@ export function installOrder(units) {
 // Ce que chaque copie va faire, pour l'afficher avant d'écrire : simulation dans l'ordre.
 // units : [{ id, label, files: [{ from, to }] }] (dans l'ordre d'installation)
 // existing : Set des chemins relatifs (relKey) déjà présents dans le jeu
-// owned : Map relKey → libellé d'un élément déjà installé par MEM (manifestes)
+// owned : Map relKey → libellé d'un élément déjà installé par CBModTune (manifestes)
 // Rend { units: [{ ...unit, ops: [{ from, to, action, by? }] }], replaced, total }
 // action : 'new' (nouveau fichier) | 'replace-game' (fichier du jeu ou d'un autre outil, sauvegardé)
-//        | 'replace-mem' (installé avant par MEM) | 'replace-run' (copié plus tôt dans cette installation).
+//        | 'replace-mem' (installé avant par CBModTune) | 'replace-run' (copié plus tôt dans cette installation).
 export function planCopies(units, existing = new Set(), owned = new Map()) {
   const now = new Map(); // relKey → libellé de l'élément de cette installation qui l'a écrit
   let replaced = 0, total = 0;
@@ -222,7 +222,7 @@ export const manifestName = (seq) => `${String(seq).padStart(6, '0')}.json`;
 export const backupRel = (run, seq, to) => `backups/${run}/${seq}/${to}`;
 
 // Manifeste écrit AVANT toute copie (status « en cours ») : la liste complète de ce qui va être écrit,
-// avec pour chaque fichier déjà présent l'endroit de sa sauvegarde (dans le dossier de MEM).
+// avec pour chaque fichier déjà présent l'endroit de sa sauvegarde (dans le dossier de CBModTune).
 // Après la copie, status « installé » et, pour chaque fichier, taille et date relevées dans le jeu.
 export function newManifest({ seq, run, date, unit, gameDir, ops, existing, dirs }) {
   return {
@@ -261,7 +261,7 @@ export function readManifest(obj) {
   };
 }
 
-// Même fichier que celui que MEM a écrit ? (taille identique, date à 2 s près : certains disques arrondissent)
+// Même fichier que celui que CBModTune a écrit ? (taille identique, date à 2 s près : certains disques arrondissent)
 export function sameStats(cur, rec) {
   if (!cur || !rec || !Number.isFinite(rec.size)) return false;
   if (cur.size !== rec.size) return false;
@@ -270,11 +270,11 @@ export function sameStats(cur, rec) {
 }
 
 // Ce que la désinstallation d'UN manifeste va faire. current : Map relKey → { size, modifiedAt } | null (absent).
-// - fichier toujours celui de MEM → remis comme avant : sauvegarde recopiée, ou fichier retiré s'il était nouveau ;
-// - fichier changé depuis (par toi ou un autre outil) → laissé tel quel, et dit (sa sauvegarde reste dans MEM) ;
+// - fichier toujours celui de CBModTune → remis comme avant : sauvegarde recopiée, ou fichier retiré s'il était nouveau ;
+// - fichier changé depuis (par toi ou un autre outil) → laissé tel quel, et dit (sa sauvegarde reste dans CBModTune) ;
 // - fichier disparu → la sauvegarde est remise s'il y en a une ;
 // - installation interrompue (« en cours ») : pas de taille relevée, on remet chaque sauvegarde et on retire les nouveaux.
-// Puis les dossiers créés par MEM, du plus profond au moins profond, s'ils sont vides.
+// Puis les dossiers créés par CBModTune, du plus profond au moins profond, s'ils sont vides.
 export function uninstallPlan(m, current) {
   const ops = [];
   for (const f of [...m.files].reverse()) {
@@ -306,7 +306,7 @@ export function uninstallBlockers(all, removing) {
 // ---------------------------------------------------------------- programmes lancés
 
 // Toujours les mêmes programmes, à ces chemins exacts (commandAllowList de neutralino.config.json).
-// Les chemins variables sont RELATIFS au dossier de MEM (cwd) et faits de caractères sûrs : rien que
+// Les chemins variables sont RELATIFS au dossier de CBModTune (cwd) et faits de caractères sûrs : rien que
 // cmd.exe puisse interpréter (% & ^ ! " ( ) hors guillemets).
 export const TAR_WINDOWS = 'C:\\Windows\\System32\\tar.exe';
 export const SEVENZIP_WINDOWS = 'C:\\Program Files\\7-Zip\\7z.exe';
@@ -323,7 +323,7 @@ function cmdRel(p) {
 }
 
 // Commande d'extraction. tool : 'tar' (tar.exe de Windows, libarchive : zip, 7z, rar le plus souvent),
-// '7z' (7-Zip installé, second choix) ou 'unzip' (version d'essai Linux). archive et dest : relatifs au dossier de MEM.
+// '7z' (7-Zip installé, second choix) ou 'unzip' (version d'essai Linux). archive et dest : relatifs au dossier de CBModTune.
 export function extractCommand(tool, archive, dest) {
   const a = cmdRel(archive), d = cmdRel(dest);
   if (tool === 'tar') return `"${TAR_WINDOWS}" -x -f "${a}" -C "${d}"`;
@@ -355,6 +355,6 @@ export function parseGameRunning(os, code, out) {
 export const ACTION_FR = {
   'new': 'nouveau',
   'replace-game': 'remplace un fichier du jeu (sauvegardé)',
-  'replace-mem': 'remplace un fichier installé avant par MEM (sauvegardé)',
+  'replace-mem': 'remplace un fichier installé avant par CBModTune (sauvegardé)',
   'replace-run': 'remplace un fichier copié juste avant (sauvegardé)',
 };

@@ -1,7 +1,7 @@
-// MEM — interface web (phase 0). Toute la logique de décision vit dans
+// CBModTune — interface web (phase 0). Toute la logique de décision vit dans
 // engine/engine.js ; ce fichier n'affiche que ce que le moteur calcule.
 import * as E from '../engine/engine.js';
-import { initUpdater } from './updater.js';
+import { initUpdater, migrateExeName } from './updater.js';
 import { restoreLauncherStorage } from './persist.js';
 import { inLauncher } from './updater.js';
 import { settingsView, initSettings } from './nexus.js';
@@ -284,7 +284,7 @@ function sidebar() {
   const withMods = idx.cat.domains.filter((d) => moduleIds(d.id).length);
   const gfx = withMods.filter((d) => isModes(d.id));
   const doms = withMods.filter((d) => !isModes(d.id)).map(navDom).join('');
-  return `<div class="brand"><span class="logo">MEM</span><span class="game">Cyberpunk 2077</span></div>
+  return `<div class="brand"><span class="logo">CBModTune</span><span class="game">Cyberpunk 2077</span></div>
     <nav class="snav">
       <button class="snav-i" data-tab="impact" ${cur(ui.tab === 'impact')}><span class="lbl">Vue d'ensemble</span></button>
       <button class="snav-i" data-tab="presets" ${cur(ui.tab === 'presets')}><span class="lbl">Presets</span><span class="dn">${esc(activePreset()?.name ?? 'Custom')}</span></button>
@@ -583,7 +583,7 @@ function viewModules() {
 function scoreBlock(rec) {
   const s = E.moduleScore(idx, profile, ui.domain), r = rec?.main?.score;
   // Un clic sur la note ouvre son détail (« Comment la note est calculée »), dit seulement dans l'info-bulle.
-  const title = 'Note de ton choix, sur 100, calculée par MEM. Elle ne dit pas si les mods marchent ensemble. Clique pour voir comment elle est calculée.';
+  const title = 'Note de ton choix, sur 100, calculée par CBModTune. Elle ne dit pas si les mods marchent ensemble. Clique pour voir comment elle est calculée.';
   const attrs = `title="${title}"${rec?.main ? ' data-score-detail role="button" tabindex="0"' : ''}`;
   // Choix bloqué (dispute ou version) : pas de note du tout, et on le dit en toutes lettres.
   if (!s) return `<div class="mscore blocked" ${attrs}><div><b>Pas de note</b></div><small>à régler : dispute ou version${r ? ` · conseillé : ${esc(E.fmtScore(r))}/100` : ''}</small></div>`;
@@ -773,11 +773,11 @@ function openSheet(id) {
 const installCtx = () => ({ gpuTier: gpuTier(), lang: typeof navigator !== 'undefined' ? navigator.language : null });
 
 // La barre d'action, la même sur tous les écrans (spec §20 point 32). Les boutons seuls disent si le jeu suit les
-// choix de MEM : « Installer (N) », « Installer en + (N) », « Réinstaller (N) » (rose : il reste N changements) ou
+// choix de CBModTune : « Installer (N) », « Installer en + (N) », « Réinstaller (N) » (rose : il reste N changements) ou
 // « ✓ Installé » et « Jouer » (vert : le jeu est exactement comme tes choix). Le calcul est dans sync-core.js.
 let barMsg = null; // { error, settings?, downloads?, info? } : erreur rouge (ou info) d'un clic sur Installer / Jouer
 
-// Ce qui est dans le jeu : manifestes de MEM dans l'application ; dans le navigateur, ce que le profil note installé.
+// Ce qui est dans le jeu : manifestes de CBModTune dans l'application ; dans le navigateur, ce que le profil note installé.
 function installedNow() {
   if (inLauncher()) return installedFiles();
   return [...profile.installed.map((key) => ({ key, fileId: null })), ...profile.installedDeps.map((id) => ({ key: `fw:${id}`, fileId: null }))];
@@ -931,7 +931,7 @@ function openRecap(li) {
 }
 
 // Après une installation ou une désinstallation réelle : le profil suit ce qui est vraiment dans le jeu
-// (manifestes de MEM) ; recap = le récap de l'installation qui vient d'avoir lieu (null pour une désinstallation).
+// (manifestes de CBModTune) ; recap = le récap de l'installation qui vient d'avoir lieu (null pour une désinstallation).
 function onInstallChanged(recap) {
   const keys = installedKeys();
   profile.installed = uniq(keys.filter((k) => idx.mods.has(k)));
@@ -960,14 +960,14 @@ function viewProfil() {
         <h2>Toi</h2>
         <dl class="kv">
           <dt><label for="profile-name">Nom</label></dt><dd><input type="text" id="profile-name" value="${esc(profile.name)}" maxlength="60"></dd>
-          <dt>Dossier du jeu</dt><dd>${inLauncher() ? (gameDir() ? `<code>${esc(window.NL_OS === 'Windows' ? gameDir().replace(/\//g, '\\') : gameDir())}</code>` : '<button class="linkbtn" data-tab="reglages">à choisir dans Réglages</button>') : '<span class="faint">se choisit dans l\'application MEM.exe</span>'}</dd>
+          <dt>Dossier du jeu</dt><dd>${inLauncher() ? (gameDir() ? `<code>${esc(window.NL_OS === 'Windows' ? gameDir().replace(/\//g, '\\') : gameDir())}</code>` : '<button class="linkbtn" data-tab="reglages">à choisir dans Réglages</button>') : '<span class="faint">se choisit dans l\'application CBModTune.exe</span>'}</dd>
         </dl>
         <h2 class="h2b">Dernière installation</h2>
         ${profile.lastInstall ? `<p class="last-inst">Le ${esc(fmtDate(profile.lastInstall.date))} · ${profile.lastInstall.done.reduce((a, d) => a + d.count, 0)} fichiers copiés · ${profile.lastInstall.deps.filter((d) => d.present).length} outils sur ${profile.lastInstall.deps.length} présents
           <button class="btn small" data-open-last-install>Revoir le récap</button></p>` : '<p class="empty">Aucune pour l\'instant.</p>'}
         <h2 class="h2b"${inLauncher() ? ' title="Pour les désinstaller : Téléchargements"' : ''}>Mods installés ${count(profile.installed)}</h2>${list(profile.installed)}
-        <h2 class="h2b" title="Épinglés : MEM ne les enlève jamais">Toujours gardés ${count(profile.pinned)}</h2>${list(profile.pinned, 'pin', 'ne plus garder')}
-        <h2 class="h2b" title="Exclus : MEM ne les choisit jamais">Mis de côté ${count(profile.excluded)}</h2>${list(profile.excluded, 'exclude', 'remettre')}
+        <h2 class="h2b" title="Épinglés : CBModTune ne les enlève jamais">Toujours gardés ${count(profile.pinned)}</h2>${list(profile.pinned, 'pin', 'ne plus garder')}
+        <h2 class="h2b" title="Exclus : CBModTune ne les choisit jamais">Mis de côté ${count(profile.excluded)}</h2>${list(profile.excluded, 'exclude', 'remettre')}
       </section>
       <section class="sec">
         <h2 title="Du plus récent au plus ancien">Historique</h2>
@@ -1041,7 +1041,7 @@ function viewPresets() {
       <span class="cn"><b>${on}</b> on <small>sur ${inList.length}</small></span></li>` : '';
   }).join('');
   return `<div class="modules"><div class="mmain" data-scroll="presets">
-    <header class="mhead"><div><h1 title="Un preset est une liste de mods : MEM y active le meilleur groupe et laisse le reste sur OFF.">Presets</h1></div></header>
+    <header class="mhead"><div><h1 title="Un preset est une liste de mods : CBModTune y active le meilleur groupe et laisse le reste sur OFF.">Presets</h1></div></header>
     <div class="offers">${cards}</div>
     <div class="mlayout">
       <section class="sec"><h2>Les mods de ${esc(activePreset()?.name ?? 'Custom')} <span>${nOn} on · ${nOff} off</span></h2>
@@ -1130,7 +1130,7 @@ function onClick(e) {
     return update();
   }
   if (ds.preset !== undefined) { applyPreset(ds.preset); return update(); }
-  if ('exportPlan' in ds) return download(`mem-plan-${profile.build}.json`, { ...E.preparePlan(idx, profile, installCtx()), variants: profile.variants, installChoices: profile.installChoices });
+  if ('exportPlan' in ds) return download(`cbmodtune-plan-${profile.build}.json`, { ...E.preparePlan(idx, profile, installCtx()), variants: profile.variants, installChoices: profile.installChoices });
   if ('openLastInstall' in ds) return profile.lastInstall && openRecap(profile.lastInstall);
   if (ds.ichoiceReset) {
     const m = idx.mods.get(ds.ichoiceReset);
@@ -1140,7 +1140,7 @@ function onClick(e) {
     journal('installation', `${m.name}, ${c.label} : retour au conseil.`);
     return update();
   }
-  if ('exportProfile' in ds) return download(`mem-profil-${profile.name.replace(/\W+/g, '-')}.json`, { ...profile, exported_at: now(), catalog_version: idx.cat.catalog_version });
+  if ('exportProfile' in ds) return download(`cbmodtune-profil-${profile.name.replace(/\W+/g, '-')}.json`, { ...profile, exported_at: now(), catalog_version: idx.cat.catalog_version });
   if ('reset' in ds) {
     if (!confirm('Tout remettre à zéro ? L\'historique sera effacé.')) return;
     profile = defaultProfile();
@@ -1216,6 +1216,8 @@ function onChange(e) {
 // ------------------------------------------------------------ démarrage
 
 async function boot() {
+  // Ancien nom (MEM.exe) : l'exe se renomme en CBModTune.exe et se relance, avant de lire ou d'écrire quoi que ce soit.
+  if (await migrateExeName()) { $('#view').innerHTML = '<div class="page"><p class="empty">Passage au nouveau nom, CBModTune…</p></div>'; return; }
   await restoreLauncherStorage(); // application Windows : remet le profil gardé (persist.js)
   let cat;
   try {
@@ -1226,7 +1228,7 @@ async function boot() {
     $('#view').innerHTML = `<div class="page"><div class="notice bad">Impossible de lire la liste des mods : ${esc(err.message)}</div></div>`;
     return;
   }
-  // La version par défaut est celle pour laquelle MEM est pensé (2.5) : dite dans la liste, sans phrase en plus.
+  // La version par défaut est celle pour laquelle CBModTune est pensé (2.5) : dite dans la liste, sans phrase en plus.
   const buildLabel = (b) => (b === cat.game.default_build ? `${b} · version prévue` : `${b} · ancienne`);
   $('#build-select').innerHTML = cat.game.builds.map((b) => `<option value="${esc(b)}">${esc(buildLabel(b))}</option>`).join('');
   const savedUi = load(UISTORE);

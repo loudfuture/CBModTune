@@ -1,4 +1,7 @@
-# Launcher Windows (Neutralinojs)
+# Launcher Windows (Neutralinojs) — CBModTune
+
+CBModTune s'appelait MEM (Mod Experience Manager) jusqu'au 18/12/2026 : voir « Renommage en CBModTune » pour ce qui
+garde l'ancien nom et la migration de `MEM.exe`.
 
 Le prototype de `site/` est aussi livré en application Windows : une fenêtre native (WebView2) qui affiche
 exactement les mêmes fichiers, avec un bouton **Mettre à jour** en haut à droite.
@@ -29,8 +32,9 @@ Le script est idempotent : il repart de zéro à chaque fois, sauf `bin/` (binai
 
 | Fichier | Rôle |
 |---|---|
-| `MEM.exe` | **l'application en un seul fichier** (ressources intégrées) : on la télécharge et on double-clique |
-| `MEM.exe.b64` | le même en base64 : c'est ce que télécharge le bouton Mettre à jour de `MEM.exe` |
+| `CBModTune.exe` | **l'application en un seul fichier** (ressources intégrées) : on la télécharge et on double-clique |
+| `CBModTune.exe.b64` | le même en base64 : c'est ce que télécharge le bouton Mettre à jour (adresse donnée par le manifeste) |
+| `MEM.exe.b64` | copie identique sous l'ancien nom (adresse connue des anciens clients ; le manifeste pointe vers `CBModTune.exe.b64`) |
 | `resources.neu` | les ressources seules (format asar : `site/` + config), pour les anciennes installations en zip |
 | `resources.neu.b64` | les mêmes en base64 (téléchargées par ces anciennes installations) |
 | `manifest.json` | manifeste de mise à jour |
@@ -52,9 +56,9 @@ Le script prévient si `site/` a des modifications non commitées (la version ne
     "sha256": "<empreinte SHA-256 de resources.neu>",
     "size": 605255,
     "resourcesBase64URL": "http://100.117.232.60:8328/update/resources.neu.b64",
-    "exe": { "name": "MEM.exe", "sha256": "<empreinte de MEM.exe>", "size": 3104768,
-             "base64URL": "http://100.117.232.60:8328/update/MEM.exe.b64" },
-    "download": "MEM.exe"
+    "exe": { "name": "CBModTune.exe", "sha256": "<empreinte de CBModTune.exe>", "size": 3104768,
+             "base64URL": "http://100.117.232.60:8328/update/CBModTune.exe.b64" },
+    "download": "CBModTune.exe"
   }
 }
 ```
@@ -65,9 +69,10 @@ Le champ `version` reste au premier niveau (lu aussi par la page de télécharge
 
 | Adresse | Fichier |
 |---|---|
-| `/download/MEM.exe` | l'exe autonome |
-| `/download/MEM-sources.zip` | le code source du commit publié (fait par `build-web.sh`) |
-| `/update/MEM.exe.b64` | `dist/launcher/MEM.exe.b64` (**indispensable** à `MEM.exe`) |
+| `/download/CBModTune.exe` | l'exe autonome |
+| `/download/CBModTune-sources.zip` | le code source du commit publié (fait par `build-web.sh`) |
+| `/update/CBModTune.exe.b64` | `dist/launcher/CBModTune.exe.b64` (**indispensable** : adresse du manifeste) |
+| `/update/MEM.exe.b64` | `dist/launcher/MEM.exe.b64`, même fichier sous l'ancien nom |
 | `/update/manifest.json` | `dist/launcher/manifest.json` |
 | `/update/resources.neu` | `dist/launcher/resources.neu` |
 | `/update/resources.neu.b64` | `dist/launcher/resources.neu.b64` (anciennes installations en zip) |
@@ -79,8 +84,9 @@ correspondre). Le manifeste est publié en dernier.
 
 - Windows 10 ou 11, x64. Le launcher utilise **WebView2** (Edge), présent sur Windows 11 et sur Windows 10 à jour ;
   sinon installer « WebView2 Runtime Evergreen » de Microsoft.
-- Télécharger `MEM.exe`, le ranger dans un dossier où l'utilisateur peut écrire (par ex. `Documents\MEM`, pas
-  `C:\Program Files`), double-cliquer. **Garder le nom `MEM.exe`** : c'est ce fichier que la mise à jour remplace.
+- Télécharger `CBModTune.exe`, le ranger dans un dossier où l'utilisateur peut écrire (par ex. `Documents\CBModTune`, pas
+  `C:\Program Files`), double-cliquer. La mise à jour installe toujours sous `CBModTune.exe` (elle accepte aussi un
+  exe lancé sous l'ancien nom `MEM.exe` ou en « … (1).exe », qui est alors remplacé).
 - Premier lancement (exe non signé), expliqué sur la page de téléchargement : le navigateur peut dire que le fichier
   n'est pas souvent téléchargé → « Conserver » ; SmartScreen « Windows a protégé votre ordinateur » →
   « Informations complémentaires » → « Exécuter quand même » ; si rien ne s'ouvre : Propriétés → « Débloquer ».
@@ -96,13 +102,15 @@ est en texte faible à côté et dans l'infobulle.
 
 Deux cas, selon `NL_RESMODE` :
 
-- **`embedded`** (`MEM.exe` autonome, cas normal) : Neutralino lit **uniquement** les ressources intégrées à l'exe
+- **`embedded`** (`CBModTune.exe` autonome, cas normal) : Neutralino lit **uniquement** les ressources intégrées à l'exe
   (vérifié dans `resources.cpp` de la 6.11 : le mode intégré passe avant `resources.neu`), donc on remplace l'exe
-  entier. Après la vérification (étapes 1 à 3 ci-dessous, sur `data.exe` et `MEM.exe.b64`) : écriture de
-  `MEM.exe.new`, l'exe en cours est renommé `MEM.exe.old` (Windows permet de renommer un programme qui tourne, pas de
-  l'écraser), `MEM.exe.new` devient `MEM.exe`, relance. Si la mise en place échoue, l'ancien exe est remis.
-  `MEM.exe.old` est effacé au lancement suivant. Si le fichier lancé ne s'appelle pas `MEM.exe` (un navigateur peut
-  l'avoir enregistré en « MEM (1).exe »), le bouton demande de le renommer.
+  entier. Après la vérification (étapes 1 à 3 ci-dessous, sur `data.exe` et `CBModTune.exe.b64`) : écriture de
+  `CBModTune.exe.new`, l'exe en cours est renommé `<son nom>.old` (Windows permet de renommer un programme qui tourne,
+  pas de l'écraser), `CBModTune.exe.new` devient `CBModTune.exe`, relance de `CBModTune.exe`. Si la mise en place
+  échoue, tout est remis comme avant. Les `.old` (des deux noms) sont effacés au lancement suivant. Noms acceptés pour
+  l'exe lancé : `CBModTune.exe`, `MEM.exe` et leurs copies « (1) » d'un navigateur ; sinon le bouton demande de le
+  renommer en `CBModTune.exe`. Lancé sous un autre nom que `CBModTune.exe`, un `CBModTune.exe` déjà présent (qui ne
+  tourne pas) est mis de côté en `.old` lui aussi.
 - **`bundle`** (anciennes installations en zip, `MEM.exe` + `resources.neu`) : remplacement de `resources.neu`,
   décrit ci-dessous. Après cette mise à jour, elles ont le nouveau code et continuent de la même façon.
 
@@ -116,7 +124,7 @@ alors seulement `js/neutralino.js` est chargé (le serveur Neutralino le préfix
 3. **Téléchargement…** : `resources.neu.b64` par `Neutralino.net.get`, décodé ; taille et **SHA-256** comparées
    au manifeste. Différence, ou manifeste sans empreinte → rien n'est écrit.
 4. Écriture de `resources.neu.new` à côté de l'exe, puis renommage en `resources.neu`.
-5. **Redémarrage…** : relance de `MEM.exe` avec les mêmes arguments, puis fermeture.
+5. **Redémarrage…** : relance de l'exe avec les mêmes arguments, puis fermeture.
 
 Pourquoi pas `Neutralino.updater.checkForUpdates()` / `install()` (mécanisme officiel) : dans la version 6.11 ils
 sont écrits en JavaScript avec `fetch()`. La page du launcher est servie par `http://127.0.0.1:47328`, le serveur
@@ -149,24 +157,24 @@ client officiel `https://github.com/Nexus-Mods/node-nexus-api`, politique d'usag
 
 - **Seulement l'API officielle** `https://api.nexusmods.com/v1`, avec la clé personnelle de l'utilisateur (en-tête
   `apikey`). Aucune page du site n'est lue, aucun scraping (spec §12).
-- **Identification** : `Application-Name: MEM` et `Application-Version: x.y.z` (version de `package.json`) à chaque
-  appel, comme la politique l'exige ; dans l'exe aussi `User-Agent: MEM/x.y.z (Windows; Neutralino 6.11.0)`
+- **Identification** : `Application-Name: CBModTune` et `Application-Version: x.y.z` (version de `package.json`) à chaque
+  appel, comme la politique l'exige ; dans l'exe aussi `User-Agent: CBModTune/x.y.z (Windows; Neutralino 6.11.0)`
   (un navigateur interdit de changer le User-Agent).
 - **Chaque appel part d'un clic** (Vérifier, Voir les fichiers, Télécharger, Tout télécharger, Utiliser ce lien) :
   la politique interdit d'utiliser la clé sans action de l'utilisateur. Aucun appel au démarrage ; une seule
   demande à la fois (file d'attente).
 - **Quotas** : 2 500 demandes par 24 h, puis 100 par heure ; Nexus les renvoie dans les en-têtes `X-RL-Daily-*` et
-  `X-RL-Hourly-*`. MEM les lit après chaque réponse, les affiche (« 2 488 sur 2 500 aujourd'hui, 96 sur 100 cette
+  `X-RL-Hourly-*`. CBModTune les lit après chaque réponse, les affiche (« 2 488 sur 2 500 aujourd'hui, 96 sur 100 cette
   heure ») et ne demande plus rien quand les deux sont épuisés, jusqu'à la remise à zéro. Une réponse 429 arrête la file.
   `users/validate.json` ne compte pas dans le quota horaire (documentation).
 - **Compte gratuit** : `download_link.json` exige `key` et `expires`, qui viennent **uniquement** d'un lien `nxm://`
   donné par le bouton « Mod Manager Download » du site (Nexus : « cela garantit que les membres non premium passent
-  par le site »). MEM ne les fabrique pas et ne contourne rien : il l'explique et demande de coller le lien.
+  par le site »). CBModTune ne les fabrique pas et ne contourne rien : il l'explique et demande de coller le lien.
 - **Diffusion publique** : la clé personnelle n'est tolérée que pour un usage personnel ou des essais. Avant de donner
-  MEM à d'autres joueurs : écrire à `support@nexusmods.com` avec une version d'essai (et de préférence le code
+  CBModTune à d'autres joueurs : écrire à `support@nexusmods.com` avec une version d'essai (et de préférence le code
   source), fournir nom, description et logo ; Nexus enregistre l'application et donne un « slug » pour son
   **SSO** (connexion sans copier de clé). Une clé personnelle dans une application publique est interdite.
-  Aujourd'hui MEM est un outil personnel : chacun utilise sa propre clé.
+  Aujourd'hui CBModTune est un outil personnel : chacun utilise sa propre clé.
 
 ### Ce qui se passe
 
@@ -191,13 +199,13 @@ client officiel `https://github.com/Nexus-Mods/node-nexus-api`, politique d'usag
   met toutes les lignes en file ; un fichier déjà téléchargé n'est pas repris (« Télécharger à nouveau » le refait).
 - **Gratuit** : « Ouvrir sur Nexus » ouvre la page des fichiers du mod dans le navigateur ; l'utilisateur clique
   « Mod Manager Download » (une fois par fichier voulu), copie le lien `nxm://…` et le colle dans le champ en haut de
-  Téléchargements. MEM vérifie le lien (jeu, mod, fichier, clé, expiration), coche ce fichier sur la ligne du mod (ou
+  Téléchargements. CBModTune vérifie le lien (jeu, mod, fichier, clé, expiration), coche ce fichier sur la ligne du mod (ou
   ajoute une ligne « Mod Nexus n°… »), puis demande le lien de téléchargement avec `key` et `expires`. La vitesse reste celle que Nexus donne aux comptes gratuits.
 - **Lien accepté** : `https` et hôte `*.nexus-cdn.com` ou `*.nexusmods.com` seulement ; sinon rien n'est téléchargé.
 
 ### Dans l'exe : curl
 
-`Neutralino.net` rend du texte (un binaire serait abîmé) et `fetch()` est bloqué par CORS : MEM lance donc
+`Neutralino.net` rend du texte (un binaire serait abîmé) et `fetch()` est bloqué par CORS : CBModTune lance donc
 **curl.exe**, livré avec Windows 10 (1803 et plus récents) et 11.
 
 - Commande **toujours identique** : `"C:\Windows\System32\curl.exe" --config -`. L'adresse et le fichier de
@@ -207,7 +215,7 @@ client officiel `https://github.com/Nexus-Mods/node-nexus-api`, politique d'usag
 - Options : `proto =https` et `proto-redir =https` (pas de http, même après redirection), `fail`, `max-redirs 5`,
   `max-filesize` (taille annoncée + 1 Mo), délais, `create-dirs`, `progress-bar` (lue pour la progression),
   `write-out` (code HTTP et octets reçus).
-- Fichiers : `<dossier de MEM.exe>/downloads/<nom nettoyé>.part`, renommé à la fin. Nom nettoyé : pas de chemin,
+- Fichiers : `<dossier de CBModTune.exe>/downloads/<nom nettoyé>.part`, renommé à la fin. Nom nettoyé : pas de chemin,
   lettres, chiffres, espace, `. _ - ( ) +` seulement, pas de nom réservé Windows, 120 caractères au plus ; préfixé
   `<mod>-<fichier> ` si un autre téléchargement porte déjà ce nom.
 - Erreur : la phrase simple est suivie d'un **détail** (code de sortie de curl et dernière ligne utile de sa sortie
@@ -226,7 +234,7 @@ client officiel `https://github.com/Nexus-Mods/node-nexus-api`, politique d'usag
 |---|---|
 | `os.spawnProcess` | lancer curl et suivre sa sortie (progression, fin) |
 | `os.updateSpawnedProcess` | envoyer la demande sur l'entrée standard de curl, l'arrêter (« Annuler ») |
-| `commandAllowList` : `C:\Windows\System32\curl.exe` | seul ce programme, à ce chemin exact, en plus de `*MEM.exe` |
+| `commandAllowList` : `C:\Windows\System32\curl.exe` | seul ce programme, à ce chemin exact, en plus de `*CBModTune.exe` |
 | (écriture dans `${NL_PATH}/downloads`) | renommer `.part` en fichier final, effacer un `.part` ; depuis l'installation réelle, plus de `filesystemScopes` (voir « Installation dans le jeu ») |
 
 `net.request` (déjà présent pour la mise à jour) sert aux appels à l'API : requête native, en-têtes de quota lisibles.
@@ -243,7 +251,7 @@ enregistre dans son dossier habituel ; le suivi ligne par ligne est dans l'appli
 
 - Gardée dans `localStorage` sous `mem.nexus.v1` (clé, nom, premium, date de vérification). Dans l'exe, ce stockage
   est recopié par `site/js/persist.js` dans le stockage Neutralino du dossier de l'application (`.storage/` à côté de
-  `MEM.exe`) : **en clair**. Dans le navigateur : le profil du navigateur, en clair aussi.
+  `CBModTune.exe`) : **en clair**. Dans le navigateur : le profil du navigateur, en clair aussi.
 - Jamais dans le profil (ni dans son export JSON), jamais dans l'historique, jamais dans le dépôt ; envoyée seulement
   dans l'en-tête `apikey` à `api.nexusmods.com` (jamais à curl ni au CDN, dont les liens sont déjà signés). Seule la
   fin (4 caractères) est affichée. « Se déconnecter » l'efface ; une clé refusée n'est pas gardée.
@@ -252,14 +260,14 @@ enregistre dans son dossier habituel ; le suivi ligne par ligne est dans l'appli
 
 ### Liens nxm:// cliqués sur le site : pas de gestionnaire de protocole (choix)
 
-MEM ne s'enregistre **pas** comme gestionnaire de `nxm://` : on colle le lien (fiable partout, navigateur compris).
+CBModTune ne s'enregistre **pas** comme gestionnaire de `nxm://` : on colle le lien (fiable partout, navigateur compris).
 Raisons, avec Neutralino 6.11 :
 
 - l'enregistrement (`HKCU\Software\Classes\nxm`) demande `reg.exe` dans `commandAllowList`, et `tokenizeCommand`
-  refuse les `\` hors guillemets : il faudrait passer par `reg.exe import` d'un fichier écrit par MEM. Autoriser
+  refuse les `\` hors guillemets : il faudrait passer par `reg.exe import` d'un fichier écrit par CBModTune. Autoriser
   `reg.exe` donne à la page le droit de modifier **toute** la base de registre de l'utilisateur (démarrage
   automatique compris) : trop large pour ce confort ;
-- Neutralino n'a ni instance unique ni liens profonds : chaque clic lancerait un second MEM complet (WebView2,
+- Neutralino n'a ni instance unique ni liens profonds : chaque clic lancerait un second CBModTune complet (WebView2,
   fenêtre) qui devrait déposer le lien dans un dossier « boîte aux lettres » surveillé par le premier, puis se fermer ;
   avec le port 0 il ouvrirait sinon une seconde fenêtre. Fragile, lent, et impossible à vérifier sans Windows ;
 - Tauri 2 (fiche technique §5.1) fournit liens profonds et instance unique : c'est là qu'il faudra le faire.
@@ -273,7 +281,7 @@ Raisons, avec Neutralino 6.11 :
   ailleurs, liste et choix du fichier, lien prêt, collage nxm (mauvais, expiré, bon, mod hors liste), 429, 390 px.
 - Bout en bout (18/12/2026) : version d'essai construite avec
   `MEM_NEXUS_API_BASE=http://127.0.0.1:8957 MEM_VERSION=… MEM_OUT=… bash scripts/build-launcher.sh`, binaire Linux
-  `build/launcher/MEM-linux_x64-embedded` en mode cloud piloté par Chromium, faux serveur Nexus local (mêmes
+  `build/launcher/CBModTune-linux_x64-embedded` en mode cloud piloté par Chromium, faux serveur Nexus local (mêmes
   réponses et en-têtes `X-RL-*`, CDN qui envoie 3 Mo par morceaux). Vérifié : clé premium et gratuite par requête
   native, quotas lus, en-têtes d'identification, progression suivie (0 à 100 %), fichier identique octet par octet
   dans `downloads/`, pas de `.part` restant, taille différente → effacé, 404 → message, rien d'écrit hors de
@@ -282,11 +290,11 @@ Raisons, avec Neutralino 6.11 :
   (`NE_FS_SCOPERR`), clé absente du journal et jamais envoyée au CDN. La version d'essai seule autorise
   `/usr/bin/curl`, le http et l'origine du faux serveur.
 - Piège trouvé : dans le client 6.11, `Neutralino.net.request` prend `(url, méthode, options)`, pas un objet ;
-  MEM utilise `net.get(url, { headers, params, timeout })`.
+  CBModTune utilise `net.get(url, { headers, params, timeout })`.
 
 **Non vérifié** : aucun appel au vrai Nexus (pas de clé) ; formes de réponse d'après la documentation, textes
 exacts des erreurs 403 inconnus (traités par code). Hôtes réels des liens du CDN (si Nexus en utilise un autre,
-MEM refuse et le dit : ajuster `allowedDownloadUrl`). Format exact du lien `nxm://` du site (d'après le client
+CBModTune refuse et le dit : ajuster `allowedDownloadUrl`). Format exact du lien `nxm://` du site (d'après le client
 officiel : `key`, `expires`, `user_id`) et façon de le copier sur la page de Nexus. Sous Windows : présence de
 `curl.exe`, passage de l'entrée standard à travers `cmd.exe /c`, événements de processus, Annuler, chemins avec `/`,
 ouverture des liens `target=_blank` dans le navigateur par défaut. Les `nexus_id` du catalogue de démo ne sont pas vérifiés.
@@ -297,7 +305,7 @@ Premier essai réel sous Windows : « Pas de réponse de Nexus », sans détail.
 native (`net.request`, TLS par mbedtls) répond normalement (401 pour une fausse clé) ; sous Windows, Neutralino charge
 les certificats racine du magasin Windows (`CertOpenSystemStoreW`) dans mbedtls, ce qui peut échouer (antivirus qui
 inspecte le HTTPS, certificat illisible…). Donc :
-- si la requête native échoue, MEM réessaie par `fetch` du navigateur intégré (WebView2, pile réseau de Windows).
+- si la requête native échoue, CBModTune réessaie par `fetch` du navigateur intégré (WebView2, pile réseau de Windows).
   L'API Nexus l'autorise (`Access-Control-Allow-Origin: *`, en-têtes `apikey`, `application-name`,
   `application-version` permis) ; les en-têtes de quota n'y sont pas lisibles ;
 - si les deux échouent, le message montre le détail des deux (`Détail : NE_NW_…, message ; navigateur intégré : …`),
@@ -324,25 +332,25 @@ processus, fenêtres), branché dans `main.js` (bouton « Installer ») et `down
    dossier du jeu (rouge « Choisis le dossier du jeu dans Réglages. » + bouton), qu'aucun téléchargement ne tourne,
    que le jeu est fermé (rouge sinon), qu'il y a des fichiers téléchargés (rouge + bouton Téléchargements).
 3. **Préparation** (rien n'est écrit dans le jeu) : chaque fichier téléchargé et coché est ouvert dans
-   `<MEM>/staging/<date>/<n°>/` ; la racine du mod est détectée (`detectLayout`) ; chaque fichier cible est comparé
+   `<CBModTune>/staging/<date>/<n°>/` ; la racine du mod est détectée (`detectLayout`) ; chaque fichier cible est comparé
    au jeu (déjà là ou pas).
 4. ~~**Confirmation**~~ (retirée le 18/12/2026, spec §20 point 32 : une fenêtre « à vérifier » ne s'ouvre que s'il y a
    un problème ; ce qui suit décrit l'ancienne fenêtre) : la liste **exacte** des fichiers qui seront copiés, élément par élément, dans l'ordre, avec
-   pour chacun « remplace un fichier du jeu (sauvegardé) », « remplace un fichier installé avant par MEM » ou
+   pour chacun « remplace un fichier du jeu (sauvegardé) », « remplace un fichier installé avant par CBModTune » ou
    « remplace un fichier copié juste avant : <autre mod> » ; ce qui ne sera pas installé et pourquoi (forme
    d'archive non reconnue, variantes, FOMOD) ; les outils manquants en rouge ; les garde-fous en clair. Remplace,
    dans l'application, la section « Ce qui sera copié, et où » faite des fichiers inventés du catalogue (le
-   navigateur la garde, présentée comme « prévu par la liste de MEM »). « Annuler » efface le dossier de travail.
+   navigateur la garde, présentée comme « prévu par la liste de CBModTune »). « Annuler » efface le dossier de travail.
 5. **Copie** (après le retrait de ce qui n'est plus choisi) : outils d'abord (dans l'ordre du moteur), puis le fichier principal de
    chaque mod, puis leurs parties (optionnels, correctifs : ils peuvent remplacer des fichiers du principal)
    (`installOrder`). À la première erreur, l'élément en cours est remis comme avant et la copie s'arrête.
 6. **Récap** : « Installé : N fichiers copiés », fichiers du jeu remplacés (sauvegardés), ce qui a échoué et
    pourquoi, **copié où** (vrais chemins, par élément), **dépendances** « présent » ou **« manque » en rouge**
-   (présent = installé par MEM, maintenant ou avant), ce qui n'a pas été installé (pas téléchargé, pas de lien),
+   (présent = installé par CBModTune, maintenant ou avant), ce qui n'a pas été installé (pas téléchargé, pas de lien),
    **tes choix**. Gardé dans `profile.lastInstall` (forme `real: true` ; un ancien récap d'essai est oublié),
-   rouvrable depuis Profil. `profile.installed` et `installedDeps` suivent désormais les manifestes : ce que MEM a
+   rouvrable depuis Profil. `profile.installed` et `installedDeps` suivent désormais les manifestes : ce que CBModTune a
    vraiment installé (AI Companions « noté installé » par défaut disparaît donc à la première vraie installation).
-7. **Téléchargements → « Installé dans le jeu par MEM »** : une ligne par mod ou outil installé, « Désinstaller »
+7. **Téléchargements → « Installé dans le jeu par CBModTune »** : une ligne par mod ou outil installé, « Désinstaller »
    par ligne (toutes ses parties), « Tout annuler » (tout, du plus récent au plus ancien, avec confirmation).
 
 ### Racine du mod dans l'archive (`detectLayout`, sans règle par mod)
@@ -361,7 +369,7 @@ processus, fenêtres), branché dans `main.js` (bouton « Installer ») et `down
   1803+ et 11 = libarchive : zip, 7z, rar le plus souvent ; refuse `..` et les chemins absolus par défaut). Si tar
   échoue et que `C:\Program Files\7-Zip\7z.exe` existe : `"…7z.exe" x -y -o"staging/…" -- "downloads/<nom>"`.
   Sinon : « Format non pris en charge : installe 7-Zip (7-zip.org), puis réessaie. » suivi du détail (code, sortie).
-- Les chemins variables sont **relatifs** au dossier de MEM, passé en `cwd` à `os.spawnProcess` (que Neutralino passe
+- Les chemins variables sont **relatifs** au dossier de CBModTune, passé en `cwd` à `os.spawnProcess` (que Neutralino passe
   à `cmd.exe /c "…"` sous Windows, d'après ses sources 6.11), et faits seulement de lettres, chiffres, espace et `. _ - ( ) + /` (noms nettoyés par
   `sanitizeFileName`) : rien que `cmd.exe /c` puisse interpréter (`% & ^ ! "`). `extractCommand` refuse tout le reste.
 - Jeu ouvert : `"C:\Windows\System32\tasklist.exe" /FI "IMAGENAME eq Cyberpunk2077.exe" /FO CSV /NH`, commande
@@ -370,21 +378,21 @@ processus, fenêtres), branché dans `main.js` (bouton « Installer ») et `down
 
 ### Garde-fous
 
-- **Manifeste** `<MEM>/installs/NNNNNN.json`, un par fichier téléchargé installé, écrit **avant** toute copie
+- **Manifeste** `<CBModTune>/installs/NNNNNN.json`, un par fichier téléchargé installé, écrit **avant** toute copie
   (statut « en cours » : chaque fichier qui sera écrit, et pour ceux déjà présents l'endroit de leur sauvegarde,
   plus les dossiers du jeu qui seront créés), puis réécrit à la fin (statut « installé », taille et date de chaque
   fichier relevées dans le jeu). Relu prudemment (`readManifest` : chemins sûrs, sauvegardes sous `backups/`).
 - **Sauvegarde** de tout fichier déjà présent dans le jeu (du jeu, d'un autre outil ou d'un mod installé avant) dans
-  `<MEM>/backups/<date>/<n°>/<chemin>`, taille vérifiée, **avant** de le remplacer.
-- **Désinstaller** (`uninstallPlan`) : fichier toujours celui de MEM (même taille, date à 2 s près) → sauvegarde
+  `<CBModTune>/backups/<date>/<n°>/<chemin>`, taille vérifiée, **avant** de le remplacer.
+- **Désinstaller** (`uninstallPlan`) : fichier toujours celui de CBModTune (même taille, date à 2 s près) → sauvegarde
   remise, ou fichier retiré s'il était nouveau ; fichier **changé depuis** (par l'utilisateur, le jeu ou un autre
-  outil) → laissé tel quel, dit, et sa sauvegarde reste dans MEM ; dossiers créés par MEM retirés s'ils sont vides.
+  outil) → laissé tel quel, dit, et sa sauvegarde reste dans CBModTune ; dossiers créés par CBModTune retirés s'ils sont vides.
   Installation interrompue (« en cours ») : chaque sauvegarde faite est remise, chaque nouveau fichier présent retiré.
   Désinstaller un mod dont un fichier a été remplacé **ensuite** par un autre mod est refusé (« Désinstalle d'abord
   X ») : sinon l'état ne serait plus exact (`uninstallBlockers`). « Tout annuler » va du plus récent au plus ancien.
 - **Jamais rien effacé hors du manifeste** dans le jeu : `removeFile` n'efface qu'un fichier (jamais un dossier),
-  `removeEmptyDir` qu'un dossier vide ; un dossier entier n'est effacé que sous `<MEM>/staging/` ou `<MEM>/backups/`.
-- **Jamais d'écriture hors du dossier du jeu choisi et du dossier de MEM** : `guard()` vérifie le chemin (normalisé,
+  `removeEmptyDir` qu'un dossier vide ; un dossier entier n'est effacé que sous `<CBModTune>/staging/` ou `<CBModTune>/backups/`.
+- **Jamais d'écriture hors du dossier du jeu choisi et du dossier de CBModTune** : `guard()` vérifie le chemin (normalisé,
   sans `..`, casse ignorée sous Windows) avant **chaque** écriture, copie, création ou effacement.
 - Avertissement affiché : une sauvegarde de partie modifiée par un mod n'est pas remise par la désinstallation.
 
@@ -397,22 +405,22 @@ Le dossier du jeu, choisi à l'exécution, ne peut pas y figurer. Possibilités 
 | Piste | Verdict |
 |---|---|
 | Variable dans un scope | impossible : seules les constantes ci-dessus sont remplacées |
-| Changer la configuration au lancement (`--config-file`, arguments `--…`) | la configuration vient des ressources intégrées ; aucun argument ne touche aux scopes ; `--path` changerait `NL_PATH` pour tout MEM |
+| Changer la configuration au lancement (`--config-file`, arguments `--…`) | la configuration vient des ressources intégrées ; aucun argument ne touche aux scopes ; `--path` changerait `NL_PATH` pour tout CBModTune |
 | Scopes sur les emplacements courants (GOG, Steam, Epic) | le jeu peut être n'importe où (`D:\Jeux\…`) : installation impossible pour beaucoup |
 | Copier par un programme de Windows (robocopy avec fichier de travail, tar) | `commandAllowList` ne vérifie **que le nom du programme** (`hasCommandExecutionAccess` : premier mot), pas ses arguments : autoriser robocopy, c'est lui permettre d'écrire ou d'effacer partout (`/MIR`, `/PURGE`), donc pas plus sûr ; et intestable ici (pas de Windows) |
-| **Pas de `filesystemScopes`** (absence = tout permis, `hasFileSystemPathAccess`) et limite dans le code de MEM | **retenu** |
+| **Pas de `filesystemScopes`** (absence = tout permis, `hasFileSystemPathAccess`) et limite dans le code de CBModTune | **retenu** |
 
 Choix : `filesystemScopes` est **retiré** ; les méthodes de fichiers restent limitées par `nativeAllowList` à celles
 qui servent : `getStats`, `readDirectory`, `readFile` (manifestes), `writeFile` (manifestes), `createDirectory`,
-`copy`, `move`, `remove`, `writeBinaryFile` (mise à jour). La limite « dossier du jeu + dossier de MEM » est tenue par
+`copy`, `move`, `remove`, `writeBinaryFile` (mise à jour). La limite « dossier du jeu + dossier de CBModTune » est tenue par
 `guard()` dans `install.js`, vérifiée avant chaque écriture, testée (unitaires et bout en bout).
 
-Limites, écrites : la garantie vient désormais du code de MEM, plus du binaire Neutralino. Un script étranger qui
-tournerait dans la page aurait les mêmes droits que MEM. Ce n'était déjà guère mieux avant : `curl.exe`, autorisé
+Limites, écrites : la garantie vient désormais du code de CBModTune, plus du binaire Neutralino. Un script étranger qui
+tournerait dans la page aurait les mêmes droits que CBModTune. Ce n'était déjà guère mieux avant : `curl.exe`, autorisé
 pour les téléchargements, accepte des arguments libres (`-o` n'importe où). Protections : `tokenSecurity: one-time`
 (un autre client ne peut pas parler au binaire), toute donnée venue de Nexus est échappée avant affichage, et la page
 déclare `Content-Security-Policy: script-src 'self'; object-src 'none'; base-uri 'none'` (`index.html`) : seul le
-code de MEM peut s'exécuter, pas un texte injecté. La suite plus sûre : Tauri 2 (fiche technique §5.1), dont les
+code de CBModTune peut s'exécuter, pas un texte injecté. La suite plus sûre : Tauri 2 (fiche technique §5.1), dont les
 droits de fichiers se règlent à l'exécution.
 
 | Droit ajouté | Pourquoi |
@@ -427,18 +435,18 @@ droits de fichiers se règlent à l'exécution.
 
 Pas de `reg.exe`, pas de PowerShell, pas de `cmd.exe` autorisé en tant que programme.
 
-### Dossiers de MEM
+### Dossiers de CBModTune
 
 `downloads/` (fichiers téléchargés), `staging/` (archives ouvertes pendant une installation, effacé à la fin ou à
 « Annuler »), `installs/` (manifestes), `backups/` (fichiers du jeu remplacés ; une sauvegarde est effacée quand elle
-a été remise ; gardée si son fichier a changé depuis). `Reinitialiser-MEM.cmd` efface `staging\` mais **garde**
-`installs\` et `backups\` : sans eux, MEM ne pourrait plus désinstaller ce qu'il a copié dans le jeu (les manifestes
+a été remise ; gardée si son fichier a changé depuis). `Reinitialiser-CBModTune.cmd` efface `staging\` mais **garde**
+`installs\` et `backups\` : sans eux, CBModTune ne pourrait plus désinstaller ce qu'il a copié dans le jeu (les manifestes
 sont relus du disque, même après une remise à zéro du profil ; la désinstallation utilise le dossier du jeu noté dans
 chaque manifeste).
 
 ### Dans le navigateur
 
-« Installer » dit « L'installation se fait dans l'application MEM.exe. » (après l'erreur rouge du compte Nexus s'il
+« Installer » dit « L'installation se fait dans l'application CBModTune.exe. » (après l'erreur rouge du compte Nexus s'il
 manque). Réglages et Profil le disent aussi pour le dossier du jeu. Rien n'est noté installé.
 
 ### Essais (sans Windows, sans vraie clé)
@@ -478,7 +486,7 @@ boutons Jouer, et que ces boutons seuls fassent comprendre si le jeu suit les ch
 ### Le nombre N
 
 `pendingChanges(choisi, installé)` compare, élément par élément (outils dans le jeu, puis mods, comme la liste de
-Téléchargements), les fichiers Nexus cochés aux manifestes de MEM (élément + `fileId`) :
+Téléchargements), les fichiers Nexus cochés aux manifestes de CBModTune (élément + `fileId`) :
 
 | Cas | Compte |
 |---|---|
@@ -486,7 +494,7 @@ Téléchargements), les fichiers Nexus cochés aux manifestes de MEM (élément 
 | élément dans le jeu, plus choisi | ses fichiers installés |
 | des deux côtés | fichiers ajoutés + retirés ; **un fichier remplacé par un autre compte 1** (variante, voix : un seul choix changé) |
 | installation interrompue (« en cours ») | 1 (à refaire) |
-| outil hors du jeu, mod ajouté par lien `nxm://` collé | 0 (MEM ne l'installe pas / on ne peut pas le décocher) |
+| outil hors du jeu, mod ajouté par lien `nxm://` collé | 0 (CBModTune ne l'installe pas / on ne peut pas le décocher) |
 
 Exemple : AI Companions installé avec « Principal » et « Pocket voices » ; l'utilisateur prend la voix Omni (Pocket
 décoché, Omni coché tout seul) et coche « Patch audio » → 1 remplacement + 1 ajout = 2 → « Réinstaller (2) ».
@@ -496,7 +504,7 @@ Dans le navigateur, « installé » = `profile.installed` (on ne connaît pas le
 
 | Écart | Bouton principal | À côté |
 |---|---|---|
-| rien d'installé par MEM, N > 0 | **Installer (N)** (rose, N en badge) | Jouer sans les modifications (discret), Installer puis Jouer |
+| rien d'installé par CBModTune, N > 0 | **Installer (N)** (rose, N en badge) | Jouer sans les modifications (discret), Installer puis Jouer |
 | seulement des ajouts | **Installer en + (N)** | idem |
 | au moins un retrait ou un remplacement | **Réinstaller (N)** | idem |
 | N = 0 | **✓ Installé** (calme, vert ; rouvre le dernier récap) | un seul gros **Jouer** vert |
@@ -544,20 +552,20 @@ Pistes étudiées dans les sources de Neutralino 6.11 (`api/os/os.cpp`, `helpers
 Précautions : sous Windows, Neutralino passe toute commande à `cmd.exe /c "…"` (`os::spawnProcess`, y compris pour
 tar, curl et tasklist) ; le chemin est entre guillemets et `playCommand` refuse tout dossier qui contient
 `% ! ^ & " < > |`, `` ` `` ou `$` (message rouge : renommer le dossier) ; le découpage de Neutralino refuse déjà `\`,
-`;`, `|`, `&`… hors guillemets. Jeu ouvert ? : `tasklist.exe` (déjà autorisé) au démarrage, quand MEM revient au
+`;`, `|`, `&`… hors guillemets. Jeu ouvert ? : `tasklist.exe` (déjà autorisé) au démarrage, quand CBModTune revient au
 premier plan, toutes les 10 s et juste après un lancement.
 
 Limites, écrites : (1) un script étranger dans la page pourrait lancer un autre `…\bin\x64\Cyberpunk2077.exe` (pas
 pire que curl, déjà autorisé) ; (2) version Epic : le jeu lancé directement peut demander le lanceur d'Epic, la
 version Steam peut passer par Steam (non vérifié) ; (3) le jeu est un processus enfant de `cmd.exe`, lui-même lancé par
-MEM : sous Windows il continue quand MEM se ferme (pas de « job object » dans la bibliothèque de processus de
+CBModTune : sous Windows il continue quand CBModTune se ferme (pas de « job object » dans la bibliothèque de processus de
 Neutralino), **non vérifié** faute de Windows ; (4) `REDprelauncher.exe` (lanceur de CD Projekt) n'est pas utilisé,
 comme Vortex et Mod Organizer.
 
 ### Dans le navigateur
 
-Installer : erreur rouge du compte Nexus s'il manque, sinon « L'installation se fait dans l'application MEM.exe. » ;
-Jouer : « Le jeu se lance depuis l'application MEM.exe. » La barre marche avec `profile.installed`.
+Installer : erreur rouge du compte Nexus s'il manque, sinon « L'installation se fait dans l'application CBModTune.exe. » ;
+Jouer : « Le jeu se lance depuis l'application CBModTune.exe. » La barre marche avec `profile.installed`.
 
 ### Essais
 
@@ -579,7 +587,7 @@ Jouer : « Le jeu se lance depuis l'application MEM.exe. » La barre marche avec
   débordement ; aucune erreur JS.
 
 **Non vérifié** (pas de Windows) : le lancement réel de `Cyberpunk2077.exe` par `cmd.exe /c` (motif de
-`commandAllowList`, dossier de travail, jeu qui survit à la fermeture de MEM), Steam/Epic/GOG lancés directement,
+`commandAllowList`, dossier de travail, jeu qui survit à la fermeture de CBModTune), Steam/Epic/GOG lancés directement,
 `tasklist.exe` réel.
 
 ## Ce que le launcher a le droit de faire (`neutralino.config.json`)
@@ -589,15 +597,16 @@ Jouer : « Le jeu se lance depuis l'application MEM.exe. » La barre marche avec
   l'installation `os.showFolderDialog`, `filesystem.getStats`, `readDirectory`, `readFile`, `writeFile`,
   `createDirectory`, `copy` (voir « Installation dans le jeu »). Tout le reste de l'API native est refusé.
 - **Plus de `filesystemScopes`** depuis l'installation réelle : le dossier du jeu est choisi à l'exécution et
-  Neutralino ne sait pas l'ajouter ; la limite (dossier du jeu + dossier de MEM) est tenue par le code de MEM
+  Neutralino ne sait pas l'ajouter ; la limite (dossier du jeu + dossier de CBModTune) est tenue par le code de CBModTune
   (`guard()`), raisons et limites dans « Installation dans le jeu ». Avant : écriture sur cinq chemins du dossier de
-  l'exe (`MEM.exe`, `MEM.exe.new`, `MEM.exe.old`, `resources.neu`, `resources.neu.new`) et `downloads/`.
-- `commandAllowList` : seul un programme dont le nom finit par `MEM.exe`, ou exactement `C:\Windows\System32\curl.exe`
+  l'exe (`CBModTune.exe`, `CBModTune.exe.new`, `CBModTune.exe.old`, `resources.neu`, `resources.neu.new`) et `downloads/`.
+- `commandAllowList` : seul un programme dont le nom finit par `CBModTune.exe` ou `MEM.exe` (relance pendant la
+  transition, voir « Renommage en CBModTune »), ou exactement `C:\Windows\System32\curl.exe`
   (téléchargements), `C:\Windows\System32\tar.exe`, `C:\Program Files\7-Zip\7z.exe` (ouvrir les archives),
   `C:\Windows\System32\tasklist.exe` (jeu ouvert ?), ou un fichier `Cyberpunk2077.exe` dans un dossier `bin\x64`
   (motif `*\bin\x64\Cyberpunk2077.exe`, bouton Jouer) peut être lancé ; les commandes avec
   `;`, `|`, `&`, `>`, `$`… hors guillemets sont refusées. Neutralino ne vérifie que le nom du programme, pas ses
-  arguments : MEM n'envoie que des commandes fixes ou des chemins relatifs nettoyés.
+  arguments : CBModTune n'envoie que des commandes fixes ou des chemins relatifs nettoyés.
 - `tokenSecurity: one-time` : un autre client (navigateur) ne peut pas utiliser l'API native.
 - `nativeAllowList` comprend aussi `storage.getData` et `storage.setData` (profil gardé, voir ci-dessous) et
   `os.getEnv` (nom du PC, pour le canal dev).
@@ -613,7 +622,9 @@ dit sur le PC de dev. Ce n'est pas une protection, seulement un aiguillage.
 
 - Côté serveur : `bash scripts/publish-dev.sh` construit l'état actuel du dossier (`MEM_CHANNEL=dev`, version
   `<version>+<commit>-dev.<horodatage UTC>`) dans `dist/launcher-dev/` et le met en ligne sous `/update/dev/`
-  (`MEM.exe.b64` puis `manifest.json`), sans toucher au canal normal ni au reste du site.
+  (`CBModTune.exe.b64` et sa copie `MEM.exe.b64`, puis `manifest.json`), sans toucher au canal normal ni au reste
+  du site. Un ancien `MEM.exe` sur le PC de dev suit le même chemin que les autres : il installe la construction dev
+  sous `MEM.exe`, qui se renomme en `CBModTune.exe` au démarrage (voir « Renommage en CBModTune »).
 - Même parcours que la mise à jour normale : empreinte et taille vérifiées, remplacement de l'exe, relance.
 - `scripts/publish.sh` efface `dist/launcher-dev/` : après une publication normale, le canal dev = le canal normal.
 
@@ -622,12 +633,14 @@ reconnaissance du nom, installation du canal dev, relance, nouvelle version affi
 
 ## Remise à zéro « premier lancement »
 
-`scripts/Reinitialiser-MEM.cmd` (fins de ligne CRLF, `.gitattributes`), publié sur `/download/` à côté de `MEM.exe`.
+`scripts/Reinitialiser-CBModTune.cmd` (fins de ligne CRLF, `.gitattributes`), publié sur `/download/` à côté de `CBModTune.exe`.
 Posé à côté de l'exe et lancé : il montre ce qu'il va effacer, demande O / N (`/oui` pour ne rien demander), refuse si
-MEM est ouvert, puis efface `.storage\` (profil, clé Nexus), `.tmp\` (profil WebView2 `chromedata`, état de la
-fenêtre), `%APPDATA%\MEM.exe` (cache WebView2), les restes d'une mise à jour (`MEM.exe.old`, `MEM.exe.new`, `resources.neu.new`)
-et le dossier de travail `staging\`. Ne touche ni au jeu, ni à `MEM.exe`, ni aux mods téléchargés, et **garde
-`installs\` et `backups\`** (décision du 18/12/2026) : les effacer rendrait impossible de désinstaller ce que MEM a
+CBModTune est ouvert (sous l'un ou l'autre nom), puis efface `.storage\` (profil, clé Nexus), `.tmp\` (profil WebView2
+`chromedata`, état de la fenêtre), `%APPDATA%\CBModTune.exe` et `%APPDATA%\MEM.exe` (cache WebView2, un dossier par nom
+d'exe), les restes d'une mise à jour (`CBModTune.exe.old/.new`, `MEM.exe.old/.new`, `resources.neu.new`) et le dossier
+de travail `staging\`. Il reconnaît les deux noms : il marche à côté de `CBModTune.exe` comme d'un ancien `MEM.exe`
+(remplace `Reinitialiser-MEM.cmd`). Ne touche ni au jeu, ni à l'exe, ni aux mods téléchargés, et **garde
+`installs\` et `backups\`** (décision du 18/12/2026) : les effacer rendrait impossible de désinstaller ce que CBModTune a
 copié dans le jeu. Le profil effacé (dont le dossier du jeu et la liste des téléchargements) n'empêche pas la
 désinstallation : les manifestes sont relus du disque et portent le dossier du jeu. Repris de la session locale du 18/12/2026, où il visait l'exe Tauri
 (dossiers sous `%LOCALAPPDATA%`) ; adapté ici à Neutralino, qui range tout à côté de l'exe (`dataLocation: app`).
@@ -637,7 +650,7 @@ désinstallation : les manifestes sont relus du disque et portent le dossier du 
 Symptôme signalé sous Windows : barre rouge « NE_CL_IVCTOKN: Neutralinojs application cannot connect with the
 framework core using NL_TOKEN ». Cause : le port était fixe (47328) et le serveur de Neutralino ouvre son port avec
 `set_reuse_addr(true)` (vérifié dans `server/neuserver.cpp` de la 6.11). Sous Windows, cette option laisse une
-deuxième instance prendre le même port (MEM lancé deux fois, ou relance après mise à jour pendant que l'ancienne
+deuxième instance prendre le même port (CBModTune lancé deux fois, ou relance après mise à jour pendant que l'ancienne
 instance se ferme) : la fenêtre parle alors au mauvais serveur, son jeton est refusé.
 
 Correctif :
@@ -647,7 +660,7 @@ Correctif :
   écriture, et les remet au démarrage avant que l'application ne lise son profil. Dans le navigateur, rien ne change ;
 - le client `neutralino.js` est chargé avec une adresse unique (`?t=…`, jamais de copie en cache portant un ancien
   jeton) ; sans jeton (page rechargée alors que le serveur l'a déjà donné), il n'est pas initialisé : pas de barre
-  rouge, MEM reste utilisable sans ses fonctions natives (« Vérification impossible ici » sur le bouton).
+  rouge, CBModTune reste utilisable sans ses fonctions natives (« Vérification impossible ici » sur le bouton).
 
 Vérifié avec le binaire Linux de la même construction : deux lancements simultanés sur deux ports, aucune barre
 rouge, page rechargée sans jeton sans barre rouge, profil gardé après relance sur un autre port. Le chevauchement de
@@ -655,6 +668,62 @@ ports lui-même n'est pas reproductible sous Linux (`SO_REUSEADDR` n'y permet pa
 du code de Neutralino et le comportement documenté de Windows qui l'expliquent.
 
 Le profil des versions précédentes (gardé à l'adresse `127.0.0.1:47328`) n'est pas repris : il repart à zéro une fois.
+
+## Renommage en CBModTune (18/12/2026, spec §20 point 35)
+
+Demande de l'utilisateur : « REBRANDE POUR "CBModTune" et non plus "MEM" ». Le nom affiché change partout (fenêtre,
+page, logo, messages, récap, pages du site, en-tête Nexus `Application-Name: CBModTune`, Neutralino `applicationName`,
+`modes.window.title`, `description`, `cli.binaryName`), l'exe devient `CBModTune.exe`, la remise à zéro
+`Reinitialiser-CBModTune.cmd`.
+
+### Ce qui garde l'ancien nom, et pourquoi
+
+| Identifiant | Pourquoi il ne change pas |
+|---|---|
+| clés `localStorage` `mem.*` (`mem.profile.v1`, `mem.nexus.v1`, `mem.game.v1`, `mem.downloads.v2`…) | profil, clé Nexus, dossier du jeu, cases des téléchargements : les renommer les perdrait |
+| clé `Neutralino.storage` `mem_local` (fichier `.storage/mem_local.neustorage`) | copie du profil à côté de l'exe (« Port et données ») : même raison |
+| `applicationId` `mem.cyberlauncher1.launcher` | les anciens clients refusent un manifeste d'une autre application (`manifest.applicationId !== NL_APPID`) : la mise à jour casserait |
+| marque d'agent `MEM-launcher/neutralino` (`extendUserAgentWith`) | `inLauncher()` la cherche ; aucun intérêt à la changer, et rien ne la montre |
+| variables `MEM_*` des scripts (`MEM_VERSION`, `MEM_OUT`, `MEM_UPDATE_BASE`, `MEM_CHANNEL`, `MEM_NEXUS_API_BASE`, `MEM_WWW`, `MEM_CHROME`) | noms internes, utilisés par d'autres scripts et par les essais |
+| dossiers `downloads/ installs/ backups/ staging/ .storage/ .tmp/` à côté de l'exe | leur nom ne dépend pas de celui de l'exe : rien à déplacer, rien de perdu |
+| manifestes d'installation existants (`installs/*.json`) | format inchangé : ils restent lisibles et désinstallables par CBModTune |
+| `*MEM.exe` dans `commandAllowList` (à côté de `*CBModTune.exe`) | relance d'un exe encore nommé `MEM.exe` (anciennes installations en zip, renommage impossible) |
+| `/update/MEM.exe.b64` (copie de `CBModTune.exe.b64`) | ancienne adresse ; les anciens clients suivent le manifeste, la copie évite toute surprise |
+| marque `MEMDONE` dans la sortie de curl | marqueur interne, jamais montré |
+
+### Migration de l'exe installé : un clic sur « Mettre à jour » depuis l'ancien `MEM.exe`
+
+L'ancien code (jusqu'à 00cfe9e) ne sait se mettre à jour que sous le nom `MEM.exe` : il lit `/update/manifest.json`,
+télécharge `data.exe.base64URL` (désormais `CBModTune.exe.b64`), vérifie taille et SHA-256, écrit `MEM.exe.new`,
+renomme l'exe en cours `MEM.exe.old`, met le nouveau en place **sous `MEM.exe`** et relance `MEM.exe`. Le reste se fait
+dans le nouveau code :
+
+1. Au démarrage, avant de lire ou d'écrire le profil (`migrateExeName`, `site/js/updater.js`, appelé en premier par
+   `boot()` dans `main.js`) : en mode `embedded`, si l'exe lancé s'appelle `MEM.exe` ou « MEM (n).exe », et si
+   `CBModTune.exe` n'existe pas dans son dossier, il se renomme en `CBModTune.exe` (`filesystem.move` ; Windows
+   permet de renommer un programme qui tourne, comme la mise à jour le fait déjà) puis se relance sous ce nom
+   (mêmes arguments, chemin écrit comme celui de lancement : `siblingPath`) et se ferme. La fenêtre affiche
+   « Passage au nouveau nom, CBModTune… » pendant ce temps.
+2. `CBModTune.exe` démarre : `cleanupOldExe` efface `MEM.exe.old`, `CBModTune.exe.old` et les `… (n).exe.old`
+   (liste du dossier ; rien d'autre). Profil, clé Nexus, dossier du jeu, téléchargements et installations sont relus
+   tels quels (voir le tableau). Résultat : `CBModTune.exe`, plus de `MEM.exe`, en un seul clic.
+3. Cas particuliers : `CBModTune.exe` déjà présent → pas de renommage (l'utilisateur garde les deux ; le prochain
+   « Mettre à jour » lancé depuis `MEM.exe` installe sous `CBModTune.exe` et met `MEM.exe` de côté en `.old`) ;
+   renommage refusé (fichier verrouillé) → CBModTune continue sous `MEM.exe`, rien n'est perdu ; relance impossible
+   après le renommage → l'application reste ouverte, le prochain lancement se fait par `CBModTune.exe`. Les anciennes
+   installations en zip (`bundle`) ne sont pas renommées (l'exe Neutralino y va avec `resources.neu`) : elles
+   relancent `MEM.exe`, toujours autorisé.
+4. Le nouveau code accepte les deux noms pour se mettre à jour et installe toujours sous `CBModTune.exe`.
+
+Le cache WebView2 suit le nom de l'exe (`%APPDATA%\MEM.exe` → `%APPDATA%\CBModTune.exe`) : il repart vide, ce qui ne
+perd rien (le profil est dans `.storage/`). L'ancien dossier reste ; `Reinitialiser-CBModTune.cmd` efface les deux.
+
+Canal dev : `publish-dev.sh` publie `CBModTune.exe.b64` (et la copie `MEM.exe.b64`) puis le manifeste dev qui pointe
+vers `CBModTune.exe.b64` ; l'ancien `MEM.exe` du PC de dev suit donc le même chemin.
+
+Essais : `tests/updater.test.mjs` (noms reconnus, chemin de relance, restes à effacer, identifiants internes gardés)
+et bout en bout avec le binaire Linux (script et captures dans `~/.claude/jobs/d72c6104/tmp/rebrand/`, résultat
+dans « Ce qui est vérifié »).
 
 ## Ce qui est vérifié, ce qui ne l'est pas
 
@@ -666,9 +735,26 @@ mise à jour → `resources.neu` remplacé, redémarrage, nouvelle version affic
 
 Exe autonome (18/12/2026), avec le binaire Linux de la même construction (ressources intégrées, mêmes droits) :
 `NL_RESMODE` = `embedded`, version affichée, « Déjà à jour », empreinte fausse → exe intact et rien d'écrit,
-mise à jour → l'exe est remplacé par le nouveau, relancé, nouvelle version affichée, `MEM.exe.old` effacé.
+mise à jour → l'exe est remplacé par le nouveau, relancé, nouvelle version affichée, `CBModTune.exe.old` effacé.
 (Sous Linux, la relance automatique bute sur le bit « exécutable » du fichier écrit ; Windows n'en a pas.
 Le test vérifie qu'elle vise le bon fichier, puis relance à sa place.)
+
+Renommage en CBModTune (18/12/2026), avec les binaires Linux de trois constructions (ancien code 00cfe9e en
+0.1.0+aaaaaaa, nouveau en 0.1.0+bbbbbbb, canal dev en 0.1.0+ccccccc-dev) et un faux `/update/` local (scripts
+`e2e-migration.mjs`, `e2e-variante.mjs` et captures dans `~/.claude/jobs/d72c6104/tmp/rebrand/`) : ancien `MEM.exe`,
+profil rempli (nom, clé Nexus factice, mod décoché), `installs/`, `backups/`, `downloads/` présents → un clic
+« Mettre à jour » → l'ancien code met le nouvel exe sous `MEM.exe` (`MEM.exe.old` = l'ancien) → au démarrage, le
+nouveau code se renomme en `CBModTune.exe` et se relance seul (le processus `MEM.exe` se ferme) → `CBModTune.exe`
+seul dans le dossier, `MEM.exe.old` effacé, version 0.1.0+bbbbbbb, titre et logo CBModTune (titre de fenêtre de l'exe
+vérifié dans ses ressources), profil et clé gardés, `installs/ backups/ downloads/` identiques octet par octet,
+« Déjà à jour », aucune erreur JS. Puis mise à jour suivante depuis `CBModTune.exe` → remplacé, relancé, version
+suivante, `.old` effacé. Même parcours sur le canal dev (`COMPUTERNAME=DESKTOP-IV1TLLB`, `/update/dev/`).
+« MEM (1).exe » → renommé et relancé ; `.old` des deux noms effacés, autre `.old` gardé. Limite connue sous Linux :
+le fichier écrit par la mise à jour n'a pas le bit exécutable, donc la relance faite par l'**ancien** code échoue ;
+le test fait `chmod` puis lance `MEM.exe` comme l'ancien code l'aurait fait. La relance faite par le **nouveau** code
+après le renommage, elle, marche aussi sous Linux (le renommage garde le bit). Non vérifié : le renommage d'un exe
+en cours d'exécution sous Windows (comportement documenté, déjà utilisé par la mise à jour) et `Reinitialiser-CBModTune.cmd`
+(pas de Windows).
 
 Non vérifié : l'exe Windows lui-même (pas de Windows ici), en particulier WebView2, la relance par `cmd.exe`
 et le renommage de l'exe en cours
@@ -679,11 +765,12 @@ d'exécution (comportement documenté de Windows, utilisé par d'autres outils q
 - **Pas de signature** : la mise à jour passe en HTTP sur l'adresse Tailscale privée. L'empreinte SHA-256 détecte
   un fichier abîmé ou incomplet, **pas** un serveur ou un réseau malveillant (qui changerait aussi le manifeste).
   La sécurité repose sur le réseau Tailscale. Une vraie signature (clé publique dans l'exe) serait la suite.
-- `MEM.exe` se met à jour en entier (binaire compris). Les anciennes installations en zip ne remplacent que leurs
-  ressources : pour passer à l'exe unique, il faut télécharger `MEM.exe` une fois.
+- `CBModTune.exe` se met à jour en entier (binaire compris). Les anciennes installations en zip ne remplacent que leurs
+  ressources : pour passer à l'exe unique, il faut télécharger `CBModTune.exe` une fois.
 - Chaque mise à jour télécharge l'exe entier (~3 Mo, ~4 Mo en base64).
-- WebView2 garde son cache dans `%APPDATA%\MEM.exe` ; Neutralino garde la taille de la fenêtre dans `.tmp/` et le
-  profil de MEM dans `.storage/`, à côté de l'exe. Les mods téléchargés vont dans `downloads/`, les manifestes dans
+- WebView2 garde son cache dans `%APPDATA%\CBModTune.exe` (`%APPDATA%\MEM.exe` pour un exe lancé sous l'ancien nom ;
+  ce n'est qu'un cache, le profil est dans `.storage/`) ; Neutralino garde la taille de la fenêtre dans `.tmp/` et le
+  profil de CBModTune dans `.storage/`, à côté de l'exe. Les mods téléchargés vont dans `downloads/`, les manifestes dans
   `installs/`, les sauvegardes dans `backups/`, le travail d'installation dans `staging/`, à côté de l'exe. Dans le
   jeu, seulement ce que le bouton Installer a annoncé (son nombre) et que le récap détaille, fichier par fichier.
 - Exe non signé (SmartScreen au premier lancement) ; pas d'installeur ni de raccourci créé ; Windows x64 seulement

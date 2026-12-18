@@ -3,12 +3,13 @@
 # build-web.sh : assemble le site publié dans dist/www/ (sans réseau, idempotent).
 #
 #   /                      accueil (landing/index.html) : deux boutons
-#   (plus de /prototype/ : MEM n'existe qu'en application Windows, choix de l'utilisateur du 18/12/2026)
+#   (plus de /prototype/ : CBModTune n'existe qu'en application Windows, choix de l'utilisateur du 18/12/2026)
 #   /download/             page de téléchargement (landing/download/index.html)
-#   /download/MEM.exe                       l'exe autonome, si dist/launcher/ le contient
-#   /download/MEM-sources.zip               le code source du commit publié (git archive HEAD)
-#   /download/Reinitialiser-MEM.cmd         remise à zéro « premier lancement » (scripts/)
-#   /update/manifest.json, MEM.exe.b64, resources.neu(.b64)  si dist/launcher/ les contient
+#   /download/CBModTune.exe                 l'exe autonome, si dist/launcher/ le contient
+#   /download/CBModTune-sources.zip         le code source du commit publié (git archive HEAD)
+#   /download/Reinitialiser-CBModTune.cmd   remise à zéro « premier lancement » (scripts/), reconnaît aussi MEM.exe
+#   /update/manifest.json, CBModTune.exe.b64, MEM.exe.b64 (même fichier, ancien nom), resources.neu(.b64)
+#                          si dist/launcher/ les contient
 #   /update/dev/           canal dev (dist/launcher-dev/, sinon copie du canal normal), lu par le
 #                          bouton « Mettre à jour (dev) » ; refait par scripts/publish-dev.sh
 #   /fonts/                Inter, copiée depuis site/fonts/ (pas dupliquée dans le dépôt)
@@ -23,7 +24,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 OUT="$ROOT/dist/www"
 LAUNCHER="$ROOT/dist/launcher"
-EXE_NAME="MEM.exe"
+EXE_NAME="CBModTune.exe"
 
 command -v node >/dev/null || { echo "build-web: node est requis." >&2; exit 1; }
 
@@ -52,7 +53,7 @@ if [ -d "$LAUNCHER" ]; then
   if [ -f "$LAUNCHER/$EXE_NAME" ]; then
     cp "$LAUNCHER/$EXE_NAME" "$OUT/download/$EXE_NAME"
     ZIP="$OUT/download/$EXE_NAME"
-    cp "$ROOT/scripts/Reinitialiser-MEM.cmd" "$OUT/download/Reinitialiser-MEM.cmd"
+    cp "$ROOT/scripts/Reinitialiser-CBModTune.cmd" "$OUT/download/Reinitialiser-CBModTune.cmd"
   else
     echo "build-web: avertissement: $LAUNCHER/$EXE_NAME absent, page « Pas encore disponible »." >&2
   fi
@@ -61,6 +62,8 @@ if [ -d "$LAUNCHER" ]; then
     # ressources d'abord, manifeste en dernier (son empreinte doit correspondre à ce qui est déjà en place)
     cp "$LAUNCHER/resources.neu" "$OUT/update/"
     [ -f "$LAUNCHER/resources.neu.b64" ] && cp "$LAUNCHER/resources.neu.b64" "$OUT/update/"
+    [ -f "$LAUNCHER/CBModTune.exe.b64" ] && cp "$LAUNCHER/CBModTune.exe.b64" "$OUT/update/"
+    # ancien nom, même fichier : un ancien client ne lit que le manifeste, mais on garde l'adresse connue
     [ -f "$LAUNCHER/MEM.exe.b64" ] && cp "$LAUNCHER/MEM.exe.b64" "$OUT/update/"
     cp "$LAUNCHER/manifest.json" "$OUT/update/"
     MANIFEST="$OUT/update/manifest.json"
@@ -74,14 +77,15 @@ fi
 # 4 bis. Canal dev : la dernière construction dev si elle existe, sinon la même chose que le canal normal
 #        (publish.sh efface dist/launcher-dev/ : après une publication normale, dev = normal).
 DEV_SRC=""
-if [ -f "$ROOT/dist/launcher-dev/manifest.json" ] && [ -f "$ROOT/dist/launcher-dev/MEM.exe.b64" ]; then DEV_SRC="$ROOT/dist/launcher-dev"
-elif [ -n "$MANIFEST" ] && [ -f "$LAUNCHER/MEM.exe.b64" ]; then DEV_SRC="$LAUNCHER"; fi
+if [ -f "$ROOT/dist/launcher-dev/manifest.json" ] && [ -f "$ROOT/dist/launcher-dev/CBModTune.exe.b64" ]; then DEV_SRC="$ROOT/dist/launcher-dev"
+elif [ -n "$MANIFEST" ] && [ -f "$LAUNCHER/CBModTune.exe.b64" ]; then DEV_SRC="$LAUNCHER"; fi
 if [ -n "$DEV_SRC" ]; then
   mkdir -p "$OUT/update/dev"
-  cp "$DEV_SRC/MEM.exe.b64" "$OUT/update/dev/"
+  cp "$DEV_SRC/CBModTune.exe.b64" "$OUT/update/dev/"
+  cp "$DEV_SRC/CBModTune.exe.b64" "$OUT/update/dev/MEM.exe.b64"
   if [ "$DEV_SRC" = "$LAUNCHER" ]; then
     # même construction que le canal normal : manifeste réécrit pour pointer vers /update/dev/
-    node -e 'const fs=require("fs");const m=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));m.data.exe.base64URL=m.data.exe.base64URL.replace(/\/update\/MEM\.exe\.b64$/,"/update/dev/MEM.exe.b64");fs.writeFileSync(process.argv[2],JSON.stringify(m,null,2)+"\n")' "$LAUNCHER/manifest.json" "$OUT/update/dev/manifest.json"
+    node -e 'const fs=require("fs");const m=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));m.data.exe.base64URL=m.data.exe.base64URL.replace(/\/update\/CBModTune\.exe\.b64$/,"/update/dev/CBModTune.exe.b64");fs.writeFileSync(process.argv[2],JSON.stringify(m,null,2)+"\n")' "$LAUNCHER/manifest.json" "$OUT/update/dev/manifest.json"
   else
     cp "$DEV_SRC/manifest.json" "$OUT/update/dev/"
   fi
@@ -91,12 +95,12 @@ fi
 #    ni de fichiers locaux non commités). Les modifications non commitées n'y sont pas : on prévient.
 SOURCES=""
 if git -C "$ROOT" rev-parse --verify -q HEAD >/dev/null; then
-  git -C "$ROOT" archive --format=zip --prefix=MEM-sources/ -o "$OUT/download/MEM-sources.zip" HEAD
-  SOURCES="$OUT/download/MEM-sources.zip"
+  git -C "$ROOT" archive --format=zip --prefix=CBModTune-sources/ -o "$OUT/download/CBModTune-sources.zip" HEAD
+  SOURCES="$OUT/download/CBModTune-sources.zip"
   [ -z "$(git -C "$ROOT" status --porcelain --untracked-files=no)" ] \
-    || echo "build-web: avertissement: modifications non commitées, absentes de MEM-sources.zip ($REV)." >&2
+    || echo "build-web: avertissement: modifications non commitées, absentes de CBModTune-sources.zip ($REV)." >&2
 else
-  echo "build-web: avertissement: pas de dépôt git, pas de MEM-sources.zip." >&2
+  echo "build-web: avertissement: pas de dépôt git, pas de CBModTune-sources.zip." >&2
 fi
 
 # 6. Page de téléchargement : on garde un seul des deux blocs (et le bloc sources s'il y a une archive).

@@ -133,7 +133,7 @@ describe('interface : barre d\'action (Installer, Jouer)', { skip: skip ?? false
     assert.equal(await page.locator('#statusbar [data-play="play"]').evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(47, 158, 91)', 'Jouer est vert');
     await page.$eval('#statusbar [data-install]', (e) => e.click());
     assert.equal(await page.locator('#modal').evaluate((d) => d.open), false, 'pas de fenêtre');
-    // rien d'installé par MEM : « Installer (N) »
+    // rien d'installé par CBModTune : « Installer (N) »
     await goModule(page, 'population');
     await setMod(page, ALIVE, true);
     b = await bar(page);
@@ -201,12 +201,12 @@ describe('interface : barre d\'action (Installer, Jouer)', { skip: skip ?? false
     await withAccount(page);
     await page.click('#statusbar [data-install]');
     await page.waitForSelector('#statusbar [data-bar-msg="info"]');
-    assert.equal((await bar(page)).msgText.split('\n')[0].trim(), 'L\'installation se fait dans l\'application MEM.exe.');
+    assert.equal((await bar(page)).msgText.split('\n')[0].trim(), 'L\'installation se fait dans l\'application CBModTune.exe.');
     await page.click('#statusbar [data-bar-msg-close]');
     assert.equal((await bar(page)).msg, null);
     await page.click('#statusbar [data-play="raw"]');
     await page.waitForSelector('#statusbar [data-bar-msg="info"]');
-    assert.match((await bar(page)).msgText, /Le jeu se lance depuis l'application MEM\.exe/);
+    assert.match((await bar(page)).msgText, /Le jeu se lance depuis l'application CBModTune\.exe/);
     await page.click('#statusbar [data-play="after"]');
     await page.waitForFunction(() => /L'installation se fait dans l'application/.test(document.querySelector('#statusbar [data-bar-msg]')?.innerText ?? ''));
     const p = await page.evaluate(() => JSON.parse(localStorage.getItem('mem.profile.v1')));
