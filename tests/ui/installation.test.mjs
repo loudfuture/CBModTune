@@ -11,6 +11,9 @@ const lang = (page, id) => page.locator(`input[data-ichoice-mod="${AIC}"][data-i
 const modalText = (page) => page.innerText('#modal');
 const stored = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('mem.profile.v1')));
 
+// Compte Nexus simulé (forme gardée par nexus.js) : « Installer » en demande un.
+const withAccount = (page) => page.evaluate(() => localStorage.setItem('mem.nexus.v1', JSON.stringify({ key: 'cle-de-test', name: 'Testeur', premium: false })));
+
 async function openPlan(page) {
   await page.locator('#statusbar [data-plan]').first().click();
   await waitModal(page, true);
@@ -61,9 +64,31 @@ describe('interface : installation', { skip: skip ?? false }, () => {
     assert.deepEqual(page.errors, []);
   });
 
+  test('sans compte Nexus, « Installer » affiche l\'erreur rouge et mène à Réglages ; « Télécharger les fichiers » mène aux téléchargements', async () => {
+    const page = await bench.open();
+    await openPlan(page);
+    await page.click('#modal [data-commit-profile]');
+    const err = page.locator('#modal .nexus-required');
+    assert.equal(await err.isVisible(), true, 'erreur rouge visible');
+    assert.match(await err.innerText(), /Pas de compte Nexus : ajoute ta clé dans Réglages/);
+    assert.ok(!(await page.innerText('#modal-title')).includes('Récap'), 'pas de récap sans compte');
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('mem.profile.v1'))?.lastInstall ?? null), null, 'rien noté comme installé');
+    await page.click('#modal .nexus-required [data-tab="reglages"]');
+    await waitModal(page, false);
+    assert.ok((await page.innerText('main')).includes('Réglages'), 'la page Réglages est ouverte');
+    await openPlan(page);
+    await page.click('#modal [data-tab="telechargements"]');
+    await waitModal(page, false);
+    const dl = await page.innerText('main');
+    for (const s of ['Téléchargements', 'RED4ext', 'AI Companions']) assert.ok(dl.includes(s), `« ${s} » absent des téléchargements`);
+    assert.ok(!dl.includes('Pocket'), 'les options d\'un mod ne sont pas des fichiers à part');
+    assert.deepEqual(page.errors, []);
+  });
+
   test('« Installer (essai) » ouvre le récap ; il se rouvre depuis le profil', async () => {
     const page = await bench.open();
     await openPlan(page);
+    await withAccount(page);
     await page.click('#modal [data-commit-profile]');
     await page.waitForFunction(() => document.querySelector('#modal-title').textContent.includes('Récap'));
     const txt = await modalText(page);
@@ -105,6 +130,7 @@ describe('interface : installation', { skip: skip ?? false }, () => {
     });
     let f = await fits();
     assert.ok(f.doc <= 390 && f.body <= 0, `fenêtre : ${JSON.stringify(f)}`);
+    await withAccount(page);
     await page.click('#modal [data-commit-profile]');
     await page.waitForFunction(() => document.querySelector('#modal-title').textContent.includes('Récap'));
     f = await fits();

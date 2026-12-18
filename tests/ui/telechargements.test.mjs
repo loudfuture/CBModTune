@@ -1,0 +1,216 @@
+// Compte Nexus (Réglages) et gestionnaire de téléchargements, dans le navigateur.
+// L'API Nexus est imitée par page.route (forme documentée des réponses de l'API v1) : aucune vraie clé,
+// aucun appel réel à Nexus. Le téléchargement suivi par curl est testé avec l'application (docs/launcher.md).
+import { describe, test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { skipReason, startBench } from './harness.mjs';
+
+const skip = await skipReason();
+const GOOD = 'GOODKEY123';
+const AIC = 'nexus:cyberpunk2077:35436'; // AI Companions, toujours dans la sélection par défaut
+const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'apikey,application-name,application-version', 'content-type': 'application/json' };
+
+// Faux Nexus : clé GOOD seulement ; premium ou gratuit ; options pour forcer une réponse.
+async function fakeNexus(page, { premium = true, filesStatus = 200 } = {}) {
+  const calls = [];
+  await page.route('https://api.nexusmods.com/**', async (route) => {
+    const req = route.request();
+    const u = new URL(req.url());
+    const h = req.headers();
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors });
+    calls.push({ path: u.pathname, params: Object.fromEntries(u.searchParams), headers: h });
+    const reply = (status, body) => route.fulfill({ status, headers: cors, body: JSON.stringify(body) });
+    if (h.apikey !== GOOD) return reply(401, { message: 'Please provide a valid API Key' });
+    if (u.pathname === '/v1/users/validate.json') {
+      return reply(200, { user_id: 1, key: GOOD, name: 'Vee', is_premium: premium, is_supporter: false, email: 'v@example.invalid', profile_url: '' });
+    }
+    let m = /^\/v1\/games\/cyberpunk2077\/mods\/(\d+)\/files\.json$/.exec(u.pathname);
+    if (m) {
+      if (filesStatus !== 200) return reply(filesStatus, { message: 'x' });
+      const id = Number(m[1]);
+      return reply(200, { file_updates: [], files: [
+        { file_id: id * 10 + 2, category_id: 1, category_name: 'MAIN', name: 'Ancien principal', version: '1.0', file_name: `Mod-${id}-1-0.zip`, size_kb: 1100, uploaded_timestamp: 1700000100 },
+        { file_id: id * 10 + 1, category_id: 1, category_name: 'MAIN', name: 'Principal', version: '2.0', file_name: `Mod-${id}-2-0.zip`, size_kb: 1200, size_in_bytes: 1228800, uploaded_timestamp: 1700000300 },
+        { file_id: id * 10 + 3, category_id: 3, category_name: 'OPTIONAL', name: 'Option', version: '2.0', file_name: `Opt-${id}.7z`, size_kb: 30, uploaded_timestamp: 1700000400 },
+        { file_id: id * 10 + 4, category_id: 4, category_name: 'OLD_VERSION', name: 'Vieille', version: '0.1', file_name: `Old-${id}.zip`, size_kb: 30, uploaded_timestamp: 1600000000 },
+      ] });
+    }
+    m = /^\/v1\/games\/cyberpunk2077\/mods\/(\d+)\/files\/(\d+)\/download_link\.json$/.exec(u.pathname);
+    if (m) {
+      const nxm = u.searchParams.get('key') && u.searchParams.get('expires');
+      if (!premium && !nxm) return reply(403, { message: 'premium only' });
+      return reply(200, [{ name: 'Nexus CDN', short_name: 'Nexus CDN', URI: `https://supporter-files.nexus-cdn.com/1/${m[1]}/${m[2]}.zip?md5=a&expires=9` }]);
+    }
+    return reply(404, {});
+  });
+  return calls;
+}
+
+const jsErrors = (page) => page.errors.filter((e) => !/Failed to load resource/.test(e));
+const futureTs = () => Math.floor(Date.now() / 1000) + 3600;
+
+async function connect(page, key = GOOD) {
+  await page.click('[data-tab="reglages"]');
+  await page.fill('#nx-key', key);
+  await page.click('[data-nx-action="verify"]');
+  await page.waitForFunction(() => !document.querySelector('[data-nx-action="verify"]')?.disabled || document.querySelector('[data-nx-name]'));
+  await page.waitForSelector('[data-nx-name], [data-nx-msg] b.bad');
+}
+
+describe('interface : compte Nexus et téléchargements', { skip: skip ?? false }, () => {
+  let bench;
+  before(async () => { bench = await startBench(); });
+  after(async () => { await bench?.stop(); });
+
+  test('sans clé : Télécharger et Tout télécharger affichent une erreur rouge en toutes lettres, avec un bouton vers Réglages', async () => {
+    const page = await bench.open();
+    const calls = await fakeNexus(page);
+    assert.equal(await page.locator('.side-foot [data-tab="telechargements"]').innerText(), 'Téléchargements');
+    assert.equal(await page.locator('.side-foot [data-tab="reglages"]').innerText(), 'Réglages');
+    await page.click('[data-tab="telechargements"]');
+    assert.ok(await page.locator(`[data-dl-row="${AIC}"]`).count(), 'AI Companions a sa ligne');
+    assert.ok(await page.locator('[data-dl-row="fw:cet"]').count(), 'les outils demandés ont leur ligne');
+    assert.match(await page.locator('[data-dl-row="demo:flight"], [data-dl-status="nolink"]').first().innerText(), /Sans lien Nexus/);
+
+    for (const sel of [`[data-dl-row="${AIC}"] [data-dl-action="start"]`, '[data-dl-action="all"]']) {
+      await page.evaluate(() => { document.querySelector('[data-dl-banner]').innerHTML = ''; });
+      await page.click(sel);
+      const msg = page.locator('[data-dl-banner-msg="bad"]');
+      await msg.waitFor();
+      assert.equal((await msg.locator('b').innerText()).trim(), 'Pas de compte Nexus : ajoute ta clé dans Réglages.');
+      assert.equal(await msg.getAttribute('role'), 'alert');
+      assert.equal(await msg.locator('b').evaluate((el) => getComputedStyle(el).color), 'rgb(238, 93, 85)', 'texte rouge');
+    }
+    await page.click('[data-dl-banner-msg="bad"] [data-tab="reglages"]');
+    assert.equal((await page.innerText('.page h1')).trim(), 'Réglages');
+    assert.equal(await page.locator('#nx-key').isVisible(), true);
+    assert.equal(await page.locator('a[href*="nexusmods.com/users/myaccount"]').count(), 1, 'lien vers la page de la clé');
+    assert.deepEqual(calls, [], 'aucun appel à Nexus sans clé');
+    assert.deepEqual(jsErrors(page), []);
+  });
+
+  test('Réglages : clé invalide → erreur rouge ; bonne clé premium → nom, Premium et ce que ça change ; la clé ne va qu\'à Nexus ; se déconnecter l\'efface', async () => {
+    const page = await bench.open();
+    const calls = await fakeNexus(page, { premium: true });
+    const elsewhere = [];
+    page.on('request', (r) => {
+      if (new URL(r.url()).hostname === 'api.nexusmods.com') return;
+      if (r.url().includes(GOOD) || JSON.stringify(r.headers()).includes(GOOD)) elsewhere.push(r.url());
+    });
+    await connect(page, 'BADKEY000');
+    assert.match(await page.innerText('[data-nx-msg] b.bad'), /Cette clé ne marche pas/);
+    assert.equal(await page.evaluate(() => localStorage.getItem('mem.nexus.v1')), null, 'une mauvaise clé n\'est pas gardée');
+
+    await connect(page);
+    assert.equal(await page.innerText('[data-nx-name]'), 'Vee');
+    assert.equal((await page.innerText('[data-nx-type]')).trim(), 'Premium');
+    assert.match(await page.innerText('.nx-sec'), /directement, en un clic/);
+    assert.match(await page.innerText('.nx-sec'), /écrite en clair/);
+    assert.doesNotMatch(await page.innerText('.nx-sec'), new RegExp(GOOD), 'la clé n\'est pas affichée en entier');
+
+    const v = calls.find((c) => c.path === '/v1/users/validate.json' && c.headers.apikey === GOOD);
+    assert.equal(v.headers['application-name'], 'MEM');
+    assert.match(v.headers['application-version'], /^\d+\.\d+\.\d+$/);
+    assert.equal(await page.evaluate(() => localStorage.getItem('mem.profile.v1').includes('GOODKEY')), false, 'pas dans le profil');
+
+    await page.click('[data-nx-action="logout"]');
+    assert.equal(await page.evaluate(() => localStorage.getItem('mem.nexus.v1')), null);
+    assert.equal(await page.locator('#nx-key').isVisible(), true);
+    assert.deepEqual(elsewhere, [], 'la clé n\'est envoyée nulle part ailleurs');
+    assert.deepEqual(jsErrors(page), []);
+  });
+
+  test('premium : le dernier fichier MAIN est choisi, l\'API donne le lien, le navigateur reçoit un lien prêt ; un autre fichier peut être choisi', async () => {
+    const page = await bench.open();
+    const calls = await fakeNexus(page, { premium: true });
+    await connect(page);
+    await page.click('[data-tab="telechargements"]');
+    assert.match(await page.innerText('[data-dl-account]'), /Vee, Premium/);
+    assert.match(await page.innerText('[data-dl-quota]'), /navigateur/);
+    const row = page.locator(`[data-dl-row="${AIC}"]`);
+    await row.locator('[data-dl-action="files"]').click();
+    await page.waitForSelector(`[data-dl-row="${AIC}"] select[data-dl-file]`);
+    const opts = await page.$$eval(`[data-dl-row="${AIC}"] select option`, (l) => l.map((o) => o.value));
+    assert.deepEqual(opts, ['354361', '354362', '354363'], 'MAIN d\'abord (le plus récent), pas d\'ancienne version');
+    assert.equal(await page.inputValue(`[data-dl-row="${AIC}"] select`), '354361');
+    assert.match(await row.innerText(), /1,2 Mo/);
+
+    await page.selectOption(`[data-dl-row="${AIC}"] select`, '354363');
+    await page.click(`[data-dl-row="${AIC}"] [data-dl-action="start"]`);
+    await page.waitForSelector(`[data-dl-row="${AIC}"][data-dl-status="link-ready"]`);
+    const href = await page.getAttribute(`[data-dl-row="${AIC}"] a[data-dl-link]`, 'href');
+    assert.equal(href, 'https://supporter-files.nexus-cdn.com/1/35436/354363.zip?md5=a&expires=9');
+    const link = calls.find((c) => c.path.endsWith('/354363/download_link.json'));
+    assert.deepEqual(link.params, {}, 'premium : ni key ni expires');
+    assert.match(await page.innerText(`[data-dl-row="${AIC}"]`), /Lien prêt/);
+    assert.deepEqual(jsErrors(page), []);
+  });
+
+  test('gratuit : « Ouvrir sur Nexus », état « À ouvrir sur Nexus », collage d\'un lien nxm (mauvais → rouge, bon → lien demandé avec key et expires)', async () => {
+    const page = await bench.open();
+    const calls = await fakeNexus(page, { premium: false });
+    await connect(page);
+    assert.equal((await page.innerText('[data-nx-type]')).trim(), 'Compte gratuit');
+    assert.match(await page.innerText('.nx-sec'), /Mod Manager Download/);
+    await page.click('[data-tab="telechargements"]');
+    const row = page.locator(`[data-dl-row="${AIC}"]`);
+    const nexus = row.locator('a[data-dl-nexus]');
+    assert.equal(await nexus.getAttribute('href'), 'https://www.nexusmods.com/cyberpunk2077/mods/35436?tab=files');
+    assert.equal(await nexus.getAttribute('target'), '_blank');
+
+    await row.locator('[data-dl-action="start"]').click();
+    await page.waitForSelector(`[data-dl-row="${AIC}"][data-dl-status="needs-nxm"]`);
+    assert.match(await row.innerText(), /À ouvrir sur Nexus/);
+    assert.equal(calls.filter((c) => c.path.endsWith('download_link.json')).length, 0, 'aucun lien demandé sans nxm');
+
+    await page.fill('#dl-nxm', 'https://www.nexusmods.com/cyberpunk2077/mods/35436');
+    await page.click('[data-dl-action="nxm"]');
+    assert.match(await page.innerText('[data-dl-paste-msg] b.bad'), /nxm/);
+    await page.fill('#dl-nxm', 'nxm://cyberpunk2077/mods/35436/files/354361?key=abc&expires=1000');
+    await page.click('[data-dl-action="nxm"]');
+    assert.match(await page.innerText('[data-dl-paste-msg] b.bad'), /plus valable/);
+
+    const ts = futureTs();
+    await page.fill('#dl-nxm', `nxm://cyberpunk2077/mods/35436/files/354362?key=Kx_9-a&expires=${ts}&user_id=1`);
+    await page.press('#dl-nxm', 'Enter');
+    await page.waitForSelector(`[data-dl-row="${AIC}"][data-dl-status="link-ready"]`);
+    const link = calls.find((c) => c.path.endsWith('/354362/download_link.json'));
+    assert.deepEqual(link.params, { key: 'Kx_9-a', expires: String(ts) });
+    assert.equal(await page.inputValue(`[data-dl-row="${AIC}"] select`), '354362', 'le fichier du lien devient le fichier choisi');
+
+    // Lien d'un mod absent de la liste : une ligne s'ajoute.
+    await page.fill('#dl-nxm', `nxm://cyberpunk2077/mods/990001/files/9900011?key=k&expires=${ts}`);
+    await page.click('[data-dl-action="nxm"]');
+    await page.waitForSelector('[data-dl-row="nxm:990001"][data-dl-status="link-ready"]');
+    assert.match(await page.innerText('[data-dl-row="nxm:990001"]'), /Mod Nexus n°990001/);
+    assert.deepEqual(jsErrors(page), []);
+  });
+
+  test('quota épuisé (429) : erreur en mots simples, la file s\'arrête', async () => {
+    const page = await bench.open();
+    await fakeNexus(page, { premium: true, filesStatus: 429 });
+    await connect(page);
+    await page.click('[data-tab="telechargements"]');
+    await page.click('[data-dl-action="all"]');
+    await page.waitForSelector('[data-dl-banner-msg="bad"]');
+    assert.match(await page.innerText('[data-dl-banner-msg="bad"]'), /trop de demandes/);
+    assert.equal(await page.locator('[data-dl-status="error"]').count(), 1, 'une seule demande, puis arrêt');
+    assert.equal(await page.locator('[data-dl-status="queued"], [data-dl-status="listing"]').count(), 0);
+    assert.deepEqual(jsErrors(page), []);
+  });
+
+  test('390 px : Réglages et Téléchargements tiennent sans débordement', async () => {
+    const page = await bench.open({ width: 390, height: 844 });
+    await fakeNexus(page, { premium: false });
+    await connect(page);
+    const over = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.equal(await over(), 0, 'Réglages');
+    await page.click('[data-tab="telechargements"]');
+    await page.click(`[data-dl-row="${AIC}"] [data-dl-action="files"]`);
+    await page.waitForSelector(`[data-dl-row="${AIC}"] select[data-dl-file]`);
+    assert.equal(await over(), 0, 'Téléchargements');
+    const wide = await page.$$eval('.dl-page *', (l) => l.filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1).map((e) => e.className || e.tagName).slice(0, 5));
+    assert.deepEqual(wide, []);
+    assert.deepEqual(jsErrors(page), []);
+  });
+});

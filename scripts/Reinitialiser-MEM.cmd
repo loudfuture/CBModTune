@@ -3,6 +3,7 @@ rem MEM : remise à zéro « premier lancement » (docs/launcher.md, « Remise �
 rem À poser à côté de MEM.exe. Efface ce que MEM a enregistré dans ce dossier :
 rem   .storage\  ton profil (choix, journal, compte Nexus)
 rem   .tmp\      cache de la fenêtre WebView2, taille et position de la fenêtre
+rem   %APPDATA%\MEM.exe  cache du navigateur intégré (WebView2) de MEM
 rem   MEM.exe.old, MEM.exe.new, resources.neu.new  restes d'une mise à jour
 rem Ne touche ni au jeu, ni à MEM.exe, ni aux mods téléchargés, ni aux fichiers enregistrés ailleurs.
 rem   Reinitialiser-MEM.cmd        demande confirmation
@@ -14,6 +15,7 @@ set "AUTO="
 set "ECHEC="
 if /i "%~1"=="/oui" set "AUTO=1"
 set "DIR=%~dp0"
+set "WV=%APPDATA%\MEM.exe"
 
 echo.
 echo  MEM : remise à zéro, comme au premier lancement
@@ -21,7 +23,7 @@ echo  ------------------------------------------------
 echo  Dossier : %DIR%
 echo  Ce fichier efface ce que MEM a enregistré dans ce dossier :
 echo    - ton profil MEM (tes choix, ton journal, ta clé Nexus) : .storage
-echo    - le cache de la fenêtre, sa taille et sa position : .tmp
+echo    - le cache de la fenêtre, sa taille et sa position : .tmp et %WV%
 echo    - les restes d'une mise à jour (MEM.exe.old, MEM.exe.new)
 echo  Il ne touche pas au jeu, ni à MEM.exe, ni aux mods téléchargés.
 echo  Pour garder ton profil : dans MEM, Profil, puis « Exporter », avant de continuer.
@@ -33,7 +35,7 @@ if not exist "%DIR%MEM.exe" (
   goto fin
 )
 
-if not exist "%DIR%.storage" if not exist "%DIR%.tmp" if not exist "%DIR%MEM.exe.old" if not exist "%DIR%MEM.exe.new" (
+if not exist "%DIR%.storage" if not exist "%DIR%.tmp" if not exist "%WV%" if not exist "%DIR%MEM.exe.old" if not exist "%DIR%MEM.exe.new" (
   echo  Rien à effacer : MEM n'a encore rien enregistré ici.
   goto fin
 )
@@ -55,6 +57,7 @@ if not defined AUTO (
 
 if exist "%DIR%.storage" rmdir /s /q "%DIR%.storage"
 if exist "%DIR%.tmp" rmdir /s /q "%DIR%.tmp"
+if exist "%WV%" rmdir /s /q "%WV%"
 for %%F in (MEM.exe.old MEM.exe.new resources.neu.new) do if exist "%DIR%%%F" del /f /q "%DIR%%%F"
 if exist "%DIR%.storage" set "ECHEC=1"
 if exist "%DIR%.tmp" set "ECHEC=1"

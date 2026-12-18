@@ -22,6 +22,9 @@
 #   MEM_VERSION      remplace la version calculée
 #   MEM_UPDATE_BASE  remplace http://100.117.232.60:8328/update
 #   MEM_OUT          remplace dist/launcher
+#   MEM_NEXUS_API_BASE  remplace https://api.nexusmods.com par un faux serveur Nexus (tests) : la clé d'API
+#                    y est alors envoyée, les liens de téléchargement de cette origine sont acceptés (http
+#                    compris) et /usr/bin/curl est autorisé (binaire Linux). Jamais pour une version publiée.
 #
 set -euo pipefail
 
@@ -68,13 +71,18 @@ mkdir -p "$STAGE"
 cp -r site "$STAGE/site"
 rm -f "$STAGE/site/js/neutralino.d.ts"
 ln -s "$ROOT/bin" "$STAGE/bin"
-node - "$STAGE" "$VERSION" "$UPDATE_BASE" <<'JS'
+node - "$STAGE" "$VERSION" "$UPDATE_BASE" "${MEM_NEXUS_API_BASE:-}" <<'JS'
 const fs = require('fs');
-const [stage, version, base] = process.argv.slice(2);
+const [stage, version, base, nexusBase] = process.argv.slice(2);
 fs.writeFileSync(`${stage}/site/version.json`, JSON.stringify({ version }) + '\n');
 const conf = JSON.parse(fs.readFileSync('neutralino.config.json', 'utf8'));
 conf.version = version;
 conf.globalVariables = { ...(conf.globalVariables || {}), UPDATE_MANIFEST_URL: `${base}/manifest.json` };
+if (nexusBase) {
+  // Version d'essai seulement : faux serveur Nexus et curl de Linux (binaire Linux des tests).
+  conf.globalVariables.NEXUS_API_BASE = nexusBase;
+  conf.commandAllowList = [...conf.commandAllowList, '/usr/bin/curl'];
+}
 fs.writeFileSync(`${stage}/neutralino.config.json`, JSON.stringify(conf, null, 2) + '\n');
 JS
 

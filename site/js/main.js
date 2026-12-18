@@ -3,6 +3,8 @@
 import * as E from '../engine/engine.js';
 import { initUpdater } from './updater.js';
 import { restoreLauncherStorage } from './persist.js';
+import { settingsView, initSettings, nexusAccount, nexusRequiredMessage } from './nexus.js';
+import { downloadsView, initDownloads } from './downloads.js';
 
 const STORE = 'mem.profile.v1';
 const UISTORE = 'mem.ui.v1';
@@ -255,7 +257,7 @@ function render() {
   const scrolls = {};
   document.querySelectorAll('[data-scroll]').forEach((el) => { scrolls[el.dataset.scroll] = el.scrollTop; });
   $('#side').innerHTML = sidebar();
-  const views = { profil: viewProfil, modules: viewModules, impact: viewImpact, presets: viewPresets };
+  const views = { profil: viewProfil, modules: viewModules, impact: viewImpact, presets: viewPresets, telechargements: downloadsView, reglages: settingsView };
   $('#view').innerHTML = views[ui.tab]();
   $('#statusbar').innerHTML = statusbar();
   $('#build-select').value = profile.build;
@@ -282,6 +284,8 @@ function sidebar() {
     </nav>
     <div class="side-foot">
       <button class="slink" data-tab="profil" ${cur(ui.tab === 'profil')} title="Ton profil">${esc(profile.name)}</button>
+      <button class="slink" data-tab="telechargements" ${cur(ui.tab === 'telechargements')}>Téléchargements</button>
+      <button class="slink" data-tab="reglages" ${cur(ui.tab === 'reglages')}>Réglages</button>
       ${ui.help === false ? '<button class="slink" data-help="show">Comment ça marche</button>' : ''}
     </div>`;
 }
@@ -912,8 +916,23 @@ function openPlan() {
     ${install.demo ? '<p class="note"><span class="warn">Exemples inventés</span> : les dossiers et les fichiers servent à montrer l\'idée, ils ne décrivent pas les vrais mods.</p>' : ''}
     <div class="folders">${foldersHtml(install.byFolder)}</div>`;
   const foot = `<button class="btn" data-export-plan title="Fichier JSON">Enregistrer la liste</button>
+    <button class="btn" data-tab="telechargements" title="Télécharger les fichiers de ces mods et de leurs outils avec ton compte Nexus">Télécharger les fichiers</button>
     <button class="btn primary" data-commit-profile ${plan.blocking.length ? 'disabled title="Règle d\'abord les problèmes en rouge"' : 'title="Pour de faux : rien n\'est écrit dans le jeu, la liste des mods installés est mise à jour"'}>Installer (essai)</button>`;
   openModal('Installer la sélection', body, foot);
+}
+
+// Liste du gestionnaire de téléchargements = le plan d'installation : outils dans l'ordre, puis les mods.
+// Les options d'un mod (voix, langue…) sont des réglages du fichier du mod, pas des fichiers Nexus à part.
+function downloadItems() {
+  const inst = E.resolveInstall(idx, profile, installCtx());
+  const needed = new Map(inst.deps.map((d) => [d.id, d.neededBy]));
+  return inst.items.filter((i) => i.kind !== 'option').map((i) => ({
+    key: i.kind === 'mod' ? i.key : `fw:${i.key}`, // même clé que itemsFromSelection (downloads.js)
+    kind: i.kind === 'mod' ? 'mod' : 'framework',
+    label: i.label,
+    nexusId: Number.isInteger(i.nexus_id) && i.nexus_id > 0 ? i.nexus_id : null,
+    ...(i.kind === 'mod' ? {} : { parent: needed.get(i.key) ?? [] }),
+  }));
 }
 
 // Récap d'une installation (essai) : où chaque chose a été copiée, outils vérifiés, choix faits.
@@ -1097,7 +1116,7 @@ function onClick(e) {
     ui.selectedMod = id;
     return update();
   }
-  if (ds.tab) { ui.tab = ds.tab; save(); return render(); }
+  if (ds.tab) { if ($('#modal').open) $('#modal').close(); ui.tab = ds.tab; save(); return render(); }
   if (ds.help) { ui.help = ds.help === 'show'; save(); return render(); }
   if (ds.mode) { applyMode(ds.mode); return update(); }
   if (ds.setVariant) { profile.variants[ds.setVariant] = ds.value; journal('graphismes', `${nm(ds.setVariant)} : réglage ${ds.value}.`); return update(); }
@@ -1138,6 +1157,13 @@ function onClick(e) {
   if ('plan' in ds) return openPlan();
   if ('exportPlan' in ds) return download(`mem-plan-${profile.build}.json`, { ...E.preparePlan(idx, profile, installCtx()), variants: profile.variants, installChoices: profile.installChoices });
   if ('commitProfile' in ds) {
+    // Installer demande un compte Nexus (les fichiers viennent de là) : sinon, erreur rouge et lien vers Réglages.
+    if (!nexusAccount().connected) {
+      $('#modal-body .nexus-required')?.remove();
+      $('#modal-body').insertAdjacentHTML('afterbegin', `<div class="notice bad nexus-required" role="alert"><b>${esc(nexusRequiredMessage())}</b> <button class="btn small" data-tab="reglages">Ouvrir Réglages</button></div>`);
+      $('#modal-body').scrollTop = 0;
+      return;
+    }
     const before = [...profile.installed];
     const inst = E.resolveInstall(idx, profile, installCtx());
     profile.installed = [...profile.selection];
@@ -1255,13 +1281,15 @@ async function boot() {
   $('#build-select').innerHTML = cat.game.builds.map((b) => `<option value="${esc(b)}">${esc(b)}</option>`).join('');
   const savedUi = load(UISTORE);
   if (savedUi) ui = { ...ui, ...savedUi };
-  if (!['modules', 'impact', 'profil', 'presets'].includes(ui.tab)) ui.tab = 'modules';
+  if (!['modules', 'impact', 'profil', 'presets', 'telechargements', 'reglages'].includes(ui.tab)) ui.tab = 'modules';
   if (!idx.domains.get(ui.domain) || !moduleIds(ui.domain).length) ui.domain = 'population';
   profile = sanitizeProfile(load(STORE)) ?? defaultProfile();
   $('#modal').addEventListener('close', () => { ui.sheet = null; });
   document.addEventListener('click', onClick);
   document.addEventListener('keydown', onKey);
   document.addEventListener('change', onChange);
+  initSettings({ rerender: render });
+  initDownloads({ getItems: downloadItems, game: cat.game.id, rerender: render });
   update();
 }
 

@@ -242,7 +242,7 @@ async function checkInBrowser(ui) {
   if (target.searchParams.get('v') === remote.version) throw new UpdateError(MSG.notOnline);
   ui.busy(MSG.reload);
   // Rafraîchit le cache HTTP des fichiers du site, puis recharge avec une adresse nouvelle.
-  const files = ['./main.js', './updater.js', '../engine/engine.js', '../css/app.css', '../data/catalog.demo.json']
+  const files = ['./main.js', './updater.js', './persist.js', './nexus.js', './downloads.js', '../engine/engine.js', '../css/app.css', '../css/downloads.css', '../data/catalog.demo.json']
     .map((f) => new URL(f, import.meta.url).href);
   await Promise.allSettled(files.map((f) => fetch(f, { cache: 'reload' })));
   target.searchParams.set('v', remote.version);

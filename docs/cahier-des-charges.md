@@ -569,6 +569,31 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     « exemple inventé ». Numéros Nexus des six frameworks donnés de mémoire, « à vérifier ». Toujours rien d'écrit
     dans le jeu (CLAUDE.md).
 
+27. **Téléchargements avec le compte Nexus de l'utilisateur, gestionnaire par mod** (18/12/2026). Demandes de
+    l'utilisateur : « rend les téléchargements fonctionnels, surtout avec son compte perso pour avoir les avantages
+    premium ou non », « un gestionnaire de téléchargement par mods dans le launcher », « dans les settings ! et
+    erreur rouge si pas présent quand download ou install lancé ».
+    - **Réglages** (lien en bas de la barre latérale) : coller sa clé personnelle Nexus (lien vers la page où la
+      trouver), « Vérifier », nom et « Premium » ou « Compte gratuit » avec ce que ça change, « Se déconnecter ».
+    - **Téléchargements** (lien en bas de la barre latérale) : une ligne par mod de la sélection et par outil qu'il
+      demande ; fichier choisi (dernier fichier principal par défaut, modifiable), taille, état en mot (en attente,
+      téléchargement en %, terminé avec l'emplacement, erreur en phrase simple, sans lien Nexus), Télécharger /
+      Annuler / Réessayer, « Tout télécharger », demandes restantes (quota Nexus).
+    - Sans clé valide, lancer un téléchargement affiche en rouge « Pas de compte Nexus : ajoute ta clé dans
+      Réglages. » avec un bouton vers Réglages ; même erreur rouge sur « Installer (essai) » sans compte, qui alors
+      n'installe rien. La liste des téléchargements suit le plan d'installation (`resolveInstall().items` : outils
+      dans l'ordre, puis les mods ; les options d'un mod ne sont pas des fichiers à part) ; « Télécharger les
+      fichiers » dans la fenêtre d'installation y mène.
+    - Premium : un clic, MEM télécharge. Gratuit : « Ouvrir sur Nexus », « Mod Manager Download » sur le site, coller
+      le lien `nxm://` dans MEM (seule voie permise par Nexus pour un compte gratuit, rien n'est contourné).
+    - Uniquement l'API officielle avec la clé de l'utilisateur, en-têtes d'identification, quotas lus et respectés,
+      chaque appel part d'un clic (spec §12). Fichiers dans `downloads/` à côté de `MEM.exe`, jamais dans le jeu,
+      rien d'installé ; taille vérifiée. La clé reste sur l'ordinateur (en clair, pas de coffre de l'OS avec
+      Neutralino), n'est envoyée qu'à Nexus, n'est ni dans le profil ni dans l'historique.
+    - Outil personnel : une diffusion publique demandera d'enregistrer MEM auprès de Nexus (et son SSO).
+      Pas de gestionnaire du protocole `nxm://` avec Neutralino (raisons dans `docs/launcher.md`).
+    Détails : `docs/launcher.md` « Téléchargements Nexus ».
+
 28. **Menu Combinaisons retiré** (18/12/2026) : on ne doit plus pouvoir agir par là. La liste des combinaisons d'un
     module (frontière de Pareto) et son bouton « Choisir » disparaissent ; les alternatives restent consultables dans
     chaque module (lien Alternatives, §20 point 6). Le moteur garde `recommend().front`.
