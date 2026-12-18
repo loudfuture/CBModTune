@@ -50,7 +50,7 @@ const page = await browser.newPage({ viewport: { width: 1200, height: 750 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 await page.goto(base);
-await page.evaluate(() => localStorage.clear());
+await page.evaluate(() => { localStorage.clear(); localStorage.setItem('mem.lang.v1', JSON.stringify('fr')); }); // captures en français (page FR)
 await page.reload();
 await page.waitForSelector('[data-nav-domain]');
 await page.evaluate(() => document.fonts.ready);
@@ -82,7 +82,7 @@ await page.click('[data-nav-domain="graphismes"]');
 await shot('launcher-graphismes');
 
 // Page GitHub (README) : les loadouts tout faits, depuis un premier lancement (ESSENTIALS + Beau cochés d'office).
-await page.evaluate(() => localStorage.clear());
+await page.evaluate(() => { localStorage.clear(); localStorage.setItem('mem.lang.v1', JSON.stringify('fr')); }); // captures en français (page FR)
 await page.reload();
 await page.waitForSelector('[data-nav-domain]');
 await page.evaluate(() => document.fonts.ready);

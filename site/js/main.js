@@ -9,6 +9,7 @@ import { downloadsView, initDownloads, desiredFiles } from './downloads.js';
 import { initInstall, startSync, launchGame, gameFolderSection, installedSectionHtml, recapHtml, installedKeys, installedFiles, installBusy, gameIsRunning, gameItems, gameDir, freshGameView } from './install.js';
 import { pendingChanges, actionState } from './sync-core.js';
 import { loadoutKey, takeState, leaveLoadout, resumeChanges, popSave, sanitizeSaves, sanitizeState } from './loadout-core.js';
+import { lang, setLang, tr } from './i18n.js';
 
 const STORE = 'mem.profile.v1';
 const UISTORE = 'mem.ui.v1';
@@ -248,7 +249,8 @@ function resumePreset(id) {
   profile.loadoutSaves = saves;
   Object.assign(profile, { preset: presetIdOf(key), selection: st.selection, variants: st.variants, gfxMode: st.gfxMode });
   profile.loadoutBase = save.base;
-  journal('preset', `${offerName(presetIdOf(key))} : ta version reprise (${n} changement${n > 1 ? 's' : ''}).`);
+  journal('preset', tr(`${offerName(presetIdOf(key))} : ta version reprise (${n} changement${n > 1 ? 's' : ''}).`,
+    `${offerName(presetIdOf(key))}: your version resumed (${n} change${n > 1 ? 's' : ''}).`));
 }
 
 // ------------------------------------------------------------ graphismes : trois modes prédéfinis
@@ -316,6 +318,23 @@ function update() { recompute(); save(); render(); }
 
 // ------------------------------------------------------------ rendu général
 
+// Textes de index.html (barre du haut) dans la langue choisie ; la liste des versions du jeu est refaite.
+function staticTexts() {
+  const l = lang();
+  document.documentElement.lang = l;
+  $('#lang-select').value = l;
+  const cat = idx.cat;
+  // La version par défaut est celle pour laquelle CBModTune est pensé (2.5) : dite dans la liste, sans phrase en plus.
+  const buildLabel = (b) => (b === cat.game.default_build ? tr(`${b} · version prévue`, `${b} · intended version`) : tr(`${b} · ancienne`, `${b} · older`));
+  $('#build-select').innerHTML = cat.game.builds.map((b) => `<option value="${esc(b)}">${esc(buildLabel(b))}</option>`).join('');
+  $('#build-select').value = profile.build;
+  $('#build-select').setAttribute('aria-label', tr('Version de ton jeu', 'Your game version'));
+  $('[data-t-game]').textContent = tr('Ton jeu', 'Your game');
+  $('.topbar .build').title = tr("CBModTune est pensé pour la version 2.5 de Cyberpunk 2077. Si ton jeu est plus ancien, choisis sa version : CBModTune écarte les mods qui n'y marchent pas.",
+    "CBModTune is built for Cyberpunk 2077 version 2.5. If your game is older, pick its version: CBModTune sets aside the mods that don't work there.");
+  $('[data-github]').textContent = tr('Page GitHub', 'GitHub page');
+}
+
 function render() {
   const scrolls = {};
   document.querySelectorAll('[data-scroll]').forEach((el) => { scrolls[el.dataset.scroll] = el.scrollTop; });
@@ -323,7 +342,7 @@ function render() {
   const views = { profil: viewProfil, modules: viewModules, impact: viewImpact, presets: viewPresets, telechargements: downloadsView, reglages: () => settingsView(gameFolderSection()) };
   $('#view').innerHTML = views[ui.tab]();
   $('#statusbar').innerHTML = statusbar();
-  $('#build-select').value = profile.build;
+  staticTexts();
   document.querySelectorAll('[data-scroll]').forEach((el) => { if (scrolls[el.dataset.scroll]) el.scrollTop = scrolls[el.dataset.scroll]; });
   if (ui.sheet && $('#modal').open) { const y = $('#modal-body').scrollTop; $('#modal-body').innerHTML = sheetHtml(ui.sheet); $('#modal-body').scrollTop = y; }
 }
@@ -583,8 +602,8 @@ function offer({ attr, on, name, pitch, big, bigLabel, meta = '', title = '', re
       ${meta ? `<span class="ometa">${meta}</span>` : ''}`;
   if (resume && !on) {
     return `<div class="offer saved"${title ? ` title="${esc(title)}"` : ''}>${body}
-      <span class="ochoices"><button class="ochoose resume" ${resume.attr}>Reprendre ma version <small>(${resume.n} changement${resume.n > 1 ? 's' : ''})</small></button>
-      <button class="ochoose" ${attr} aria-pressed="false">Version d'origine</button></span>
+      <span class="ochoices"><button class="ochoose resume" ${resume.attr}>${tr('Reprendre ma version', 'Resume my version')} <small>(${resume.n} ${tr(`changement${resume.n > 1 ? 's' : ''}`, `change${resume.n > 1 ? 's' : ''}`)})</small></button>
+      <button class="ochoose" ${attr} aria-pressed="false">${tr('Version d\'origine', 'Original version')}</button></span>
     </div>`;
   }
   return `<button class="offer${on ? ' on' : ''}" ${attr} aria-pressed="${on}"${title ? ` title="${esc(title)}"` : ''}>${body}
@@ -1261,6 +1280,12 @@ function onChange(e) {
     return update();
   }
   if (e.target.id === 'gpu-select') { profile.gpu = e.target.value; return update(); }
+  if (e.target.id === 'lang-select') {
+    setLang(e.target.value);
+    // Les modules qui gardent du texte hors du rendu (bouton Mettre à jour…) écoutent cet événement.
+    document.dispatchEvent(new CustomEvent('mem:lang', { detail: lang() }));
+    return render();
+  }
   if (e.target.id === 'build-select') {
     profile.build = e.target.value;
     journal('version', `Version du jeu : ${profile.build}.`);
@@ -1296,9 +1321,6 @@ async function boot() {
     $('#view').innerHTML = `<div class="page"><div class="notice bad">Impossible de lire la liste des mods : ${esc(err.message)}</div></div>`;
     return;
   }
-  // La version par défaut est celle pour laquelle CBModTune est pensé (2.5) : dite dans la liste, sans phrase en plus.
-  const buildLabel = (b) => (b === cat.game.default_build ? `${b} · version prévue` : `${b} · ancienne`);
-  $('#build-select').innerHTML = cat.game.builds.map((b) => `<option value="${esc(b)}">${esc(buildLabel(b))}</option>`).join('');
   const savedUi = load(UISTORE);
   if (savedUi) ui = { ...ui, ...savedUi };
   if (!['modules', 'impact', 'profil', 'presets', 'telechargements', 'reglages'].includes(ui.tab)) ui.tab = 'modules';

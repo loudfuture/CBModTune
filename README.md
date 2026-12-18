@@ -4,12 +4,16 @@
 
 ### Des loadouts de mods Cyberpunk 2077, prêts à jouer.
 
-Choisis un loadout, choisis ton image, clique **Installer**.<br>
+**Pensé pour le jeu en version 2.5.**
+
+Choisis un loadout, choisis tes graphismes, clique **Installer**.<br>
 CBModTune télécharge les mods depuis Nexus, les installe et lance le jeu.
 
 **[⬇ Télécharger CBModTune.exe](https://github.com/loudfuture/CBModTune/releases/latest/download/CBModTune.exe)**
 
-Windows 10 et 11 · un seul fichier · rien à installer
+Cyberpunk 2077 2.5 · Windows 10 et 11 · un seul fichier · rien à installer
+
+<sub>🇬🇧 [English version below](#english-version)</sub>
 
 </div>
 
@@ -22,9 +26,9 @@ Chaque loadout est un combo qui marche ensemble : les doublons et les mods qui s
 
 ![Le loadout ESSENTIALS](landing/img/loadout-essentials.png)
 
-## 2. Choisis ton image
+## 2. Choisis tes graphismes
 
-**Beau**, **Superbe** ou **Spectaculaire**. CBModTune regarde ta carte graphique et te conseille le bon.
+**Beau**, **Superbe** ou **Spectaculaire** : trois niveaux de graphismes. CBModTune regarde ta carte graphique et te conseille le bon.
 
 ![Les modes graphiques](landing/img/loadout-graphismes.png)
 
@@ -61,6 +65,7 @@ Seulement l'API officielle de Nexus. Ta clé reste sur ton PC et n'est envoyée 
 ## Sans risque
 
 - **Tout est réversible.** Chaque fichier remplacé est sauvegardé ; « Tout annuler » remet le jeu comme avant.
+- **2.5 d'abord.** Les loadouts sont pensés pour la 2.5. Ton jeu est plus ancien ? Choisis sa version en haut du launcher : il écarte les mods qui n'y marchent pas.
 - **Il dit quand il ne sait pas.** Les notes et compatibilités ne sont pas encore vérifiées sur chaque version du jeu : il le dit, et montre ce qui sera copié, et où.
 - **Mises à jour en un clic**, depuis le bouton « Mettre à jour » du launcher.
 
@@ -81,6 +86,97 @@ L'exe n'est pas encore signé. Une seule fois :
 Pour repartir de zéro : `Reinitialiser-CBModTune.cmd` ([dans la release](https://github.com/loudfuture/CBModTune/releases/latest)), à côté de l'exe.
 </details>
 
+<br>
+
+---
 ---
 
-<sub>[Développer](docs/developpement.md) · [Cahier des charges](docs/cahier-des-charges.md) · [Launcher et mises à jour](docs/launcher.md)</sub>
+## English version
+
+<div align="center">
+
+### Cyberpunk 2077 mod loadouts, ready to play.
+
+**Built for game version 2.5.**
+
+Pick a loadout, pick your graphics, click **Install** (*Installer*).<br>
+CBModTune downloads the mods from Nexus, installs them and launches the game.
+
+**[⬇ Download CBModTune.exe](https://github.com/loudfuture/CBModTune/releases/latest/download/CBModTune.exe)**
+
+Cyberpunk 2077 2.5 · Windows 10 and 11 · a single file · nothing to install
+
+<sub>The app itself is in French for now: button names are given below in *italics*.</sub>
+
+</div>
+
+### 1. Pick a loadout
+
+**ESSENTIALS**: the essentials, no headache. It is already selected the first time you launch.<br>
+Every loadout is a combo that works together: duplicates and mods that clash stay OFF, with the reason.
+
+![The ESSENTIALS loadout](landing/img/loadout-essentials.png)
+
+### 2. Pick your graphics
+
+**Beau**, **Superbe** or **Spectaculaire** (Nice, Superb, Spectacular): three graphics levels. CBModTune looks at your graphics card and recommends the right one.
+
+![The graphics modes](landing/img/loadout-graphismes.png)
+
+### 3. Install, then Play
+
+The button counts what is left to do: **Install (16)** (*Installer*).<br>
+When your game matches your choices, it turns green: **✓ Installed · Play** (*✓ Installé · Jouer*).
+
+---
+
+### Nexus, built in
+
+You connect your Nexus account **once** (*Réglages* → your « Personal API Key »). After that, no more hunting for mods one by one.
+
+| Your Nexus account | What happens |
+|---|---|
+| **Premium** | One click on Install: CBModTune downloads every mod in the loadout, on its own. |
+| **Free** | Works too. Nexus asks for one click per file: CBModTune opens the right page, you click « Mod Manager Download » and paste the link. It does the rest. |
+
+Official Nexus API only. Your key stays on your PC and is only sent to Nexus.
+
+---
+
+### Want more?
+
+**COMPLETE** adds mods to go further, still as a combo that works together.
+
+![The COMPLETE loadout](landing/img/loadout-complete.png)
+
+**Custom** lets you tune everything yourself, one part of the game at a time (people and gangs, combat, vehicles…). CBModTune keeps the best and tells you why it sets the others aside.
+
+---
+
+### No risk
+
+- **Everything can be undone.** Every replaced file is backed up; « Undo everything » (*Tout annuler*) puts the game back as it was.
+- **2.5 first.** Loadouts are built for 2.5. Older game? Pick its version at the top of the launcher (*Ton jeu*): it sets aside the mods that don't work there.
+- **It says when it doesn't know.** Ratings and compatibility are not yet checked on every game version: it says so, and shows what will be copied, and where.
+- **One-click updates**, from the launcher's « Update » button (*Mettre à jour*).
+
+### Get started
+
+1. [Download CBModTune.exe](https://github.com/loudfuture/CBModTune/releases/latest/download/CBModTune.exe) and put it in a folder of your own.
+2. Launch it. In **Settings** (*Réglages*): your Nexus key, then the game folder (« Find the game », *Chercher le jeu*, often finds it on its own).
+3. **Install**, then **Play**.
+
+<details>
+<summary>Windows blocks the first launch?</summary>
+
+The exe is not signed yet. Only once:
+- **Browser**: open the downloads list, the three dots, **Keep**.
+- **Windows**: « Windows protected your PC » → **More info** → **Run anyway**.
+- Nothing opens: right-click the exe → **Properties** → **Unblock**.
+
+To start from scratch: `Reinitialiser-CBModTune.cmd` ([in the release](https://github.com/loudfuture/CBModTune/releases/latest)), next to the exe.
+</details>
+
+---
+
+<sub>[Développer](docs/developpement.md) · [Cahier des charges](docs/cahier-des-charges.md) · [Launcher et mises à jour](docs/launcher.md) (docs in French)</sub>

@@ -73,6 +73,19 @@ describe('interface : saves des loadouts', { skip: skip ?? false }, () => {
     assert.deepEqual(page.errors, []);
   });
 
+  test('en anglais : « Resume my version (N changes) » et « Original version »', async () => {
+    const page = await bench.open(undefined, { lang: 'en' });
+    await page.click('[data-tab="presets"]');
+    const id = await firstOnMod(page);
+    await page.locator(`[data-toggle="${id}"]`).first().click();
+    const id2 = await page.$eval('.pmod.on input[data-toggle]:not(:disabled)', (e) => e.dataset.toggle);
+    await page.locator(`[data-toggle="${id2}"]`).first().click();
+    await page.click('[data-preset="complete"]');
+    assert.match(await page.locator('[data-preset-resume="essentials"]').innerText(), /Resume my version\s+\(2 changes\)/);
+    assert.match(await page.locator('[data-preset="essentials"]').innerText(), /Original version/);
+    assert.deepEqual(page.errors, []);
+  });
+
   test('la save garde aussi le mode graphique', async () => {
     const page = await bench.open();
     await page.click('[data-nav-domain="graphismes"]');

@@ -756,6 +756,14 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
       version gardée. Logique pure et testée : `site/js/loadout-core.js` (`tests/loadout.test.mjs`) ; parcours :
       `tests/ui/loadouts.test.mjs`. La barre d'action suit la sélection reprise comme toute autre sélection.
 
+37. **Langue : anglais par défaut, français au choix** (18/12/2026, demande de l'utilisateur : « LANGUE ON PEUT
+    CHOISIR DANS LE LAUNCHER EN HAUT À DROITE, DANS LE LAUNCHER US PAR DÉFAUT, ET FR GITHUB »). Sélecteur English /
+    Français en haut à droite (après « Page GitHub ») ; choix gardé dans `mem.lang.v1` (recopié par `persist.js`).
+    Textes écrits `tr('français', 'english')`, champs du catalogue `loc(obj, 'name')` → `name_en` (`site/js/i18n.js`) ;
+    jamais de `tr()` au chargement d'un module. Le changement de langue redessine tout (événement `mem:lang` pour les
+    textes tenus hors du rendu). Les tests d'interface s'ouvrent en français (`open(viewport, { lang })` du harnais) ;
+    la page GitHub reste française d'abord, version anglaise dessous.
+
 ### Non fait / en attente
 
 - NightCoop et SPARKY Protocol : non ajoutés, rôle à confirmer par l'utilisateur.

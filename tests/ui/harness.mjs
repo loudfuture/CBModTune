@@ -75,7 +75,7 @@ export async function startBench() {
   const base = `http://127.0.0.1:${server.address().port}/`;
 
   // Nouvelle page, contexte isolé, localStorage vide ; les erreurs JS sont collectées dans page.errors.
-  async function open(viewport = { width: 1440, height: 900 }) {
+  async function open(viewport = { width: 1440, height: 900 }, opts = {}) {
     const context = await browser.newContext({ viewport });
     const page = await context.newPage();
     page.errors = [];
@@ -83,6 +83,9 @@ export async function startBench() {
     page.on('console', (m) => { if (m.type() === 'error') page.errors.push(`console.error: ${m.text()}`); });
     await page.goto(base);
     await page.evaluate(() => localStorage.clear());
+    // Les tests existants lisent les textes français : on les ouvre en français (l'anglais est la langue par
+    // défaut de l'application, voir site/js/i18n.js) ; open({ lang: 'en' }) pour tester l'anglais.
+    await page.evaluate((l) => { if (l) localStorage.setItem('mem.lang.v1', JSON.stringify(l)); }, opts.lang === undefined ? 'fr' : opts.lang);
     await page.reload();
     await page.waitForSelector('[data-nav-domain]');
     return page;
