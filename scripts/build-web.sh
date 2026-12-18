@@ -6,6 +6,7 @@
 #   /prototype/            copie de site/ + version.json {"version": "..."}
 #   /download/             page de téléchargement (landing/download/index.html)
 #   /download/MEM-launcher-win-x64.zip      si dist/launcher/ le contient
+#   /download/MEM-sources.zip               le code source du commit publié (git archive HEAD)
 #   /update/manifest.json, /update/resources.neu(.b64)  si dist/launcher/ les contient
 #   /fonts/                Inter, copiée depuis site/fonts/ (pas dupliquée dans le dépôt)
 #   /img/                  captures du launcher (landing/img/, produites par scripts/screens.mjs)
@@ -69,34 +70,48 @@ else
   echo "build-web: pas de dist/launcher/ : page de téléchargement « Pas encore disponible », pas de /update/." >&2
 fi
 
-# 5. Page de téléchargement : on garde un seul des deux blocs.
+# 5. Code source du commit publié : fichiers suivis par git seulement (pas de node_modules, dist, bin,
+#    ni de fichiers locaux non commités). Les modifications non commitées n'y sont pas : on prévient.
+SOURCES=""
+if git -C "$ROOT" rev-parse --verify -q HEAD >/dev/null; then
+  git -C "$ROOT" archive --format=zip --prefix=MEM-sources/ -o "$OUT/download/MEM-sources.zip" HEAD
+  SOURCES="$OUT/download/MEM-sources.zip"
+  [ -z "$(git -C "$ROOT" status --porcelain --untracked-files=no)" ] \
+    || echo "build-web: avertissement: modifications non commitées, absentes de MEM-sources.zip ($REV)." >&2
+else
+  echo "build-web: avertissement: pas de dépôt git, pas de MEM-sources.zip." >&2
+fi
+
+# 6. Page de téléchargement : on garde un seul des deux blocs (et le bloc sources s'il y a une archive).
 #    Version affichée = celle du manifeste du launcher s'il en donne une, sinon VERSION.
-node - "$OUT/download/index.html" "$ZIP" "$MANIFEST" "$VERSION" <<'JS'
+node - "$OUT/download/index.html" "$ZIP" "$MANIFEST" "$VERSION" "$SOURCES" <<'JS'
 const fs = require('fs');
-const [page, zip, manifest, fallback] = process.argv.slice(2);
+const [page, zip, manifest, fallback, sources] = process.argv.slice(2);
 let html = fs.readFileSync(page, 'utf8');
 const keep = zip ? 'disponible' : 'absent';
 const drop = zip ? 'absent' : 'disponible';
 const block = (name) => new RegExp(`[ \\t]*<!-- @${name} -->\\n([\\s\\S]*?)[ \\t]*<!-- /@${name} -->\\n`, 'g');
 if (!block(keep).test(html) || !block(drop).test(html)) throw new Error('gabarit: blocs @disponible / @absent introuvables');
 html = html.replace(block(drop), '').replace(block(keep), '$1');
+html = html.replace(block('sources'), sources ? '$1' : '');
 html = html.replace(/[ \t]*<!-- Gabarit :[\s\S]*?-->\n/, '');
+const fr = (n) => n.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+const sizeOf = (f) => { const bytes = fs.statSync(f).size; return bytes >= 1e6 ? `${fr(bytes / 1e6)} Mo` : `${Math.max(1, Math.round(bytes / 1e3))} Ko`; };
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+if (sources) html = html.replaceAll('@SOURCES_TAILLE@', esc(sizeOf(sources)));
+let version = fallback;
 if (zip) {
-  let version = fallback;
   if (manifest) {
     try {
       const v = JSON.parse(fs.readFileSync(manifest, 'utf8')).version;
       if (typeof v === 'string' && v.trim()) version = v.trim();
     } catch (e) { console.error(`build-web: avertissement: manifest.json illisible (${e.message}), version ${fallback}.`); }
   }
-  const bytes = fs.statSync(zip).size;
-  const fr = (n) => n.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
-  const size = bytes >= 1e6 ? `${fr(bytes / 1e6)} Mo` : `${Math.max(1, Math.round(bytes / 1e3))} Ko`;
-  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  html = html.replaceAll('@VERSION@', esc(version)).replaceAll('@TAILLE@', esc(size));
+  html = html.replaceAll('@TAILLE@', esc(sizeOf(zip)));
 }
-if (/@(VERSION|TAILLE|disponible|absent)@?/.test(html)) throw new Error('gabarit: marqueur non remplacé');
+html = html.replaceAll('@VERSION@', esc(version));
+if (/@(VERSION|TAILLE|SOURCES_TAILLE|disponible|absent|sources)@?/.test(html)) throw new Error('gabarit: marqueur non remplacé');
 fs.writeFileSync(page, html);
 JS
 
-echo "build-web: $OUT assemblé (prototype $VERSION, launcher: $([ -n "$ZIP" ] && echo disponible || echo "pas encore disponible"))"
+echo "build-web: $OUT assemblé (prototype $VERSION, launcher: $([ -n "$ZIP" ] && echo disponible || echo "pas encore disponible"), sources: $([ -n "$SOURCES" ] && echo oui || echo non))"

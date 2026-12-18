@@ -6,7 +6,8 @@
 <title>Télécharger MEM · Cyberpunk 2077</title>
 <meta name="description" content="Le launcher qui choisit pour toi le meilleur combo de mods Cyberpunk 2077. Pour Windows 10 et 11.">
 <!-- Gabarit : scripts/build-web.sh garde les blocs « disponible » ou « absent »
-     selon que le zip existe, et remplace @VERSION@ et @TAILLE@.
+     selon que le zip existe, le bloc « sources » si l'archive des sources existe,
+     et remplace @VERSION@, @TAILLE@ et @SOURCES_TAILLE@.
      Les captures (../img/) sont produites par scripts/screens.mjs. -->
 <link rel="stylesheet" href="../landing.css">
 </head>
@@ -34,6 +35,10 @@
         <p class="version">Le launcher pour Windows arrive bientôt.</p>
       </div>
       <!-- /@absent -->
+      <!-- @sources -->
+      <p class="sources"><a class="btn ghost" id="download-sources" href="MEM-sources.zip" download>Code source (zip, @SOURCES_TAILLE@)</a>
+        <span class="version">Le projet complet à jour (version <strong>@VERSION@</strong>)&nbsp;: application, moteur, données de démo, tests et docs, dont la fiche technique pour construire l'exe (<code>docs/fiche-technique-desktop.md</code>).</span></p>
+      <!-- /@sources -->
       <p class="second"><a id="try-prototype" href="../prototype/">Essayer dans le navigateur</a>, sans rien installer.</p>
     </section>
 
@@ -115,6 +120,9 @@
       <!-- @disponible -->
       <p class="again"><a class="btn" href="MEM-launcher-win-x64.zip" download>Télécharger MEM (zip, @TAILLE@)</a></p>
       <!-- /@disponible -->
+      <!-- @sources -->
+      <p class="again"><a class="btn ghost" href="MEM-sources.zip" download>Code source (zip, @SOURCES_TAILLE@)</a></p>
+      <!-- /@sources -->
       <!-- @absent -->
       <p class="again absent">Pas encore disponible</p>
       <!-- /@absent -->
