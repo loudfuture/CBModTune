@@ -16,6 +16,7 @@ describe('interface : bouton de mise à jour', { skip: skip ?? false }, () => {
     assert.equal(await btn.count(), 1);
     assert.equal((await btn.innerText()).trim(), 'Mettre à jour');
     assert.equal(await page.evaluate(() => typeof window.Neutralino), 'undefined', 'le client Neutralino ne doit pas être chargé dans le navigateur');
+    assert.equal(await page.locator('[data-update-dev]').isVisible(), false, 'le bouton dev reste caché hors de l\'application du PC du développeur');
 
     await btn.click();
     await page.waitForFunction(() => document.querySelector('[data-update-msg]').textContent.trim() !== '');

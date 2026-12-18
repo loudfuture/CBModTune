@@ -434,3 +434,7 @@ dialog[open] { display: grid; grid-template-rows: auto 1fr auto; }
 .catlist .cn { color: var(--faint); font-size: 13px; white-space: nowrap; }
 .catlist .cn b { color: var(--text); font-size: 15px; font-weight: 600; }
 .catlist li.zero .linkbtn, .catlist li.zero .cn b { color: var(--faint); }
+
+/* Bouton « Mettre à jour (dev) » : PC du développeur seulement (updater.js, DEV_PCS). Bordure en tirets = outil de debug. */
+.btn[hidden] { display: none; }
+.btn.dev { border-style: dashed; }

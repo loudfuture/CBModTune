@@ -24,7 +24,8 @@ if [ "$ROOT" != "$PROJET_DIR" ]; then
 fi
 [ -x "$PUBLIER" ] || { echo "publish: $PUBLIER introuvable." >&2; exit 2; }
 
-# 1. Launcher Windows (Neutralinojs) : produit dist/launcher/.
+# 1. Launcher Windows (Neutralinojs) : produit dist/launcher/. Le canal dev repart de cette version.
+rm -rf "$ROOT/dist/launcher-dev"
 if [ -f "$ROOT/scripts/build-launcher.sh" ]; then
   bash "$ROOT/scripts/build-launcher.sh"
 else

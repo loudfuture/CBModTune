@@ -86,12 +86,21 @@ export function loadClient() {
   return clientPromise;
 }
 
-async function checkInLauncher(ui) {
+const releaseManifestURL = () => window.NL_UPDATE_MANIFEST_URL || DEFAULT_MANIFEST_URL;
+// Canal dev : même serveur, /update/dev/manifest.json (scripts/publish-dev.sh).
+const devManifestURL = () => releaseManifestURL().replace(/\/manifest\.json$/, '/dev/manifest.json');
+
+// Bouton « Mettre à jour (dev) » : seulement sur le PC du développeur, reconnu à son nom Windows
+// (COMPUTERNAME). Comparaison sans casse, en confondant 1 / I / l (nom relevé sur une capture d'écran).
+export const DEV_PCS = ['DESKTOP-IV1TLLB'];
+const pcKey = (s) => String(s || '').trim().toUpperCase().replace(/[1IL]/g, 'I');
+export const isDevPc = (name) => DEV_PCS.some((p) => pcKey(p) === pcKey(name));
+
+async function checkInLauncher(ui, manifestURL = releaseManifestURL()) {
   const N = await loadClient().catch(() => null);
   if (!N) throw new UpdateError(MSG.unavailable);
   const current = window.NL_APPVERSION;
   ui.setVersion(current);
-  const manifestURL = window.NL_UPDATE_MANIFEST_URL || DEFAULT_MANIFEST_URL;
 
   ui.busy(MSG.search);
   let res;
@@ -244,6 +253,7 @@ async function checkInBrowser(ui) {
 export function initUpdater(root) {
   if (!root) return;
   const btn = root.querySelector('[data-update]');
+  const devBtn = root.querySelector('[data-update-dev]');
   const msg = root.querySelector('[data-update-msg]');
   const ver = root.querySelector('[data-update-version]');
   const launcher = inLauncher();
@@ -263,18 +273,31 @@ export function initUpdater(root) {
   btn.title = 'Clique pour chercher une version plus récente.';
 
   if (launcher) {
-    loadClient().then((N) => { ui.setVersion(window.NL_APPVERSION); return cleanupOldExe(N); }).catch(() => {});
+    loadClient().then(async (N) => {
+      ui.setVersion(window.NL_APPVERSION);
+      await cleanupOldExe(N);
+      if (devBtn) {
+        let pc = '';
+        try { pc = await N.os.getEnv('COMPUTERNAME'); } catch { /* droit absent : pas de bouton dev */ }
+        devBtn.hidden = !isDevPc(pc);
+      }
+    }).catch(() => {});
   }
 
-  btn.addEventListener('click', async () => {
+  const run = async (b, check) => {
     if (running) return;
     running = true;
+    const label = b.textContent;
     try {
-      await (launcher ? checkInLauncher(ui) : checkInBrowser(ui));
+      await check();
     } catch (e) {
       ui.done(e instanceof UpdateError ? e.userMessage : (launcher ? MSG.failed : MSG.unavailable));
     } finally {
       running = false;
+      if (b !== btn) { b.textContent = label; b.disabled = false; }
     }
-  });
+  };
+  btn.addEventListener('click', () => run(btn, () => (launcher ? checkInLauncher(ui) : checkInBrowser(ui))));
+  // Canal dev : installe la dernière construction du dossier de développement (scripts/publish-dev.sh).
+  devBtn?.addEventListener('click', () => run(devBtn, () => checkInLauncher(ui, devManifestURL())));
 }

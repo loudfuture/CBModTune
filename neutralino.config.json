@@ -23,7 +23,8 @@
     "filesystem.move",
     "filesystem.remove",
     "storage.getData",
-    "storage.setData"
+    "storage.setData",
+    "os.getEnv"
   ],
   "commandAllowList": [
     "*MEM.exe"

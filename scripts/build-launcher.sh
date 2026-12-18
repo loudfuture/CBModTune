@@ -12,6 +12,12 @@
 # Neutralino (NL_APPVERSION) et dans version.json des ressources construites. site/ n'est pas modifié :
 # la construction se fait sur une copie dans build/launcher/.
 #
+# Canal dev (bouton « Mettre à jour (dev) », visible seulement sur le PC du développeur, docs/launcher.md) :
+#   MEM_CHANNEL=dev  construit l'état ACTUEL du dossier (même non commité) dans dist/launcher-dev/,
+#                    version <version>+<commit>-dev.<horodatage>, fichiers servis sous /update/dev/.
+#                    L'exe garde le manifeste normal (/update/manifest.json) pour son bouton « Mettre à jour ».
+#                    Utilisé par scripts/publish-dev.sh.
+#
 # Réservé aux essais (ne pas utiliser pour publier) :
 #   MEM_VERSION      remplace la version calculée
 #   MEM_UPDATE_BASE  remplace http://100.117.232.60:8328/update
@@ -25,13 +31,22 @@ cd "$ROOT"
 NEU_CLI="@neutralinojs/neu@11.8.0"
 NEU_BIN_VERSION="$(node -e 'console.log(JSON.parse(require("fs").readFileSync("neutralino.config.json","utf8")).cli.binaryVersion)')"
 UPDATE_BASE="${MEM_UPDATE_BASE:-http://100.117.232.60:8328/update}"
-OUT="${MEM_OUT:-$ROOT/dist/launcher}"
+CHANNEL="${MEM_CHANNEL:-release}"
+case "$CHANNEL" in release|dev) ;; *) echo "MEM_CHANNEL inconnu : $CHANNEL (release ou dev)" >&2; exit 2 ;; esac
+if [ "$CHANNEL" = dev ]; then
+  OUT="${MEM_OUT:-$ROOT/dist/launcher-dev}"
+  FILES_BASE="$UPDATE_BASE/dev"     # adresses des fichiers dans le manifeste dev
+else
+  OUT="${MEM_OUT:-$ROOT/dist/launcher}"
+  FILES_BASE="$UPDATE_BASE"
+fi
 STAGE="$ROOT/build/launcher"
 
 pkg_version="$(node -e 'console.log(JSON.parse(require("fs").readFileSync("package.json","utf8")).version)')"
 VERSION="${MEM_VERSION:-${pkg_version}+$(git rev-parse --short HEAD)}"
+[ "$CHANNEL" = dev ] && [ -z "${MEM_VERSION:-}" ] && VERSION="$VERSION-dev.$(date -u +%Y%m%d%H%M%S)"
 
-if [ -z "${MEM_VERSION:-}" ] && [ -n "$(git status --porcelain -- site neutralino.config.json)" ]; then
+if [ -z "${MEM_VERSION:-}" ] && [ "$CHANNEL" = release ] && [ -n "$(git status --porcelain -- site neutralino.config.json)" ]; then
   echo "attention : site/ ou neutralino.config.json a des modifications non commitées ;" >&2
   echo "            la version $VERSION ne décrira pas exactement ce qui est construit." >&2
 fi
@@ -83,7 +98,7 @@ cp "$BUILT/MEM-win_x64.exe" "$OUT/MEM.exe"
 base64 -w0 "$OUT/resources.neu" > "$OUT/resources.neu.b64"
 base64 -w0 "$OUT/MEM.exe" > "$OUT/MEM.exe.b64"
 
-node - "$OUT" "$VERSION" "$UPDATE_BASE" <<'JS'
+node - "$OUT" "$VERSION" "$FILES_BASE" <<'JS'
 const fs = require('fs');
 const crypto = require('crypto');
 const [out, version, base] = process.argv.slice(2);

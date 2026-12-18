@@ -8,6 +8,8 @@
 #   /download/MEM.exe                       l'exe autonome, si dist/launcher/ le contient
 #   /download/MEM-sources.zip               le code source du commit publié (git archive HEAD)
 #   /update/manifest.json, MEM.exe.b64, resources.neu(.b64)  si dist/launcher/ les contient
+#   /update/dev/           canal dev (dist/launcher-dev/, sinon copie du canal normal), lu par le
+#                          bouton « Mettre à jour (dev) » ; refait par scripts/publish-dev.sh
 #   /fonts/                Inter, copiée depuis site/fonts/ (pas dupliquée dans le dépôt)
 #   /img/                  captures du launcher (landing/img/, produites par scripts/screens.mjs)
 #
@@ -69,6 +71,22 @@ if [ -d "$LAUNCHER" ]; then
   fi
 else
   echo "build-web: pas de dist/launcher/ : page de téléchargement « Pas encore disponible », pas de /update/." >&2
+fi
+
+# 4 bis. Canal dev : la dernière construction dev si elle existe, sinon la même chose que le canal normal
+#        (publish.sh efface dist/launcher-dev/ : après une publication normale, dev = normal).
+DEV_SRC=""
+if [ -f "$ROOT/dist/launcher-dev/manifest.json" ] && [ -f "$ROOT/dist/launcher-dev/MEM.exe.b64" ]; then DEV_SRC="$ROOT/dist/launcher-dev"
+elif [ -n "$MANIFEST" ] && [ -f "$LAUNCHER/MEM.exe.b64" ]; then DEV_SRC="$LAUNCHER"; fi
+if [ -n "$DEV_SRC" ]; then
+  mkdir -p "$OUT/update/dev"
+  cp "$DEV_SRC/MEM.exe.b64" "$OUT/update/dev/"
+  if [ "$DEV_SRC" = "$LAUNCHER" ]; then
+    # même construction que le canal normal : manifeste réécrit pour pointer vers /update/dev/
+    node -e 'const fs=require("fs");const m=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));m.data.exe.base64URL=m.data.exe.base64URL.replace(/\/update\/MEM\.exe\.b64$/,"/update/dev/MEM.exe.b64");fs.writeFileSync(process.argv[2],JSON.stringify(m,null,2)+"\n")' "$LAUNCHER/manifest.json" "$OUT/update/dev/manifest.json"
+  else
+    cp "$DEV_SRC/manifest.json" "$OUT/update/dev/"
+  fi
 fi
 
 # 5. Code source du commit publié : fichiers suivis par git seulement (pas de node_modules, dist, bin,
