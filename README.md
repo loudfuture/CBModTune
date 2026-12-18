@@ -1,68 +1,69 @@
-<p align="center"><b>CBModTune</b> · Cyberpunk 2077</p>
+<div align="center">
 
-# Le launcher qui choisit pour toi le meilleur combo de mods Cyberpunk 2077
+# CBModTune
 
-Tu dis ce que tu veux changer dans le jeu. CBModTune garde les mods qui vont bien ensemble, et il t'explique pourquoi il met les autres de côté.
+### Tu choisis l'expérience. Il choisit les mods.
 
-**[Télécharger le launcher](https://github.com/loudfuture/CBModTune/releases/latest)** · Windows 10 et 11, 64 bits · un seul fichier, rien à dézipper · [premier lancement](#premier-lancement--passer-les-avertissements)
+Le launcher Cyberpunk 2077 qui compose le meilleur combo de mods,<br>l'installe et lance le jeu.
 
-## Trop de mods, et on ne sait pas lesquels garder
+**[Télécharger pour Windows](https://github.com/loudfuture/CBModTune/releases/latest)**
 
-Il existe des milliers de mods pour Cyberpunk 2077. Certains font la même chose, d'autres se disputent et peuvent casser le jeu. Difficile de savoir lesquels choisir.
+Windows 10 et 11 · un seul fichier · rien à installer
 
-## CBModTune t'aide en 3 étapes
+</div>
 
-1. **Choisis ce que tu veux changer.** Plus de vie dans les rues, des combats plus durs, une plus belle image.
-2. **CBModTune active le combo parfait.** Il garde les meilleurs mods et met les autres sur OFF, en disant pourquoi : moins bon, doublon, remplacé ou ne marche pas.
-3. **Installe.** Un seul bouton montre tout ce qu'il faut installer, et ce qui bloque.
+![CBModTune : une page de module](landing/img/launcher-module.png)
 
-## Ce que tu vois à l'écran
+## L'idée
 
-**Une page pour chaque partie du jeu.** Gens et gangs, personnages, combat, véhicules… Chaque page montre ses mods, cochés ou non, et combien de points chacun fait gagner. À droite, « Ce qui change dans le jeu » compare avec le jeu de base, sur quatre niveaux : Rien, Basique, Boosté, Max.
+Les gestionnaires de mods installent ce que tu leur donnes.
+**CBModTune part de ce que tu veux vivre** : des rues plus vivantes, des combats plus durs, une image de cinéma.
+Il garde les mods qui se complètent, écarte les doublons et ceux qui se disputent, et te dit pourquoi.
 
-![Une page de module](landing/img/launcher-module.png)
+## Un bouton qui dit la vérité
 
-**Des listes toutes prêtes.** ESSENTIALS pour bien commencer, COMPLETE pour aller plus loin, Custom pour tout permettre. Dans chaque liste, CBModTune n'allume que le meilleur combo. Le reste est visible, sur OFF, avec la raison.
+```mermaid
+flowchart LR
+    A["Tu choisis"] --> B["Installer (12)"]
+    B --> C["✓ Installé · Jouer"]
+    C -- "tu changes un choix" --> D["Réinstaller (2)"]
+    D --> C
+```
 
-![Les presets](landing/img/launcher-presets.png)
+Le chiffre, c'est l'écart entre tes choix et ton jeu. Vert : ton jeu est exactement ce que tu as choisi.
 
-**Une belle image, selon ta carte graphique.** Trois modes : Beau, Superbe et Spectaculaire. CBModTune regarde ta carte graphique et te conseille le bon. Pour chaque mod, tu vois ce qu'il rend plus beau et ce qu'il coûte en fluidité.
+## Pourquoi lui faire confiance
 
-![Les graphismes](landing/img/launcher-graphismes.png)
+- **Tout est réversible.** Chaque fichier remplacé est sauvegardé ; « Tout annuler » rend le jeu comme avant.
+- **Ton compte Nexus.** Premium ou gratuit, par l'API officielle ; ta clé reste sur ton PC.
+- **Il dit quand il ne sait pas.** Les notes et compatibilités ne sont pas encore vérifiées sur chaque version du jeu : il le dit, et montre ce qui sera copié, et où.
 
-## Il dit quand il ne sait pas
+## Démarrer
 
-- Quand une information manque, CBModTune l'écrit au lieu de deviner.
-- Il ne dit jamais que deux mods marchent ensemble sans preuve.
-- Il te prévient quand deux mods se disputent, et il dit lequel passe avant l'autre.
+1. [Télécharge l'exe](https://github.com/loudfuture/CBModTune/releases/latest) et range-le dans un dossier à toi.
+2. Lance-le : ESSENTIALS et l'image Beau sont déjà choisis pour toi.
+3. Dans Réglages : ta clé Nexus et le dossier du jeu. Puis **Installer**, puis **Jouer**.
 
-## Les mises à jour en un clic
+Les mises à jour se font depuis le launcher.
 
-Pas besoin de revenir ici pour les mises à jour : le bouton Mettre à jour du launcher s'en occupe.
+<details>
+<summary>Windows bloque le premier lancement ?</summary>
 
-## Installer CBModTune en 3 étapes
+L'exe n'est pas encore signé. Une seule fois :
+- **Navigateur** : liste des téléchargements, trois points, **Conserver**.
+- **Windows** : « Windows a protégé votre ordinateur » → **Informations complémentaires** → **Exécuter quand même**.
+- Rien ne s'ouvre : clic droit sur l'exe → **Propriétés** → **Débloquer**.
 
-1. Télécharge l'exe. C'est un seul fichier, il n'y a rien à dézipper.
-2. Range-le dans un dossier à toi, par exemple `Documents\CBModTune`. Garde son nom : les mises à jour le remplacent.
-3. Double-clique dessus. La première fois, Windows peut te bloquer : voir juste en dessous.
+Pour repartir de zéro : `Reinitialiser-MEM.cmd` (dans la release), à côté de l'exe.
+</details>
 
-Ce qu'il faut : Windows 10 ou Windows 11, en 64 bits ; WebView2, déjà présent sur presque tous les PC Windows.
+<details>
+<summary>Voir d'autres écrans</summary>
 
-## Premier lancement : passer les avertissements
-
-CBModTune n'est pas encore signé par un éditeur connu de Microsoft. Ton navigateur et Windows te demandent donc de confirmer, une seule fois.
-
-1. **Dans le navigateur** : si Edge ou Chrome dit que le fichier n'est pas souvent téléchargé, ouvre la liste des téléchargements, clique sur les trois points, puis sur **Conserver** (et **Conserver quand même** si on te le redemande).
-2. **Dans Windows** : si une fenêtre bleue dit *Windows a protégé votre ordinateur*, clique sur **Informations complémentaires**, puis **Exécuter quand même**.
-
-Si rien ne s'ouvre : clic droit sur l'exe, **Propriétés**, coche **Débloquer**, puis **OK**.
-
-Pour revoir CBModTune comme la toute première fois : pose `Reinitialiser-MEM.cmd` (dans la release) à côté de l'exe, ferme l'application, double-clique dessus.
-
-## À savoir
-
-Les notes et les compatibilités sont calculées par CBModTune et ne sont pas encore vérifiées sur chaque version du jeu. Avant d'installer, CBModTune te montre ce qui sera copié, et où.
+![Presets](landing/img/launcher-presets.png)
+![Graphismes](landing/img/launcher-graphismes.png)
+</details>
 
 ---
 
-Développer : [docs/developpement.md](docs/developpement.md) · cahier des charges : [docs/cahier-des-charges.md](docs/cahier-des-charges.md)
+<sub>[Développer](docs/developpement.md) · [Cahier des charges](docs/cahier-des-charges.md) · [Launcher et mises à jour](docs/launcher.md)</sub>
