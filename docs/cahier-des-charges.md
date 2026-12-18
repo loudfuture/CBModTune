@@ -764,6 +764,31 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     textes tenus hors du rendu). Les tests d'interface s'ouvrent en français (`open(viewport, { lang })` du harnais) ;
     la page GitHub reste française d'abord, version anglaise dessous.
 
+39. **Téléchargements par loadout, Pause / Reprendre / Arrêter pour tout l'ensemble** (18/12/2026, demande de
+    l'utilisateur : « POUVOIR STOP / PAUSE LES TÉLÉCHARGEMENTS, PAS POUVOIR RETIRER MODS PAR MODS CAR AUTO, ET PRÉSENTER
+    PAS EN LISTE NORMALE DE DL COMME N'IMPORTE QUEL MANAGER MAIS MONTRER SOUS LA FORME DE PRESETS/GRAPHISMES CHOISIS QUI
+    SE COMPLÈTENT »). Remplace, dans le point 27, la liste « une ligne par mod » et ses boutons Télécharger / Annuler /
+    Réessayer / Télécharger à nouveau.
+    - **Groupes** : Preset (nom, ses mods), Graphismes (mode, ses mods), Outils nécessaires (« pour N mods »), Ajoutés
+      par lien nxm:// ; chacun avec « N / M prêts » et une barre (vert « ✓ » quand tout est prêt). Raison : montrer un
+      ensemble qui se complète, comme l'utilisateur l'a choisi dans Presets et Graphismes. Les mods sans lien Nexus sont
+      montrés mais ne comptent pas (sinon un groupe ne serait jamais complet).
+    - **Pas de retrait mod par mod** : aucun bouton par ligne qui enlève ou annule un mod ; la liste suit les choix
+      (« Changer » mène à Presets ou au module Graphismes, sans phrase). Restent sur une ligne : « Fichiers » (les
+      fichiers Nexus du mod, repliés par défaut pour garder la ligne compacte), « Réessayer » en erreur, « Ouvrir sur
+      Nexus » et le champ du lien `nxm://` (compte gratuit, sur la ligne du mod). « Tes choix » restent visibles sous
+      la ligne (point 32). Chaque appel à Nexus part toujours d'un clic (Tout télécharger, Reprendre, Installer…).
+    - **Un seul contrôle global** en haut de l'onglet et dans la fenêtre d'Installer : Tout télécharger → Pause + Arrêter
+      → En pause, Reprendre + Arrêter. Pause garde la file et le fichier partiel ; Reprendre reprend ce fichier quand
+      c'est sûr (taille attendue connue et morceau plus petit ; serveur qui accepte la reprise), sinon le recommence ;
+      Arrêter vide la file et efface les morceaux, les fichiers finis restent. La pause survit à un redémarrage.
+    - **Installer pendant une pause reprend** les téléchargements (cliquer Installer, c'est demander les fichiers ;
+      plus simple qu'un message à lire puis un deuxième clic). Un fichier en pause n'est jamais compté téléchargé : il
+      n'est pas noté dans `mem.downloads.v2`, et la barre d'action ne dépend pas des téléchargements.
+    Logique pure : `site/js/dl-core.js` (`tests/dl-loadout.test.mjs`) ; parcours : `tests/ui/telechargements.test.mjs` ;
+    détails, reprise par curl et essais de bout en bout : `docs/launcher.md` « L'onglet par loadout, Pause / Reprendre /
+    Arrêter ».
+
 ### Non fait / en attente
 
 - NightCoop et SPARKY Protocol : non ajoutés, rôle à confirmer par l'utilisateur.

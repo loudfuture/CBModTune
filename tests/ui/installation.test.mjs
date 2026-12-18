@@ -51,8 +51,8 @@ describe('interface : choix d\'installation', { skip: skip ?? false }, () => {
     await openChoices(page);
     const n0 = await page.$eval('#statusbar [data-install]', (e) => Number(e.dataset.count));
     await voice(page, 'omni').check();
-    await page.locator('[data-dl-row="fw:omni-voices-engine"]').waitFor();
-    assert.match(await page.innerText('[data-dl-row="fw:omni-voices-engine"]'), /Outil nécessaire pour AI Companions : Omni Voices/);
+    await page.locator('[data-dl-group="tools"] [data-dl-row="fw:omni-voices-engine"]').waitFor();
+    assert.match(await page.innerText('[data-dl-row="fw:omni-voices-engine"]'), /pour AI Companions : Omni Voices/);
     assert.match(await rowText(page), /Tu as choisi autre chose/);
     assert.equal((await stored(page)).installChoices[AIC].voice, 'omni');
     assert.equal(await page.$eval('#statusbar [data-install]', (e) => Number(e.dataset.count)), n0, 'un outil hors du jeu ne compte pas : CBModTune ne l\'installe pas');

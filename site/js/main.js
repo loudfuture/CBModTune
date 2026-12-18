@@ -1069,8 +1069,14 @@ function downloadItems() {
     const v = (idx.mods.get(id)?.variants ?? []).length ? (profile.variants[id] ?? defaultVariant(id)) : null;
     if (v) hints.set(id, [...(hints.get(id) ?? []), v]);
   }
+  // Groupes de l'onglet Téléchargements (spec §20 point 39) : les mods du preset, ceux du mode graphique, les outils.
+  const gfx = new Set(moduleIds(GFX));
+  const pName = activePreset() ? offerName(activePreset().id) : 'Custom';
+  const gName = currentModeName();
   return inst.items.filter((i) => i.kind !== 'option').map((i) => ({
     key: i.kind === 'mod' ? i.key : `fw:${i.key}`, // même clé que itemsFromSelection (downloads.js)
+    group: i.kind !== 'mod' ? 'tools' : gfx.has(i.key) ? 'graphics' : 'preset',
+    groupName: i.kind !== 'mod' ? '' : gfx.has(i.key) ? gName : pName,
     kind: i.kind === 'mod' ? 'mod' : 'framework',
     label: i.label,
     nexusId: Number.isInteger(i.nexus_id) && i.nexus_id > 0 ? i.nexus_id : null,
@@ -1423,7 +1429,8 @@ async function boot() {
   document.addEventListener('keydown', onKey);
   document.addEventListener('change', onChange);
   initSettings({ rerender: render });
-  initDownloads({ getItems: downloadItems, game: cat.game.id, rerender: render, extraHtml: installedSectionHtml, changed: renderStatus, choicesHtml });
+  initDownloads({ getItems: downloadItems, game: cat.game.id, rerender: render, extraHtml: installedSectionHtml, changed: renderStatus, choicesHtml,
+    groupLinks: { preset: { tab: 'presets' }, graphics: { module: GFX } } });
   initInstall({ openModal, closeModal: () => $('#modal').open && $('#modal').close(), rerender: render, onChanged: onInstallChanged,
     refreshBar: renderStatus, journal: (type, text) => { journal(type, text); save(); } });
   update();
