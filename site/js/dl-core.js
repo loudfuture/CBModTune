@@ -26,7 +26,8 @@ export function groupItems(items) {
   });
 }
 
-const READY = new Set(['done', 'link-ready']);
+// Prêt : téléchargé (application), lien prêt (navigateur) ou « Installé par toi » (rien à télécharger).
+const READY = new Set(['done', 'link-ready', 'self']);
 
 // Avancement d'un élément (0 à 100) : prêt = 100 ; sinon la moyenne de ses fichiers cochés (terminé = 100).
 // files : [{ status, progress }] des fichiers cochés.

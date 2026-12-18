@@ -22,9 +22,11 @@ async function fakeLauncher(page) {
   await page.waitForSelector('[data-nav-domain]');
 }
 
+// Les choix d'un mod : résumé d'une ligne sous son nom dans Téléchargements ; un clic ouvre la fenêtre des fichiers.
 async function openChoices(page) {
   await page.click('[data-tab="telechargements"]');
-  await page.locator(`[data-dl-choices="${AIC}"]`).waitFor();
+  await page.click(`[data-dl-choices-sum="${AIC}"]`);
+  await page.locator(`#modal[open] [data-opt-choices="${AIC}"]`).waitFor();
 }
 
 describe('interface : choix d\'installation', { skip: skip ?? false }, () => {
@@ -32,15 +34,18 @@ describe('interface : choix d\'installation', { skip: skip ?? false }, () => {
   before(async () => { bench = await startBench(); });
   after(async () => { await bench?.stop(); });
 
-  test('Téléchargements montre les choix d\'AI Companions sous sa ligne, avec le conseil', async () => {
+  test('Téléchargements résume les choix d\'AI Companions en une ligne ; un clic ouvre la fenêtre, avec le conseil', async () => {
     const page = await bench.open();
+    await page.click('[data-tab="telechargements"]');
+    assert.equal((await page.innerText(`[data-dl-row="${AIC}"] [data-dl-choices-sum]`)).trim(), 'Voix : Pocket · Packs de langue : English · Cerveau de l\'IA : Service en ligne');
+    assert.equal(await page.locator('[data-dl-choices-sum]').count(), 1, 'seul AI Companions a des choix');
+    assert.equal(await page.locator('.dl-page [data-dl-choices]').count(), 0, 'plus de gros bloc de choix dans l\'onglet');
     await openChoices(page);
-    const txt = await rowText(page);
-    for (const s of ['AI Companions : Voix', 'Omni Voices', 'Pocket', 'Packs de langue', 'Cerveau de l\'IA', 'conseillé pour toi'])
-      assert.ok(txt.includes(s), `« ${s} » absent de la ligne d'AI Companions`);
+    const txt = await page.innerText('#modal[open] [data-opt-window]');
+    for (const s of ['Voix', 'Omni Voices', 'Pocket', 'Packs de langue', 'Cerveau de l\'IA', 'conseillé'])
+      assert.ok(txt.includes(s), `« ${s} » absent de la fenêtre d'AI Companions`);
     // Navigateur de test : carte graphique non trouvée, donc Pocket et le service en ligne sont conseillés.
     assert.equal(await voice(page, 'pocket').isChecked(), true);
-    assert.equal(await page.locator('[data-dl-choices]').count(), 1, 'seul AI Companions a des choix');
     assert.equal(await page.locator('[data-dl-row="fw:omni-voices-engine"]').count(), 0, 'pas d\'outil Omni Voices avec Pocket');
     assert.ok(!/Installer la sélection/.test(await page.innerText('main')));
     assert.deepEqual(page.errors, []);
@@ -53,7 +58,7 @@ describe('interface : choix d\'installation', { skip: skip ?? false }, () => {
     await voice(page, 'omni').check();
     await page.locator('[data-dl-group="tools"] [data-dl-row="fw:omni-voices-engine"]').waitFor();
     assert.match(await page.innerText('[data-dl-row="fw:omni-voices-engine"]'), /pour AI Companions : Omni Voices/);
-    assert.match(await rowText(page), /Tu as choisi autre chose/);
+    assert.match(await rowText(page), /Voix : Omni Voices/, 'le résumé suit');
     assert.equal((await stored(page)).installChoices[AIC].voice, 'omni');
     assert.equal(await page.$eval('#statusbar [data-install]', (e) => Number(e.dataset.count)), n0, 'un outil hors du jeu ne compte pas : CBModTune ne l\'installe pas');
     const on = [];
@@ -67,8 +72,8 @@ describe('interface : choix d\'installation', { skip: skip ?? false }, () => {
     await page.waitForSelector('[data-nav-domain]');
     await openChoices(page);
     assert.equal(await voice(page, 'omni').isChecked(), true, 'le choix est gardé');
-    await page.click(`[data-ichoice-reset="${AIC}"][data-ichoice-id="voice"]`);
-    assert.equal(await voice(page, 'pocket').isChecked(), true, 'Revenir au conseil');
+    await voice(page, 'pocket').check();
+    assert.equal(await voice(page, 'pocket').isChecked(), true, 'retour au conseil');
     assert.deepEqual(page.errors, []);
   });
 
@@ -144,8 +149,9 @@ describe('interface : choix d\'installation', { skip: skip ?? false }, () => {
   test('mobile 390 px : les choix tiennent dans la largeur', async () => {
     const page = await bench.open({ width: 390, height: 844 });
     await openChoices(page);
-    const f = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, row: (() => { const r = document.querySelector('[data-dl-choices]'); return r.scrollWidth - r.clientWidth; })() }));
-    assert.ok(f.doc <= 390 && f.row <= 0, JSON.stringify(f));
+    const f = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, row: (() => { const r = document.querySelector('#modal [data-opt-choices]'); return r.scrollWidth - r.clientWidth; })(),
+      sum: (() => { const r = document.querySelector('[data-dl-choices-sum]'); return r.getBoundingClientRect().right - window.innerWidth; })() }));
+    assert.ok(f.doc <= 390 && f.row <= 0 && f.sum <= 0, JSON.stringify(f));
     assert.deepEqual(page.errors, []);
   });
 });

@@ -233,6 +233,7 @@ test('anciens téléchargements (un fichier par mod) relus dans la nouvelle form
   assert.equal(rowStatus({ ...base, checked: new Set([1, 2]), states: st({ 1: 'done' }) }), 'idle');
   assert.equal(rowStatus({ ...base, checked: new Set([1, 2]), states: st({ 1: 'link-ready' }) }), 'idle', 'un fichier coché pas encore demandé : la ligne attend');
   assert.equal(rowStatus({ ...base, checked: new Set([1, 2]), states: st({ 1: 'link-ready', 2: 'done' }) }), 'link-ready');
+  assert.equal(rowStatus({ ...base, self: true, checked: new Set([1]), states: st({ 1: 'idle' }) }), 'self', 'installé par toi : rien à télécharger');
 });
 
 test('en anglais (langue par défaut) : messages d\'archive et détail d\'erreur', async () => {

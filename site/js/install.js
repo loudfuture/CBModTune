@@ -1,7 +1,7 @@
 // Installation réelle dans le jeu (application CBModTune.exe seulement), voir docs/launcher.md « Installation ».
 //
 // Parcours : bouton « Installer » de la barre d'action → vérifications (compte Nexus, dossier du jeu, jeu fermé)
-// → téléchargement de ce qui manque → CBModTune ouvre chaque archive dans <CBModTune>/staging/ (tar.exe de Windows, 7-Zip en
+// → étape options s'il y a quelque chose à décider jamais confirmé (spec §20 point 38) → téléchargement de ce qui manque → CBModTune ouvre chaque archive dans <CBModTune>/staging/ (tar.exe de Windows, 7-Zip en
 // second choix) → retrait de ce qui n'est plus choisi (désinstallation exacte) → copie dans le jeu (outils d'abord,
 // puis les mods, puis leurs parties) → récap. Pas de fenêtre de confirmation : une fenêtre ne s'ouvre avant la copie
 // que s'il y a un problème (« Installer le reste » / « Annuler »). Le bouton « Jouer » est ici aussi (launchGame).
@@ -14,7 +14,8 @@
 import { inLauncher, loadClient } from './updater.js';
 import * as C from './install-core.js';
 import * as S from './sync-core.js';
-import { downloadedFor, downloadsBusy, processDetail, desiredFiles, ensureDownloads } from './downloads.js';
+import { downloadedFor, downloadsBusy, processDetail, desiredFiles, ensureDownloads, ensureListed, adoptPresent, optionsToAsk, confirmOptions,
+  optionBlockHtml, freshFiles, selfInstalledKeys } from './downloads.js';
 import { nexusAccount, nexusRequiredMessage } from './nexus.js';
 import { tr, lang } from './i18n.js';
 
@@ -357,6 +358,31 @@ function failModal(text, extra = '') {
     `<button class="btn" data-close>${tr('Fermer', 'Close')}</button>`);
 }
 
+// ---------------------------------------------------------------- étape « options » (avant de télécharger)
+
+// Pour chaque élément à installer dont les choix n'ont jamais été confirmés (ou dont la liste Nexus a un nouveau
+// fichier) : ses choix et ses fichiers Nexus, avec leur état, dans la fenêtre d'installation. « Continuer »
+// confirme et poursuit ; « Annuler » (ou la croix) arrête tout, rien n'est téléchargé ni écrit.
+let optStep = null; // { keys, fresh: Map(clé → fichiers nouveaux), resolve }
+const optionBlocks = () => optStep.keys.map((k) => optionBlockHtml(k, { fresh: optStep.fresh.get(k) })).join('');
+const optionsBody = () => `<div class="opt-step" data-inst-options>${optionBlocks()}</div>`;
+function askOptions(keys, choiceIdsOf) {
+  return new Promise((resolve) => {
+    optStep = {
+      keys,
+      fresh: new Map(keys.map((k) => [k, freshFiles(k)])),
+      resolve: (ok) => { optStep = null; if (ok) confirmOptions(keys, choiceIdsOf); resolve(ok); },
+    };
+    ui.openModal(tr('Installation : options', 'Installation: options'), optionsBody(),
+      `<button class="btn" data-opt-cancel>${tr('Annuler', 'Cancel')}</button>
+       <button class="btn primary" data-opt-continue>${tr('Continuer', 'Continue')}</button>`);
+  });
+}
+function refreshOptions() {
+  const el = optStep && document.querySelector('#modal[open] [data-inst-options]');
+  if (el) el.innerHTML = optionBlocks();
+}
+
 // Point d'entrée du bouton « Installer » (et « Installer puis Jouer ») de la barre d'action.
 // o : { items: () => liste du gestionnaire de téléchargements (relue après les téléchargements),
 //       ctx: () => { deps, missing, choices } venus du moteur, play: lancer le jeu si tout a réussi }.
@@ -382,6 +408,25 @@ export async function startSync(o) {
     await loadManifests();
     let items = o.items();
     let plan = S.syncPlan(desiredFiles(gameItems(items)), manifests);
+    // 0. Options : liste des fichiers Nexus lue si besoin (rien d'autre n'est demandé), fichiers déjà dans downloads/
+    //    reconnus, puis l'étape options s'il y a quelque chose à décider qui n'a pas encore été confirmé.
+    const toAdd = [...new Set(plan.add.filter((a) => !a.reinstall && itemFor(items, a.key)?.nexusId).map((a) => a.key))];
+    if (toAdd.length) {
+      await ensureListed(toAdd, (pr) => progress(tr(`Lecture des fichiers sur Nexus ${pr.done + 1} sur ${pr.total} : ${pr.label}…`, `Reading files on Nexus ${pr.done + 1} of ${pr.total}: ${pr.label}…`)));
+      progress(tr('Recherche des fichiers déjà téléchargés…', 'Looking for files already downloaded…'));
+      await adoptPresent(toAdd);
+      const choiceIdsOf = (key) => [...new Set((o.ctx().choices ?? []).filter((c) => c.mod === key).map((c) => c.id))];
+      const ask = optionsToAsk(toAdd, choiceIdsOf);
+      if (ask.length) {
+        if (!(await askOptions(ask, choiceIdsOf))) {
+          running = false; ui.closeModal(); document.querySelector('#modal [data-inst-options]')?.remove(); ui.refreshBar();
+          return { started: true };
+        }
+        ui.openModal('Installation', `${progressHtml(tr('Préparation…', 'Preparing…'))}<p class="note">${tr('Rien n\'est encore copié dans le jeu.', 'Nothing has been copied to the game yet.')}</p>`);
+      }
+      items = o.items();
+      plan = S.syncPlan(desiredFiles(gameItems(items)), manifests);
+    }
     // 1. Télécharger ce qui manque (liste des fichiers d'abord si besoin).
     const missing = [...new Set(plan.add.filter((a) => {
       const it = itemFor(items, a.key);
@@ -530,7 +575,7 @@ function depsState(ctx, keysNow) {
 // Ce qui empêche de tout faire : rien n'est encore écrit dans le jeu quand on le montre.
 function problemsOf(p) {
   const removing = new Set(p.remove.map((m) => m.seq));
-  const planned = new Set([...manifests.filter((m) => !removing.has(m.seq)).map((m) => m.key), ...p.plan.units.map((u) => u.key)]);
+  const planned = new Set([...manifests.filter((m) => !removing.has(m.seq)).map((m) => m.key), ...p.plan.units.map((u) => u.key), ...selfInstalledKeys()]);
   const missDeps = depsState(p.ctx, planned).filter((d) => !d.present);
   return [
     ...p.units.filter((u) => u.error).map((u) => ({ kind: 'failed', label: u.label, file: u.fileLabel ?? u.archiveName, why: u.error })),
@@ -679,7 +724,7 @@ async function execute() {
   }
   const rest = stopped ? p.plan.units.slice(copyStarted ? done.length + (stopped.label ? 1 : 0) : 0).map((u) => ({ label: u.label, kind: u.kind, why: tr('pas installé : arrêt après une erreur', 'not installed: stopped after an error') })) : [];
   await loadManifests().catch(() => {});
-  const keysNow = new Set(installedKeys());
+  const keysNow = new Set([...installedKeys(), ...selfInstalledKeys()]);
   const recap = {
     date: new Date().toISOString(), real: true, gameDir: p.gameDir, done, removed, failed, stopped,
     notInstalled: [...p.notInstalled.map((x) => ({ label: x.label, kind: x.kind, why: x.why })), ...rest],
@@ -841,11 +886,14 @@ export function initInstall(o) {
     window.addEventListener('focus', () => pollGame());
     setInterval(() => { if (document.visibilityState !== 'hidden') pollGame(); }, 10000);
   }
-  // Fenêtre « à vérifier » fermée par la croix : comme « Annuler ».
-  document.getElementById('modal')?.addEventListener('close', () => { if (prepared && !running) cleanup(); });
+  // Fenêtre « à vérifier » fermée par la croix : comme « Annuler » ; de même pour l'étape options.
+  document.getElementById('modal')?.addEventListener('close', () => { if (optStep) optStep.resolve(false); if (prepared && !running) cleanup(); });
+  document.addEventListener('mem:opt', refreshOptions);
   document.addEventListener('click', (e) => {
-    const b = e.target.closest?.('[data-game-action], [data-inst-confirm], [data-inst-cancel], [data-inst-uninstall], [data-inst-undo-all]');
+    const b = e.target.closest?.('[data-game-action], [data-inst-confirm], [data-inst-cancel], [data-inst-uninstall], [data-inst-undo-all], [data-opt-continue], [data-opt-cancel]');
     if (!b || b.disabled) return;
+    if ('optContinue' in b.dataset) return optStep?.resolve(true);
+    if ('optCancel' in b.dataset) { optStep?.resolve(false); return; }
     if (b.dataset.gameAction) return gameAction(b.dataset.gameAction, b);
     if ('instConfirm' in b.dataset) return execute();
     if ('instCancel' in b.dataset) { cleanup(); ui.closeModal(); return; }

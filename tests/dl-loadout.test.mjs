@@ -56,6 +56,17 @@ test('groupProgress : « N / M prêts » sur les éléments qui ont un lien Nexu
   assert.equal(groupProgress([e('paused', 99), e('done', 100)]).ready, 1);
 });
 
+test('« Installé par toi » (self) compte comme prêt dans son groupe', () => {
+  assert.equal(itemPercent('self', []), 100);
+  const p = groupProgress([{ status: 'self', percent: 0, linked: true }, { status: 'idle', percent: 0, linked: true }]);
+  assert.deepEqual(p, { ready: 1, total: 2, percent: 50, complete: false });
+  assert.equal(groupProgress([{ status: 'self', percent: 0, linked: true }, { status: 'done', percent: 100, linked: true }]).complete, true);
+});
+
+test('rowStatus : « self » passe avant tout, jamais en pause', () => {
+  assert.equal(rowStatus({ nexusId: 1, listing: false, rowQueued: true, error: null, checked: new Set([1]), states: new Map(), paused: true, pausedKey: true, self: true }), 'self');
+});
+
 test('controls : un seul contrôle global — Tout télécharger au repos, Pause + Arrêter en cours, Reprendre + Arrêter en pause', () => {
   assert.deepEqual(controls({ paused: false, active: false }), ['all']);
   assert.deepEqual(controls({ paused: false, active: true }), ['pause', 'stop']);
