@@ -27,5 +27,8 @@
 - **Barre d'action** (spec §20 point 32) : un seul bouton Installer dont le libellé et le nombre disent l'écart entre
   les choix de MEM et le jeu (« Installer (N) », « Installer en + (N) », « Réinstaller (N) », « ✓ Installé » + « Jouer ») ;
   calcul pur dans `site/js/sync-core.js`. Ne pas ajouter de phrase « à jour » : les boutons suffisent.
+- **GitHub** : https://github.com/loudfuture/CBModTune (public, remote `origin`, compte `gh` connecté sur ce serveur).
+  L'exe va dans une **Release** (`gh release create v<version avec - au lieu de +> dist/launcher/<exe>`), jamais dans le
+  code. La mise à jour automatique reste servie par le VPS (`/update/`). Pousser et publier une release : sur demande.
 - **Commits** : toute passe (auto ou manuelle) se termine par un commit dont le message dit le type de passe.
   Ne rien pousser sans demande explicite.
