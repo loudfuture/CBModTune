@@ -55,8 +55,10 @@ Une fois installé, il se met à jour lui-même : pas besoin de revenir sur la p
   étudiés (§11). Les mods hors preset sont masqués des modules ; les graphismes ne sont pas restreints.
 - **Votre étude** (innovation, valeur ajoutée) est affichée sur les 18 mods étudiés. Elle n'entre pas dans la note du moteur.
 - **Version du jeu cible** (2.5 / 2.1) : bloque les mods déclarés non pris en charge.
-- **Installer la sélection** : un seul bouton. Liste ce qui serait installé (mods choisis, variantes, dépendances) et ce qui
-  bloque ; export JSON ; « Marquer comme installé » est une simulation. Rien n'est téléchargé ni écrit dans le jeu.
+- **Barre d'action** (spec §20 point 32), la même sur tous les écrans : un seul bouton **Installer**, dont le libellé et
+  le nombre disent l'écart entre tes choix et le jeu (« Installer (N) », « Installer en + (N) », « Réinstaller (N) »),
+  plus « Jouer sans les modifications » et « Installer puis Jouer » ; tout conforme → « ✓ Installé » et un gros « Jouer »
+  vert. Dans l'application, un clic télécharge, prépare, retire et copie ; dans le navigateur, rien n'est installé.
 - **Vue d'ensemble** (impact global et charge technique), **Profil** (presets, journal, import/export JSON). Le profil est stocké dans le navigateur (localStorage).
 
 ## Structure
@@ -117,7 +119,7 @@ Un seul écran de décision : en haut, **Beau** (GPU normal, sans path tracing o
 et **Spectaculaire** (GPU premium) ; à gauche les mods retenus (impact visuel /10, ce qu'ils améliorent, FPS/VRAM,
 apport en points et dans le combo), les non retenus repliés dessous, puis les priorités (Nova Rain > Nova City 2,
 ETO > HD Reworked, Ultra Plus X > Render Tweaks et LODs) ; à droite le Delta Stats par rapport au jeu de base ;
-en bas, nombre de mods, adéquation GPU, conflits et arbitrages à vérifier, **Appliquer** (ouvre la fenêtre d'installation).
+en bas, la même barre d'action que partout (Installer, Jouer).
 Les variantes (HD Reworked Balanced/Ultra, Nova City 2 No Custom Rain…) changent les niveaux. Impact /10 = estimation
 de l'utilisateur ; FPS/VRAM et niveaux = estimations de démonstration ; aucune compatibilité n'est présentée comme confirmée.
 Le GPU est lu via WebGL quand le navigateur le permet, sinon choisi à la main ; le mode recommandé en dépend.

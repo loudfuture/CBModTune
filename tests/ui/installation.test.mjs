@@ -1,59 +1,51 @@
-// Fenêtre « Installer la sélection » dans le navigateur : choix d'AI Companions, outils nécessaires, ce qui sera
-// copié ; « Installer » demande un compte Nexus puis dit que l'installation se fait dans l'application MEM.exe.
-// L'installation réelle (application) est vérifiée de bout en bout avec le binaire Linux (docs/launcher.md).
+// Choix d'installation (voix, langues…) : dans Téléchargements, sous la ligne du mod (spec §20 point 32 ; avant :
+// fenêtre « Installer la sélection », retirée). Le bouton Installer de la barre est vérifié dans barre.test.mjs ;
+// l'installation réelle (application) de bout en bout avec le binaire Linux (docs/launcher.md).
 import { describe, test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { skipReason, startBench, waitModal, closeModal } from './harness.mjs';
+import { skipReason, startBench } from './harness.mjs';
 
 const skip = await skipReason();
 const AIC = 'nexus:cyberpunk2077:35436';
 const voice = (page, id) => page.locator(`input[data-ichoice-mod="${AIC}"][data-ichoice-id="voice"][value="${id}"]`);
 const lang = (page, id) => page.locator(`input[data-ichoice-mod="${AIC}"][data-ichoice-id="lang"][value="${id}"]`);
-const modalText = (page) => page.innerText('#modal');
 const stored = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('mem.profile.v1')));
+const rowText = (page) => page.innerText(`[data-dl-row="${AIC}"]`);
 
-// Compte Nexus simulé (forme gardée par nexus.js) : « Installer » en demande un.
-const withAccount = (page) => page.evaluate(() => localStorage.setItem('mem.nexus.v1', JSON.stringify({ key: 'cle-de-test', name: 'Testeur', premium: false })));
-
-async function openPlan(page) {
-  await page.locator('#statusbar [data-plan]').first().click();
-  await waitModal(page, true);
+async function openChoices(page) {
+  await page.click('[data-tab="telechargements"]');
+  await page.locator(`[data-dl-choices="${AIC}"]`).waitFor();
 }
 
-describe('interface : installation', { skip: skip ?? false }, () => {
+describe('interface : choix d\'installation', { skip: skip ?? false }, () => {
   let bench;
   before(async () => { bench = await startBench(); });
   after(async () => { await bench?.stop(); });
 
-  test('la fenêtre montre les choix d\'AI Companions, les outils et où vont les fichiers', async () => {
+  test('Téléchargements montre les choix d\'AI Companions sous sa ligne, avec le conseil', async () => {
     const page = await bench.open();
-    await openPlan(page);
-    const txt = await modalText(page);
-    for (const s of ['Tes choix', 'AI Companions : Voix', 'Omni Voices', 'Pocket', 'Packs de langue', 'Cerveau de l\'IA', 'conseillé pour toi',
-      'Les outils nécessaires', 'RED4ext', 'Ce qui sera copié, et où', 'Dans le dossier du jeu', 'Dossiers trouvés à l\'installation'])
-      assert.ok(txt.includes(s), `« ${s} » absent de la fenêtre`);
+    await openChoices(page);
+    const txt = await rowText(page);
+    for (const s of ['AI Companions : Voix', 'Omni Voices', 'Pocket', 'Packs de langue', 'Cerveau de l\'IA', 'conseillé pour toi'])
+      assert.ok(txt.includes(s), `« ${s} » absent de la ligne d'AI Companions`);
     // Navigateur de test : carte graphique non trouvée, donc Pocket et le service en ligne sont conseillés.
     assert.equal(await voice(page, 'pocket').isChecked(), true);
-    assert.match(txt, /voices\/pocket/);
-    assert.ok(!txt.includes('omni-voices'), 'pas d\'outil Omni Voices avec Pocket');
-    assert.equal((await page.locator('#modal [data-commit-profile]').innerText()).trim(), 'Installer');
-    assert.match(txt, /L'installation se fait dans l'application MEM\.exe/);
-    assert.ok(!/\(essai\)|C'est un essai/.test(txt), 'plus de mention « essai »');
+    assert.equal(await page.locator('[data-dl-choices]').count(), 1, 'seul AI Companions a des choix');
+    assert.equal(await page.locator('[data-dl-row="fw:omni-voices-engine"]').count(), 0, 'pas d\'outil Omni Voices avec Pocket');
+    assert.ok(!/Installer la sélection/.test(await page.innerText('main')));
     assert.deepEqual(page.errors, []);
   });
 
-  test('changer la voix change les outils et le récap des fichiers, et reste dans le profil', async () => {
+  test('changer la voix ajoute l\'outil hors du jeu, reste dans le profil ; jamais zéro pack de langue', async () => {
     const page = await bench.open();
-    await openPlan(page);
+    await openChoices(page);
+    const n0 = await page.$eval('#statusbar [data-install]', (e) => Number(e.dataset.count));
     await voice(page, 'omni').check();
-    await page.waitForFunction(() => document.querySelector('#modal').innerText.includes('omni-voices'));
-    const txt = await modalText(page);
-    assert.ok(txt.includes('Moteur de voix Omni Voices'), 'l\'outil d\'Omni Voices doit apparaître dans les dépendances');
-    assert.ok(txt.includes('Hors du jeu'), 'un outil hors du jeu doit être listé à part');
-    assert.ok(!/voices\/pocket/.test(txt), 'les voix Pocket ne sont plus copiées');
-    assert.match(txt, /Tu as choisi autre chose/);
+    await page.locator('[data-dl-row="fw:omni-voices-engine"]').waitFor();
+    assert.match(await page.innerText('[data-dl-row="fw:omni-voices-engine"]'), /Outil nécessaire pour AI Companions : Omni Voices/);
+    assert.match(await rowText(page), /Tu as choisi autre chose/);
     assert.equal((await stored(page)).installChoices[AIC].voice, 'omni');
-    // Packs de langue : jamais moins d'un.
+    assert.equal(await page.$eval('#statusbar [data-install]', (e) => Number(e.dataset.count)), n0, 'un outil hors du jeu ne compte pas : MEM ne l\'installe pas');
     const on = [];
     for (const id of ['fr', 'en', 'de', 'es']) if (await lang(page, id).isChecked()) on.push(id);
     for (const id of on.slice(0, -1)) { await lang(page, id).uncheck(); await page.waitForTimeout(50); }
@@ -61,53 +53,12 @@ describe('interface : installation', { skip: skip ?? false }, () => {
     assert.equal(await lang(page, on.at(-1)).isChecked(), true, 'le dernier pack de langue ne peut pas être enlevé');
     const saved = (await stored(page)).installChoices[AIC].lang;
     assert.ok(saved === undefined || saved.length >= 1, `jamais zéro pack de langue enregistré (obtenu ${JSON.stringify(saved)})`);
-    await closeModal(page);
-    await openPlan(page);
+    await page.reload();
+    await page.waitForSelector('[data-nav-domain]');
+    await openChoices(page);
     assert.equal(await voice(page, 'omni').isChecked(), true, 'le choix est gardé');
-    assert.deepEqual(page.errors, []);
-  });
-
-  test('sans compte Nexus, « Installer » affiche l\'erreur rouge et mène à Réglages ; « Télécharger les fichiers » mène aux téléchargements', async () => {
-    const page = await bench.open();
-    await openPlan(page);
-    await page.click('#modal [data-commit-profile]');
-    const err = page.locator('#modal .nexus-required');
-    assert.equal(await err.isVisible(), true, 'erreur rouge visible');
-    assert.match(await err.innerText(), /Pas de compte Nexus : ajoute ta clé dans Réglages/);
-    assert.ok(!(await page.innerText('#modal-title')).includes('Récap'), 'pas de récap sans compte');
-    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('mem.profile.v1'))?.lastInstall ?? null), null, 'rien noté comme installé');
-    await page.click('#modal .nexus-required [data-tab="reglages"]');
-    await waitModal(page, false);
-    assert.ok((await page.innerText('main')).includes('Réglages'), 'la page Réglages est ouverte');
-    await openPlan(page);
-    await page.click('#modal [data-tab="telechargements"]');
-    await waitModal(page, false);
-    const dl = await page.innerText('main');
-    for (const s of ['Téléchargements', 'RED4ext', 'AI Companions']) assert.ok(dl.includes(s), `« ${s} » absent des téléchargements`);
-    assert.ok(!dl.includes('Pocket'), 'les options d\'un mod ne sont pas des fichiers à part');
-    assert.deepEqual(page.errors, []);
-  });
-
-  test('navigateur, avec un compte : « Installer » dit que l\'installation se fait dans MEM.exe, rien n\'est noté installé', async () => {
-    const page = await bench.open();
-    await openPlan(page);
-    await withAccount(page);
-    const before = (await stored(page)).installed;
-    await page.click('#modal [data-commit-profile]');
-    const msg = page.locator('#modal [data-install-msg="info"]');
-    await msg.waitFor();
-    assert.equal((await msg.innerText()).trim(), 'L\'installation se fait dans l\'application MEM.exe.');
-    assert.equal(await page.locator('#modal [data-install-msg="bad"]').count(), 0, 'pas une erreur rouge');
-    assert.ok(!(await page.innerText('#modal-title')).includes('Récap'), 'pas de récap dans le navigateur');
-    const p = await stored(page);
-    assert.deepEqual(p.installed, before, 'rien noté comme installé');
-    assert.equal(p.lastInstall, null);
-    // Réglages : le dossier du jeu se choisit dans l'application.
-    await page.click('#modal [data-close]');
-    await page.click('[data-tab="reglages"]');
-    assert.match(await page.innerText('.game-sec'), /Le dossier du jeu se choisit dans l'application MEM\.exe/);
-    await page.click('[data-tab="profil"]');
-    assert.match(await page.innerText('#view'), /se choisit dans l'application MEM\.exe/);
+    await page.click(`[data-ichoice-reset="${AIC}"][data-ichoice-id="voice"]`);
+    assert.equal(await voice(page, 'pocket').isChecked(), true, 'Revenir au conseil');
     assert.deepEqual(page.errors, []);
   });
 
@@ -129,7 +80,7 @@ describe('interface : installation', { skip: skip ?? false }, () => {
       installChoices: { [aic]: { voice: 'inconnue', lang: ['xx'] }, 'mod:fantome': { a: 'b' } }, installedDeps: ['red4ext', 'fantome'], lastInstall: { date: 'pas une date' } })), AIC);
     await page.reload();
     await page.waitForSelector('[data-nav-domain]');
-    await openPlan(page);
+    await openChoices(page);
     assert.equal(await voice(page, 'pocket').isChecked(), true, 'choix inconnu écarté : conseil appliqué');
     const p = await stored(page);
     assert.deepEqual(p.installedDeps, ['red4ext']);
@@ -137,20 +88,11 @@ describe('interface : installation', { skip: skip ?? false }, () => {
     assert.deepEqual(page.errors, []);
   });
 
-  test('mobile 390 px : la fenêtre et son message tiennent dans la largeur', async () => {
+  test('mobile 390 px : les choix tiennent dans la largeur', async () => {
     const page = await bench.open({ width: 390, height: 844 });
-    await openPlan(page);
-    const fits = () => page.evaluate(() => {
-      const b = document.querySelector('#modal-body');
-      return { doc: document.documentElement.scrollWidth, body: b.scrollWidth - b.clientWidth };
-    });
-    let f = await fits();
-    assert.ok(f.doc <= 390 && f.body <= 0, `fenêtre : ${JSON.stringify(f)}`);
-    await withAccount(page);
-    await page.click('#modal [data-commit-profile]');
-    await page.locator('#modal [data-install-msg]').waitFor();
-    f = await fits();
-    assert.ok(f.doc <= 390 && f.body <= 0, `message : ${JSON.stringify(f)}`);
+    await openChoices(page);
+    const f = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, row: (() => { const r = document.querySelector('[data-dl-choices]'); return r.scrollWidth - r.clientWidth; })() }));
+    assert.ok(f.doc <= 390 && f.row <= 0, JSON.stringify(f));
     assert.deepEqual(page.errors, []);
   });
 });

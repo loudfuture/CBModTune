@@ -152,7 +152,7 @@ export function detectLayout(files) {
 // ---------------------------------------------------------------- ordre et plan de copie
 
 const CAT_ORDER = { MAIN: 0, UPDATE: 1, PATCH: 2, OPTIONAL: 3, OPTION: 3, MISCELLANEOUS: 4 };
-const catRank = (c) => CAT_ORDER[String(c ?? '').toUpperCase()] ?? 5;
+export const catRank = (c) => CAT_ORDER[String(c ?? '').toUpperCase()] ?? 5;
 const KIND_RANK = { framework: 0, tool: 0, mod: 1 };
 
 // Ordre d'installation : outils (dépendances, dans l'ordre du moteur) d'abord, puis le fichier principal de
@@ -229,6 +229,7 @@ export function newManifest({ seq, run, date, unit, gameDir, ops, existing, dirs
     schema: MANIFEST_SCHEMA, seq, run, date, status: 'en cours', gameDir,
     key: unit.key, kind: unit.kind, label: unit.label, nexusId: unit.nexusId ?? null,
     fileId: unit.fileId ?? null, fileLabel: unit.fileLabel ?? null, archive: unit.archiveName ?? null,
+    category: unit.category ?? null,
     layout: unit.layout ?? null,
     files: ops.map((o) => ({ to: o.to, backup: existing.has(relKey(o.to)) ? backupRel(run, seq, o.to) : null, size: null, modifiedAt: null })),
     dirs,

@@ -1,9 +1,10 @@
 // Installation réelle dans le jeu (application MEM.exe seulement), voir docs/launcher.md « Installation ».
 //
-// Parcours : « Installer la sélection » → vérifications (compte Nexus, dossier du jeu, jeu fermé, fichiers
-// téléchargés) → MEM ouvre chaque archive téléchargée dans <MEM>/staging/ (tar.exe de Windows, 7-Zip en second
-// choix) → fenêtre de confirmation avec la liste EXACTE des fichiers et où ils vont → copie dans le jeu
-// (outils d'abord, puis les mods, puis leurs parties) → récap.
+// Parcours : bouton « Installer » de la barre d'action → vérifications (compte Nexus, dossier du jeu, jeu fermé)
+// → téléchargement de ce qui manque → MEM ouvre chaque archive dans <MEM>/staging/ (tar.exe de Windows, 7-Zip en
+// second choix) → retrait de ce qui n'est plus choisi (désinstallation exacte) → copie dans le jeu (outils d'abord,
+// puis les mods, puis leurs parties) → récap. Pas de fenêtre de confirmation : une fenêtre ne s'ouvre avant la copie
+// que s'il y a un problème (« Installer le reste » / « Annuler »). Le bouton « Jouer » est ici aussi (launchGame).
 //
 // Garde-fous : un manifeste par fichier téléchargé installé (<MEM>/installs/NNNNNN.json) écrit AVANT la copie ;
 // chaque fichier du jeu remplacé est d'abord sauvegardé (<MEM>/backups/<date>/<n°>/…) ; « Désinstaller » et
@@ -12,7 +13,8 @@
 // Toutes les décisions viennent de install-core.js (pur, testé) ; ce fichier lit le disque et exécute.
 import { inLauncher, loadClient } from './updater.js';
 import * as C from './install-core.js';
-import { downloadedFor, downloadsBusy, processDetail } from './downloads.js';
+import * as S from './sync-core.js';
+import { downloadedFor, downloadsBusy, processDetail, desiredFiles, ensureDownloads } from './downloads.js';
 import { nexusAccount, nexusRequiredMessage } from './nexus.js';
 
 const GAME_STORE = 'mem.game.v1';
@@ -33,12 +35,19 @@ export const TXT = {
   nothing: 'Aucun fichier téléchargé pour ta sélection. Télécharge d\'abord les fichiers.',
   outside: 'MEM a refusé d\'écrire hors du dossier du jeu et du sien. Rien de plus n\'a été fait.',
   manifestGame: 'Le dossier du jeu noté dans le manifeste ne contient plus bin\\x64\\Cyberpunk2077.exe : MEM n\'y touche pas.',
+  installing: 'Une installation est déjà en cours.',
+  browserPlay: 'Le jeu se lance depuis l\'application MEM.exe.',
+  alreadyRunning: 'Le jeu est déjà ouvert.',
+  playBadChar: 'Le chemin du dossier du jeu contient un caractère que MEM ne peut pas passer à Windows (% ! ^ & " < > | ou $). Renomme le dossier, puis choisis-le à nouveau dans Réglages.',
+  playFailed: 'MEM n\'a pas pu lancer le jeu.',
+  launched: 'Jeu lancé.',
+  notLaunched: 'Jeu pas lancé : l\'installation n\'a pas tout fait.',
 };
 
 class InstallError extends Error { constructor(msg) { super(msg); this.userMessage = msg; } }
 const userMsg = (e, fallback) => (e instanceof InstallError ? e.userMessage : fallback);
 
-let ui = { openModal: () => {}, closeModal: () => {}, rerender: () => {}, onChanged: () => {}, journal: () => {} };
+let ui = { openModal: () => {}, closeModal: () => {}, rerender: () => {}, onChanged: () => {}, journal: () => {}, refreshBar: () => {} };
 
 // ---------------------------------------------------------------- dossier du jeu (Réglages)
 
@@ -232,12 +241,55 @@ async function loadManifests() {
 }
 function ensureManifests() {
   if (manifestsLoaded || !inLauncher()) return;
-  if (!manifestsLoading) manifestsLoading = loadManifests().catch(() => { manifestsLoaded = true; }).finally(() => { manifestsLoading = null; ui.rerender(); });
+  if (!manifestsLoading) manifestsLoading = loadManifests().catch(() => { manifestsLoaded = true; }).finally(() => { manifestsLoading = null; ui.onChanged(null); });
 }
 // Clés des éléments installés par MEM (pour profile.installed / installedDeps).
 export function installedKeys() { return [...new Set(manifests.map((m) => m.key))]; }
+// Ce qui est dans le jeu, fichier par fichier, pour la barre d'action ; null tant que les manifestes ne sont pas lus.
+export function installedFiles() {
+  if (!inLauncher()) return null;
+  ensureManifests();
+  return manifestsLoaded ? manifests.map((m) => ({ key: m.key, fileId: m.fileId ?? null, broken: m.status !== 'installé' })) : null;
+}
+export const installBusy = () => running;
 
-// ---------------------------------------------------------------- préparation (rien n'est écrit dans le jeu)
+// ---------------------------------------------------------------- jeu ouvert ? (Jouer grisé) et Jouer
+
+let gameOpen = null; // true / false / null (on ne sait pas)
+export const gameIsRunning = () => gameOpen;
+async function pollGame() {
+  if (!inLauncher() || running || !gameDir()) return;
+  const r = await gameRunning();
+  if (r !== gameOpen) { gameOpen = r; ui.refreshBar(); }
+}
+
+// « Jouer » : lance <dossier du jeu>/bin/x64/Cyberpunk2077.exe, chemin reconstruit depuis le dossier vérifié
+// (playCommand, sync-core.js). Rend { ok } ou { error, settings?, info? } (affiché près de la barre par main.js).
+export async function launchGame() {
+  if (!inLauncher()) return { error: TXT.browserPlay, info: true };
+  if (running) return { error: TXT.installing };
+  const gd = gameDir();
+  if (!gd) return { error: TXT.noGame, settings: true };
+  if (!(await hasGameExe(gd))) return { error: TXT.badGame, settings: true };
+  const r = await gameRunning();
+  if (r === true) { gameOpen = true; ui.refreshBar(); return { error: TXT.alreadyRunning }; }
+  const cmd = S.playCommand(window.NL_OS, gd);
+  if (cmd.error) return { error: cmd.error === 'caractere' ? TXT.playBadChar : TXT.badGame, settings: true };
+  try {
+    const N = await loadClient();
+    const proc = await N.os.spawnProcess(cmd.command, { cwd: cmd.cwd });
+    N.os.updateSpawnedProcess(proc.id, 'stdInEnd').catch(() => {});
+  } catch (e) {
+    return { error: `${TXT.playFailed} (Détail : ${processDetail(e?.code ?? -1, e?.message ?? '')})` };
+  }
+  ui.journal('jeu', 'Jeu lancé.');
+  gameOpen = true;
+  ui.refreshBar();
+  for (const ms of [4000, 12000, 30000]) setTimeout(pollGame, ms);
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------- un clic sur Installer
 
 let prepared = null;
 let running = false;
@@ -246,48 +298,93 @@ const progressHtml = (text) => `<p class="lead" data-inst-progress role="status"
 function progress(text) { const el = document.querySelector('[data-inst-progress]'); if (el) el.textContent = text; }
 
 function failModal(text, extra = '') {
-  ui.openModal('Installer la sélection', `<div class="notice bad" role="alert" data-inst-error><b>${esc(text)}</b> ${extra}</div>`,
+  ui.openModal('Installation', `<div class="notice bad" role="alert" data-inst-error><b>${esc(text)}</b> ${extra}</div>`,
     '<button class="btn" data-close>Fermer</button>');
 }
 
-// Point d'entrée du bouton « Installer » de la fenêtre « Installer la sélection ».
-// ctx : { items (liste du gestionnaire de téléchargements), deps, missing, choices } venus du moteur.
-// Rend { error, html? } quand l'installation ne peut pas commencer (affiché dans la fenêtre par main.js).
-export async function startInstall(ctx) {
+// Point d'entrée du bouton « Installer » (et « Installer puis Jouer ») de la barre d'action.
+// o : { items: () => liste du gestionnaire de téléchargements (relue après les téléchargements),
+//       ctx: () => { deps, missing, choices } venus du moteur, play: lancer le jeu si tout a réussi }.
+// Fait, sans fenêtre de confirmation : vérifications → téléchargement de ce qui manque → préparation (rien n'est
+// encore écrit dans le jeu) → retrait de ce qui n'est plus choisi → copie → récap. Une fenêtre ne s'ouvre avant la
+// copie que s'il y a un problème (archive non reconnue, variantes, FOMOD, outil manquant, pas téléchargé…).
+// Rend { error, settings?, downloads?, info? } quand l'installation ne peut pas commencer (affiché par main.js).
+export async function startSync(o) {
   if (!nexusAccount().connected) return { error: nexusRequiredMessage(), settings: true };
   if (!inLauncher()) return { error: TXT.browser, info: true };
-  if (running) return { error: 'Une installation est déjà en cours.' };
+  if (running) return { error: TXT.installing };
   const gd = gameDir();
   if (!gd) return { error: TXT.noGame, settings: true };
   if (!(await hasGameExe(gd))) return { error: TXT.badGame, settings: true };
-  if (downloadsBusy()) return { error: TXT.busy };
+  if (downloadsBusy()) return { error: TXT.busy, downloads: true };
   const run = await gameRunning();
-  if (run === true) return { error: TXT.gameRunning };
-
-  // Fichiers téléchargés, élément par élément, dans l'ordre du plan.
-  const units = [];
-  const notInstalled = [];
-  ctx.items.forEach((it, order) => {
-    const files = downloadedFor(it);
-    if (!files.length) { notInstalled.push({ key: it.key, label: it.label, kind: it.kind, why: it.nexusId ? 'pas téléchargé' : 'pas de lien Nexus' }); return; }
-    for (const f of files) {
-      units.push({ key: it.key, kind: it.kind, label: it.label, nexusId: it.nexusId, fileId: f.fileId, fileLabel: f.label, category: f.category,
-        archivePath: f.path, archiveName: f.path.slice(f.path.lastIndexOf('/') + 1), order });
-    }
-  });
-  if (!units.length) return { error: TXT.nothing, downloads: true };
+  if (run === true) { gameOpen = true; ui.refreshBar(); return { error: TXT.gameRunning }; }
 
   running = true;
+  ui.refreshBar();
   try {
-    ui.openModal('Préparation de l\'installation', `${progressHtml('Lecture des fichiers téléchargés…')}<p class="note">Rien n'est encore copié dans le jeu.</p>`);
+    ui.openModal('Installation', `${progressHtml('Lecture de ce qui est dans le jeu…')}<p class="note">Rien n'est encore copié dans le jeu.</p>`);
     await loadManifests();
-    prepared = await prepare(C.installOrder(units).map((u, i) => ({ ...u, id: i + 1 })), gd, ctx, notInstalled, run);
-    showConfirm();
+    let items = o.items();
+    let plan = S.syncPlan(desiredFiles(gameItems(items)), manifests);
+    // 1. Télécharger ce qui manque (liste des fichiers d'abord si besoin).
+    const missing = [...new Set(plan.add.filter((a) => {
+      const it = itemFor(items, a.key);
+      return it?.nexusId && (a.fileId === null || !downloadedFor(it).some((f) => f.fileId === a.fileId));
+    }).map((a) => a.key))];
+    let dlProblems = [];
+    if (missing.length) {
+      const dl = await ensureDownloads(missing, (pr) => progress(`Téléchargement ${Math.min(pr.done + 1, pr.total)} sur ${pr.total}${pr.label ? ` : ${pr.label}` : ''}${pr.percent !== null ? ` (${pr.percent} %)` : ''}…`));
+      dlProblems = dl.problems;
+    }
+    // 2. La liste des fichiers est maintenant connue : on refait le plan.
+    items = o.items();
+    plan = S.syncPlan(desiredFiles(gameItems(items)), manifests);
+    const units = [];
+    const notInstalled = [];
+    const why = (key, it) => dlProblems.find((x) => x.key === key)?.why ?? (it?.nexusId ? 'pas téléchargé' : 'pas de lien Nexus');
+    plan.add.forEach((a) => {
+      const it = itemFor(items, a.key) ?? looseItem(a.key);
+      const order = Math.max(0, items.findIndex((x) => x.key === a.key));
+      const f = it && a.fileId !== null ? downloadedFor(it).find((x) => x.fileId === a.fileId) : null;
+      const seq = a.reinstall ? manifests.find((m) => m.key === a.key && m.fileId === a.fileId)?.seq ?? null : null;
+      if (!f) { notInstalled.push({ key: a.key, label: it?.label ?? a.key, kind: it?.kind ?? 'mod', why: why(a.key, it), reinstallSeq: seq }); return; }
+      units.push({ key: a.key, kind: it.kind, label: it.label, nexusId: it.nexusId, fileId: f.fileId, fileLabel: f.label, category: f.category,
+        archivePath: f.path, archiveName: f.path.slice(f.path.lastIndexOf('/') + 1), order: order < 0 ? items.length : order, reinstallSeq: seq });
+    });
+    // un même élément sans fichier : une seule ligne
+    const seen = new Set();
+    const notInst = notInstalled.filter((x) => (seen.has(x.key) ? false : seen.add(x.key)));
+    // 3. Préparer (rien n'est écrit dans le jeu).
+    const ordered = C.installOrder(units).map((u, i) => ({ ...u, id: i + 1 }));
+    prepared = await prepare(ordered, gd, o.ctx(), notInst, run, plan);
+    prepared.play = !!o.play;
+    // Un fichier à remettre qui n'a pas pu être préparé : son manifeste (et ce qu'il protège) n'est pas retiré.
+    const failedSeqs = [...prepared.units.filter((u) => u.error && u.reinstallSeq), ...notInst.filter((x) => x.reinstallSeq)].map((u) => u.reinstallSeq);
+    const rem = S.keepFailedReinstalls(manifests, plan.remove, failedSeqs);
+    prepared.remove = rem.remove;
+    prepared.keptBack = rem.kept;
+    const keptSeqs = new Set(rem.kept.map((m) => m.seq));
+    prepared.plan = C.planCopies(prepared.plan.units.filter((u) => !(u.reinstallSeq && keptSeqs.has(u.reinstallSeq))), prepared.existing, prepared.owned);
+    if (problemsOf(prepared).length) { running = false; ui.refreshBar(); showProblems(); return { started: true }; }
+    running = false;
+    await execute();
   } catch (e) {
+    running = false;
     failModal(userMsg(e, 'La préparation a échoué. Rien n\'a été copié dans le jeu.'));
     await cleanup();
-  } finally { running = false; }
+    ui.refreshBar();
+  }
   return { started: true };
+}
+
+// Éléments qui comptent pour le jeu : pas les outils hors du jeu (MEM ne les installe pas, spec §20 point 30).
+export const gameItems = (items) => (items ?? []).filter((i) => i.place !== 'outside');
+const itemFor = (items, key) => items.find((i) => i.key === key) ?? null;
+// Mod ajouté par un lien nxm:// collé, à remettre : on le retrouve par son manifeste.
+function looseItem(key) {
+  const m = manifests.find((x) => x.key === key);
+  return m ? { key, kind: m.kind, label: m.label, nexusId: m.nexusId } : null;
 }
 
 async function extract(u, runId) {
@@ -330,7 +427,7 @@ async function extract(u, runId) {
   return { dest, files: files.sort() };
 }
 
-async function prepare(units, gd, ctx, notInstalled, runState) {
+async function prepare(units, gd, ctx, notInstalled, runState, sync) {
   const runId = C.stamp();
   let i = 0;
   roots = [memDir()];
@@ -357,11 +454,12 @@ async function prepare(units, gd, ctx, notInstalled, runState) {
       if (s) existing.add(k);
     }
   }
+  const removing = new Set((sync?.remove ?? []).map((m) => m.seq));
   const owned = new Map();
-  for (const m of manifests) if (C.normPath(m.gameDir) === gd) for (const f of m.files) owned.set(C.relKey(f.to), m.label);
+  for (const m of manifests) if (!removing.has(m.seq) && C.normPath(m.gameDir) === gd) for (const f of m.files) owned.set(C.relKey(f.to), m.label);
   const ok = units.filter((u) => !u.error);
   const plan = C.planCopies(ok, existing, owned);
-  return { runId, gameDir: gd, units, plan, notInstalled, ctx, gameUnknown: runState === null };
+  return { runId, gameDir: gd, units, plan, existing, owned, notInstalled, ctx, gameUnknown: runState === null, reinstallSeqs: new Set(sync?.reinstall ?? []) };
 }
 
 // Outils nécessaires : présents (installés par MEM, maintenant ou avant, ou prévus dans cette installation) ou manquants.
@@ -369,50 +467,39 @@ function depsState(ctx, keysNow) {
   return (ctx.deps ?? []).map((d) => ({ label: d.label, neededBy: d.neededBy ?? [], present: keysNow.has(`fw:${d.id}`), place: d.place }));
 }
 
-const MAX_SHOWN = 200;
-function unitTitle(u, i) {
-  const part = u.kind === 'mod' && String(u.category ?? '').toUpperCase() !== 'MAIN' ? 'partie du mod' : KIND_FR[u.kind] ?? 'mod';
-  return `<span class="cnum">${i}.</span> <b>${esc(u.label)}</b> <span class="faint">· ${esc(part)} · fichier « ${esc(u.fileLabel ?? u.archiveName)} »</span>`;
+// Ce qui empêche de tout faire : rien n'est encore écrit dans le jeu quand on le montre.
+function problemsOf(p) {
+  const removing = new Set(p.remove.map((m) => m.seq));
+  const planned = new Set([...manifests.filter((m) => !removing.has(m.seq)).map((m) => m.key), ...p.plan.units.map((u) => u.key)]);
+  const missDeps = depsState(p.ctx, planned).filter((d) => !d.present);
+  return [
+    ...p.units.filter((u) => u.error).map((u) => ({ kind: 'failed', label: u.label, file: u.fileLabel ?? u.archiveName, why: u.error })),
+    ...p.notInstalled.map((x) => ({ kind: 'not', label: x.label, why: x.why })),
+    ...missDeps.map((d) => ({ kind: 'dep', label: d.label, why: `${d.place === 'outside' ? 'outil hors du jeu, à installer toi-même' : 'pas téléchargé'}, nécessaire pour ${d.neededBy.join(', ')}` })),
+    ...p.keptBack.map((m) => ({ kind: 'kept', label: m.label, file: m.fileLabel ?? m.archive, why: 'laissé dans le jeu : un fichier qui devait être remis après lui n\'a pas pu être préparé' })),
+  ];
 }
 
-function confirmHtml(p) {
-  const okUnits = p.plan.units;
-  const planned = new Set([...installedKeys(), ...okUnits.map((u) => u.key)]);
-  const deps = depsState(p.ctx, planned);
-  const missDeps = deps.filter((d) => !d.present);
-  const failed = p.units.filter((u) => u.error);
-  const memShown = showPath(memDir());
-  const unitsHtml = okUnits.map((u, i) => {
-    const ops = u.ops.slice(0, MAX_SHOWN).map((o) => `<li><code>${esc(o.to)}</code>${o.action === 'new' ? '' : ` <span class="${o.action === 'replace-game' ? 'warn' : 'faint'}">${esc(C.ACTION_FR[o.action])}${o.by ? ` : ${esc(o.by)}` : ''}</span>`}</li>`).join('');
-    const more = u.ops.length > MAX_SHOWN ? `<li class="faint">+ ${u.ops.length - MAX_SHOWN} autres fichiers</li>` : '';
-    const skipped = u.skipped?.length ? `<p class="faint cskip">Laissés de côté (pas pour le jeu) : ${esc(u.skipped.slice(0, 8).join(', '))}${u.skipped.length > 8 ? `, + ${u.skipped.length - 8}` : ''}.</p>` : '';
-    return `<div class="cunit" data-inst-unit="${esc(u.key)}"><div class="chead">${unitTitle(u, i + 1)} <span class="tag plain">${u.ops.length} fichier${u.ops.length > 1 ? 's' : ''}</span></div>
-      <ul class="cfiles">${ops}${more}</ul>${skipped}</div>`;
-  }).join('');
-  return `<p class="lead">Voici exactement ce qui va être copié dans le jeu, et où. <b>Rien n'est encore écrit.</b></p>
-    <dl class="kv"><dt>Dossier du jeu</dt><dd><code>${esc(showPath(p.gameDir))}</code></dd>
-      <dt>Fichiers</dt><dd><b>${p.plan.total}</b> à copier${p.plan.replaced ? `, dont <b class="warn">${p.plan.replaced}</b> qui remplacent un fichier déjà là (sauvegardé avant)` : ''}</dd></dl>
+function problemsHtml(p) {
+  const probs = problemsOf(p);
+  const list = (kind) => probs.filter((x) => x.kind === kind).map((x) => `<li><b>${esc(x.label)}</b>${x.file ? ` (${esc(x.file)})` : ''} : ${esc(x.why)}</li>`).join('');
+  const failed = list('failed'), not = list('not'), deps = list('dep'), kept = list('kept');
+  const nCopy = p.plan.total, nRemove = p.remove.filter((m) => !p.reinstallSeqs.has(m.seq)).length;
+  return `<p class="lead">Une partie ne peut pas être installée. Rien n'est encore écrit dans le jeu.</p>
+    ${failed ? `<div class="notice bad" data-inst-failed><b>Pas installés</b><ul>${failed}</ul></div>` : ''}
+    ${not ? `<div class="notice bad" data-inst-not><b>Pas de fichier à installer</b><ul>${not}</ul></div>` : ''}
+    ${deps ? `<div class="notice bad" data-inst-missing><b>Outils manquants</b><ul>${deps}</ul></div>` : ''}
+    ${kept ? `<div class="notice warn" data-inst-kept><b>Gardés</b><ul>${kept}</ul></div>` : ''}
     ${p.gameUnknown ? `<div class="notice warn"><b class="warn">${esc(TXT.gameUnknown)}</b></div>` : ''}
-    ${missDeps.length ? `<div class="notice bad" data-inst-missing><b>Outils manquants</b><ul>${missDeps.map((d) => `<li class="bad">${esc(d.label)} : pas téléchargé${d.place === 'outside' ? ' (outil hors du jeu, à installer toi-même)' : ''}, nécessaire pour ${esc(d.neededBy.join(', '))}</li>`).join('')}</ul></div>` : ''}
-    ${failed.length ? `<div class="notice bad" data-inst-failed><b>Pas installés (rien ne sera copié pour eux)</b><ul>${failed.map((u) => `<li><b>${esc(u.label)}</b> (${esc(u.fileLabel ?? u.archiveName)}) : ${esc(u.error)}</li>`).join('')}</ul></div>` : ''}
-    ${p.notInstalled.length ? `<div class="notice"><b>Pas dans cette installation</b><ul>${p.notInstalled.map((x) => `<li>${esc(x.label)} : ${esc(x.why)}</li>`).join('')}</ul></div>` : ''}
-    <h3 class="sub">Dans l'ordre <span>outils d'abord, puis les mods, puis leurs parties</span></h3>
-    <div class="cunits">${unitsHtml || '<p class="empty">Rien à copier.</p>'}</div>
-    <h3 class="sub">Les garde-fous</h3>
-    <ul class="nx-facts">
-      <li>Chaque fichier du jeu remplacé est d'abord sauvegardé dans <code>${esc(memShown)}${isWin() ? '\\' : '/'}backups</code>.</li>
-      <li>La liste de tout ce qui est écrit est gardée dans <code>${esc(memShown)}${isWin() ? '\\' : '/'}installs</code> : « Désinstaller » remet le jeu exactement comme avant.</li>
-      <li>MEM n'écrit que dans le dossier du jeu et dans le sien, et n'efface jamais un fichier qu'il n'a pas copié.</li>
-      <li>Une sauvegarde de partie modifiée par un mod n'est pas remise par la désinstallation.</li>
-    </ul>`;
+    <dl class="kv"><dt>Le reste</dt><dd data-inst-rest-count><b>${nCopy}</b> fichier${nCopy > 1 ? 's' : ''} à copier${nRemove ? `, <b>${nRemove}</b> fichier${nRemove > 1 ? 's' : ''} téléchargé${nRemove > 1 ? 's' : ''} à retirer` : ''}</dd></dl>`;
 }
 
-function showConfirm() {
+function showProblems() {
   const p = prepared;
-  const n = p.plan.units.length;
-  ui.openModal('Confirmer l\'installation', confirmHtml(p),
+  const n = p.plan.units.length + p.remove.length;
+  ui.openModal('Installation : à vérifier', problemsHtml(p),
     `<button class="btn" data-inst-cancel>Annuler</button>
-     <button class="btn primary" data-inst-confirm ${n ? '' : 'disabled'}>Copier dans le jeu</button>`);
+     <button class="btn primary" data-inst-confirm ${n ? '' : 'disabled'}>Installer le reste</button>`);
 }
 
 async function cleanup() {
@@ -479,47 +566,73 @@ async function execute() {
   const p = prepared;
   if (!p || running) return;
   running = true;
+  ui.refreshBar();
   ui.openModal('Installation', `${progressHtml('Copie dans le jeu…')}<p class="note">Ne ferme pas MEM pendant la copie.</p>`);
   const done = [];
+  const removed = [];
   const failed = p.units.filter((u) => u.error).map((u) => ({ label: u.label, file: u.fileLabel ?? u.archiveName, why: u.error }));
   let stopped = null;
+  let copyStarted = false;
   try {
     roots = [p.gameDir, memDir()];
     if ((await gameRunning()) === true) throw new InstallError(TXT.gameRunning);
-    await loadManifests();
-    let seq = manifests.reduce((a, m) => Math.max(a, m.seq), 0);
+    // Retirer d'abord ce qui n'est plus choisi (du plus récent au plus ancien : désinstallation exacte).
     let i = 0;
-    for (const u of p.plan.units) {
-      progress(`Copie ${++i} sur ${p.plan.units.length} : ${u.label} (${u.ops.length} fichier${u.ops.length > 1 ? 's' : ''})…`);
+    for (const m of p.remove) {
+      progress(`Retrait ${++i} sur ${p.remove.length} : ${m.label}…`);
       try {
-        const rec = await installUnit(u, ++seq, p);
-        manifests.push(rec);
-        done.push({ label: u.label, kind: u.kind, key: u.key, file: u.fileLabel ?? u.archiveName, part: u.kind === 'mod' && String(u.category ?? '').toUpperCase() !== 'MAIN',
-          files: u.ops.slice(0, 300).map((o) => ({ to: o.to, replaced: o.action !== 'new' })), count: u.ops.length, skipped: u.skipped?.length ?? 0 });
+        const kept = await uninstallOne(m);
+        if (!p.reinstallSeqs.has(m.seq)) removed.push({ label: m.label, kind: m.kind, file: m.fileLabel ?? m.archive ?? '', count: m.files.length, kept: kept.length });
       } catch (e) {
-        stopped = { label: u.label, why: userMsg(e, 'La copie a échoué.') };
-        failed.push({ label: u.label, file: u.fileLabel ?? u.archiveName, why: `${stopped.why} Ce fichier a été remis comme avant.` });
+        stopped = { label: m.label, why: userMsg(e, 'Le retrait a échoué.') };
+        failed.push({ label: m.label, file: m.fileLabel ?? m.archive ?? '', why: `${stopped.why} Le manifeste est gardé : réessaie.` });
         break;
+      }
+    }
+    if (!stopped) {
+      copyStarted = true;
+      roots = [p.gameDir, memDir()];
+      await loadManifests();
+      let seq = manifests.reduce((a, m) => Math.max(a, m.seq), 0);
+      i = 0;
+      for (const u of p.plan.units) {
+        progress(`Copie ${++i} sur ${p.plan.units.length} : ${u.label} (${u.ops.length} fichier${u.ops.length > 1 ? 's' : ''})…`);
+        try {
+          const rec = await installUnit(u, ++seq, p);
+          manifests.push(rec);
+          done.push({ label: u.label, kind: u.kind, key: u.key, file: u.fileLabel ?? u.archiveName, part: u.kind === 'mod' && String(u.category ?? '').toUpperCase() !== 'MAIN',
+            files: u.ops.slice(0, 300).map((o, k) => ({ to: o.to, replaced: !!rec.files[k]?.backup })), count: u.ops.length, skipped: u.skipped?.length ?? 0 });
+        } catch (e) {
+          stopped = { label: u.label, why: userMsg(e, 'La copie a échoué.') };
+          failed.push({ label: u.label, file: u.fileLabel ?? u.archiveName, why: `${stopped.why} Ce fichier a été remis comme avant.` });
+          break;
+        }
       }
     }
   } catch (e) {
     stopped = { label: '', why: userMsg(e, 'L\'installation a échoué.') };
   }
-  const rest = stopped ? p.plan.units.slice(done.length + (stopped.label ? 1 : 0)).map((u) => ({ label: u.label, kind: u.kind, why: 'pas installé : arrêt après une erreur' })) : [];
+  const rest = stopped ? p.plan.units.slice(copyStarted ? done.length + (stopped.label ? 1 : 0) : 0).map((u) => ({ label: u.label, kind: u.kind, why: 'pas installé : arrêt après une erreur' })) : [];
   await loadManifests().catch(() => {});
   const keysNow = new Set(installedKeys());
   const recap = {
-    date: new Date().toISOString(), real: true, gameDir: p.gameDir, done, failed, stopped,
+    date: new Date().toISOString(), real: true, gameDir: p.gameDir, done, removed, failed, stopped,
     notInstalled: [...p.notInstalled.map((x) => ({ label: x.label, kind: x.kind, why: x.why })), ...rest],
     deps: depsState(p.ctx, keysNow),
     choices: (p.ctx.choices ?? []).map((c) => ({ modName: c.modName, label: c.label, selected: c.options.filter((o) => o.selected).map((o) => o.label), isDefault: c.isDefault })),
     backups: done.reduce((a, d) => a + d.files.filter((f) => f.replaced).length, 0),
   };
+  const play = p.play;
   await cleanup();
   running = false;
-  ui.journal('installation', `Installé dans le jeu : ${done.length} fichier${done.length > 1 ? 's' : ''} téléchargé${done.length > 1 ? 's' : ''}, ${done.reduce((a, d) => a + d.count, 0)} fichiers copiés${failed.length ? `, ${failed.length} en échec` : ''}.`);
+  const nFiles = done.reduce((a, d) => a + d.count, 0);
+  ui.journal('installation', `Installé dans le jeu : ${done.length} fichier${done.length > 1 ? 's' : ''} téléchargé${done.length > 1 ? 's' : ''}, ${nFiles} fichiers copiés${removed.length ? `, ${removed.length} retiré${removed.length > 1 ? 's' : ''}` : ''}${failed.length ? `, ${failed.length} en échec` : ''}.`);
   ui.onChanged(recap);
-  ui.openModal('Récap de l\'installation', recapHtml(recap), '<button class="btn" data-close>Fermer</button>');
+  // « Installer puis Jouer » : le jeu ne part que si tout a réussi, sans échec ni élément laissé de côté.
+  let launch = null;
+  if (play) launch = !stopped && !failed.length && !recap.notInstalled.length ? await launchGame() : { error: TXT.notLaunched };
+  ui.openModal('Récap de l\'installation', (launch ? `<div class="notice ${launch.ok ? '' : 'bad'}" data-inst-launch="${launch.ok ? 'ok' : 'bad'}" role="status"><b class="${launch.ok ? 'ok' : 'bad'}">${esc(launch.ok ? TXT.launched : launch.error)}</b></div>` : '') + recapHtml(recap),
+    '<button class="btn" data-close>Fermer</button>');
 }
 
 // ---------------------------------------------------------------- désinstallation
@@ -618,12 +731,16 @@ export function recapHtml(li) {
       <span class="dmeta">${d.present ? '<span class="ok">présent</span>' : '<b class="bad">manque</b>'}${d.place === 'outside' ? ' · hors du jeu' : ''}</span>
       <small>nécessaire pour ${esc(d.neededBy.join(', '))}</small></li>`).join('');
   const choices = li.choices.map((c) => `<li><b>${esc(c.modName)} : ${esc(c.label)}</b> ${esc(c.selected.join(' + '))} <span class="faint">· ${c.isDefault ? 'conseillé pour toi' : 'ton choix'}</span></li>`).join('');
-  const tone = !li.done.length ? 'bad' : li.failed.length ? 'warn' : 'ok';
-  return `<div class="notice ${tone === 'ok' ? '' : tone}"><b class="${tone}">${li.done.length ? `Installé : ${total} fichier${total > 1 ? 's' : ''} copié${total > 1 ? 's' : ''} dans le jeu${li.failed.length ? ' (une partie seulement : voir « En échec »)' : ''}.` : 'Rien n\'a été copié.'}</b>${li.backups ? ` ${li.backups} fichier${li.backups > 1 ? 's' : ''} du jeu remplacé${li.backups > 1 ? 's' : ''}, sauvegardé${li.backups > 1 ? 's' : ''} avant.` : ''}</div>
+  const tone = !li.done.length && !li.removed?.length ? 'bad' : li.failed.length ? 'warn' : 'ok';
+  const nRem = li.removed?.length ?? 0;
+  const head = li.done.length ? `Installé : ${total} fichier${total > 1 ? 's' : ''} copié${total > 1 ? 's' : ''} dans le jeu${li.failed.length ? ' (une partie seulement : voir « En échec »)' : ''}.`
+    : nRem ? `Retiré du jeu : ${nRem} fichier${nRem > 1 ? 's' : ''} téléchargé${nRem > 1 ? 's' : ''}.` : 'Rien n\'a été copié.';
+  return `<div class="notice ${tone === 'ok' ? '' : tone}"><b class="${tone}">${head}</b>${li.backups ? ` ${li.backups} fichier${li.backups > 1 ? 's' : ''} du jeu remplacé${li.backups > 1 ? 's' : ''}, sauvegardé${li.backups > 1 ? 's' : ''} avant.` : ''}</div>
     <p class="note">Le ${esc(new Date(li.date).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }))} · dossier du jeu <code>${esc(showPath(li.gameDir))}</code></p>
     ${li.failed.length ? `<div class="notice bad"><b>En échec</b><ul>${li.failed.map((f) => `<li><b>${esc(f.label)}</b> (${esc(f.file)}) : ${esc(f.why)}</li>`).join('')}</ul></div>` : ''}
     <h3 class="sub">Copié où</h3>
     <div class="cunits">${done || '<p class="empty">Rien.</p>'}</div>
+    ${li.removed?.length ? `<h3 class="sub">Retiré du jeu</h3><ul class="inst" data-recap-removed>${li.removed.map((r) => `<li><span class="iname">${esc(r.label)}</span><span class="faint">${r.file ? `fichier « ${esc(r.file)} » · ` : ''}${r.count} fichier${r.count > 1 ? 's' : ''}${r.kept ? ` · ${r.kept} laissé${r.kept > 1 ? 's' : ''} tel${r.kept > 1 ? 's' : ''} quel${r.kept > 1 ? 's' : ''} car changé${r.kept > 1 ? 's' : ''} depuis` : ''}</span></li>`).join('')}</ul>` : ''}
     <h3 class="sub">Dépendances</h3>
     <ol class="deplist">${deps || '<li class="empty">Aucun outil nécessaire.</li>'}</ol>
     ${li.notInstalled.length ? `<h3 class="sub">Pas installés</h3><ul class="inst">${li.notInstalled.map((x) => `<li><span class="iname">${esc(x.label)}</span><span class="${x.kind === 'mod' ? 'faint' : 'bad'}">${esc(x.why)}</span></li>`).join('')}</ul>` : ''}
@@ -635,6 +752,15 @@ export function recapHtml(li) {
 
 export function initInstall(o) {
   ui = { ...ui, ...o };
+  if (inLauncher()) {
+    ensureManifests();
+    // Jeu ouvert ? (Jouer grisé) : au démarrage, quand MEM revient au premier plan, et toutes les 10 s.
+    setTimeout(pollGame, 1500);
+    window.addEventListener('focus', () => pollGame());
+    setInterval(() => { if (document.visibilityState !== 'hidden') pollGame(); }, 10000);
+  }
+  // Fenêtre « à vérifier » fermée par la croix : comme « Annuler ».
+  document.getElementById('modal')?.addEventListener('close', () => { if (prepared && !running) cleanup(); });
   document.addEventListener('click', (e) => {
     const b = e.target.closest?.('[data-game-action], [data-inst-confirm], [data-inst-cancel], [data-inst-uninstall], [data-inst-undo-all]');
     if (!b || b.disabled) return;

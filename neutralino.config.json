@@ -40,7 +40,8 @@
     "C:\\Windows\\System32\\curl.exe",
     "C:\\Windows\\System32\\tar.exe",
     "C:\\Windows\\System32\\tasklist.exe",
-    "C:\\Program Files\\7-Zip\\7z.exe"
+    "C:\\Program Files\\7-Zip\\7z.exe",
+    "*\\bin\\x64\\Cyberpunk2077.exe"
   ],
   "modes": {
     "window": {

@@ -238,6 +238,24 @@ tr.why-row b { color: var(--text); font-weight: 500; }
 .sb-bad { background: none; border: 0; padding: 0; cursor: pointer; color: var(--bad); font-weight: 500; }
 .sb-bad:hover { text-decoration: underline; }
 .statusbar .buttons { display: flex; gap: 10px; }
+/* Barre d'action (§20 point 32) : rose = il reste des changements à faire dans le jeu ; vert = le jeu suit tes choix.
+   Le nombre de changements est un badge dans le bouton. Les mots restent toujours (§3 : jamais la couleur seule). */
+.sb-actions { align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.sb-install { padding: 8px 16px; font-size: 15px; }
+.sb-install .cnt { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 22px; padding: 0 7px; border-radius: 11px;
+  background: #fff; color: var(--accent-2); font-weight: 700; font-size: 13px; line-height: 1; }
+.btn.go { background: #2f9e5b; border-color: #2f9e5b; color: #fff; font-weight: 700; font-size: 16px; padding: 9px 26px; }
+.btn.go:hover { background: var(--ok); border-color: var(--ok); }
+.btn.go:disabled { background: var(--raise); border-color: var(--line-2); color: var(--muted); opacity: 1; }
+.btn.go .pl { font-size: 12px; }
+.btn.quiet { background: none; border-color: transparent; color: var(--muted); padding-left: 8px; padding-right: 8px; }
+.btn.quiet:hover:not(:disabled) { color: var(--text); border-color: var(--line-2); }
+.sb-done { background: rgba(82, 196, 122, .08); border-color: rgba(82, 196, 122, .45); color: var(--ok); font-weight: 600; cursor: pointer; }
+.sb-done[aria-disabled=true] { cursor: default; }
+.sb-done[aria-disabled=true]:hover { border-color: rgba(82, 196, 122, .45); }
+.sb-done .ck { font-size: 15px; line-height: 1; }
+.sb-msg { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; }
+.sb-msg .sb-msg-x { margin-left: auto; }
 
 /* pages simples */
 .page h1 { font-size: 24px; font-weight: 650; margin: 0; line-height: 1.2; }
@@ -422,6 +440,10 @@ dialog[open] { display: grid; grid-template-rows: auto 1fr auto; }
   .statusbar { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 16px; }
   .statusbar .facts { gap: 2px 12px; font-size: 12px; }
   .statusbar .buttons .btn { flex: 1; justify-content: center; }
+  .statusbar .sb-actions { gap: 6px 8px; }
+  .statusbar .sb-actions .btn.sb-install, .statusbar .sb-actions .btn.go { flex: 1 1 100%; order: -1; }
+  .statusbar .sb-actions .btn.sb-play:not(.go) { flex: 1 1 0; font-size: 13px; padding-left: 6px; padding-right: 6px; }
+  .statusbar .sb-actions.is-done .sb-done { flex: 1 1 100%; }
   .modal-foot .btn { flex: 1; justify-content: center; }
 }
 

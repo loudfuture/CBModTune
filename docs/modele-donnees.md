@@ -288,7 +288,7 @@ retenus de chaque module, jusqu'à stabilité). Les modifications manuelles ult�
 `schema: 1`, `name`, `build`, `installed[]` (profil actuel déclaré), `selection[]` (proposition), `pinned[]`, `excluded[]`,
 `preset` (id ou null), `variants` (`{modId: nom de variante}`), `gpu` (`auto` / `normal` / `premium`), `gfxMode` (id de mode ou null),
 `journal[]` `{date, type, text, catalog_version, engine_version}`. (`snapshots[]`, présent dans d'anciens profils, est ignoré.)
-Installation : `installChoices` (`{modId: {choiceId: id | [ids]}}`, choix faits dans la fenêtre « Installer la sélection »),
+Installation : `installChoices` (`{modId: {choiceId: id | [ids]}}`, choix faits sous la ligne du mod dans Téléchargements),
 `installedDeps[]` (ids d'outils notés présents par le dernier essai), `lastInstall` (photo en mots du dernier essai :
 `{date, build, added, removed, demo, choices: [{modName, label, selected[], isDefault, demo}], deps: [{label, place,
 present, neededBy[]}], missing[], reserves[], byFolder}`, rouverte depuis Profil, « Dernière installation »).

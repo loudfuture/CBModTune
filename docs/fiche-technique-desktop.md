@@ -86,9 +86,10 @@ Commandes : `npm test` (moteur, obligatoire avant chaque commit), `npm run test:
 - **Graphismes** : 4 offres : **Vanilla**, Beau, Superbe, Spectaculaire. Mode conseillé selon la carte
   graphique (lue via WebGL, sinon choisie à la main). Variantes de mods (HD Reworked Balanced/Ultra…),
   priorités de chargement en phrases.
-- **Installer la sélection** (un seul bouton) : fenêtre du plan (ajouts, retraits, dépendances, points
-  bloquants, réserves), export JSON, « Marquer comme installé » = **simulation**. `deployAllowed` est toujours
-  `false`.
+- **Barre d'action** (spec §20 point 32) : un seul bouton Installer (« Installer (N) », « Installer en + (N) »,
+  « Réinstaller (N) », ou « ✓ Installé » + « Jouer »), N = écart entre les fichiers choisis et les manifestes
+  (`site/js/sync-core.js`, pur et testé) ; « Jouer sans les modifications », « Installer puis Jouer ». Les choix
+  d'installation sont dans Téléchargements, l'export JSON dans Profil.
 - **Profil** : stocké dans `localStorage` (`mem.profile.v1`), export/import JSON, journal des décisions.
 
 ### 2.3 Ce que fait l'exe actuel (Neutralinojs)
@@ -277,7 +278,8 @@ d'après les choix d'installation (`defaultFileChoice`) ; détail des erreurs de
   d'après les dossiers connus (`archive`, `bin`, `r6`, `red4ext`, `engine`, `mods`) ou `.archive` seuls →
   `archive/pc/mod/` ; variantes, FOMOD, formes inconnues et chemins dangereux refusés et dits
   (`site/js/install-core.js`, pur et testé) ;
-- ordre outils → mods → parties ; confirmation listant les vrais fichiers et leur destination ; sauvegarde de tout
+- un clic sur Installer : téléchargement de ce qui manque, préparation, retrait de ce qui n'est plus choisi, copie,
+  sans confirmation (fenêtre seulement s'il y a un problème, §20 point 32) ; ordre outils → mods → parties ; sauvegarde de tout
   fichier remplacé (`<MEM>/backups/<date>/`), manifeste écrit avant la copie (`<MEM>/installs/`) ; jeu fermé exigé ;
   arrêt et remise en état à la première erreur ;
 - récap réel (où a été copié quoi, dépendances présentes ou manquantes en rouge, choix) ; `profile.installed` =
@@ -311,8 +313,9 @@ Spec §20 point 21 (b) et (c), spec §14 :
   d'origine), **journal**, **rollback** vérifiable. Jamais de suppression de fichier étranger. Refuser les
   chemins d'archive qui sortent du dossier cible (traversée de répertoires). Aucun script téléchargé exécuté
   sans consentement.
-- Plan montré **avant** toute écriture, approbation explicite (c'est la fenêtre « Installer la sélection »
-  actuelle, qui deviendra exécutable). Avertir : un rollback de fichiers ne restaure pas une sauvegarde de
+- ~~Plan montré avant toute écriture, approbation explicite.~~ Choix de l'utilisateur (18/12/2026, §20 point 32) :
+  le bouton Installer, dont le nombre montre l'écart, agit en un clic ; rien n'est écrit avant que tout soit préparé,
+  une fenêtre arrête tout s'il y a un problème, le récap et « Tout annuler » rendent tout réversible. Avertir : un rollback de fichiers ne restaure pas une sauvegarde de
   jeu modifiée par un mod.
 - ~~Tant que le catalogue est fictif (`fixture: true`), le déploiement reste interdit (spec §17).~~ Levé par
   l'utilisateur le 18/12/2026 (spec §20 point 30) : on copie les **vrais** fichiers des archives téléchargées par
