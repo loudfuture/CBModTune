@@ -1,49 +1,78 @@
 // Moteur de décision CBModTune — fonctions pures, aucune dépendance au DOM.
 // Spécification : docs/cahier-des-charges.md §8, §9, §10.
 // Toutes les valeurs « inconnues » restent null : jamais de zéro par défaut.
+//
+// Langue (spec §20 point 37) : toutes les phrases rendues sortent dans la langue choisie (tr / loc de
+// site/js/i18n.js), lue à chaque appel — jamais au chargement du module. Sous Node, anglais par défaut
+// (useLang() la fixe pour les tests). Les identifiants (decision 'retenu', 'redondant'…, type, tone) ne changent pas ;
+// les messages de validation du catalogue (destinés au développeur) restent en français.
+import { tr, loc } from '../js/i18n.js';
 
 export const ENGINE_VERSION = '0.1.0';
 
+// Liste dont chaque case se lit dans la langue du moment (getters) : E.LEVEL_LABELS[2] → 'Boosted' / 'Boosté'.
+function localizedList(fr, en) {
+  const a = [];
+  fr.forEach((f, i) => Object.defineProperty(a, i, { get: () => tr(f, en[i]), enumerable: true }));
+  return Object.freeze(a);
+}
+// Objet { clé: { label, term, … } } dont label et term se lisent dans la langue du moment.
+function localizedTable(rows) {
+  const out = {};
+  for (const [k, { fr, en, termFr, termEn, ...rest }] of Object.entries(rows)) {
+    out[k] = Object.freeze({ ...rest, get label() { return tr(fr, en); }, get term() { return tr(termFr, termEn); } });
+  }
+  return Object.freeze(out);
+}
+
 // Mots simples affichés ; LEVEL_TERMS garde les termes de la spec (§4.B) pour les infobulles.
-export const LEVEL_LABELS = ['Rien', 'Basique', 'Boosté', 'Max'];
-export const LEVEL_TERMS = ['absent', 'limité', 'développé', 'majeur'];
+export const LEVEL_LABELS = localizedList(['Rien', 'Basique', 'Boosté', 'Max'], ['None', 'Basic', 'Boosted', 'Max']);
+export const LEVEL_TERMS = localizedList(['absent', 'limité', 'développé', 'majeur'], ['absent', 'limited', 'developed', 'major']);
 
 // Grille d'exposition (§8.3) : à quelle fréquence le joueur rencontre la mécanique.
 export const EXPOSURE = { frequent: 1, occasional: 0.6, rare: 0.3 };
-export const EXPOSURE_LABELS = { frequent: 'souvent', occasional: 'de temps en temps', rare: 'rarement' };
+export const EXPOSURE_LABELS = Object.freeze({
+  get frequent() { return tr('souvent', 'often'); },
+  get occasional() { return tr('de temps en temps', 'now and then'); },
+  get rare() { return tr('rarement', 'rarely'); },
+});
 
 // États techniques (§8.2). weight = contribution à la solidité des preuves E.
 // severity sert à retenir le pire statut d'une paire.
 // label : phrase simple affichée ; term : terme technique (infobulles, export).
-export const TECH = {
-  tested_compatible:          { label: "marchent ensemble, c'est testé",     term: 'testé compatible',          weight: 1,   severity: 0, tone: 'ok' },
-  author_declared_compatible: { label: "marchent ensemble, d'après l'auteur", term: "compatible selon l'auteur", weight: 0.7, severity: 1, tone: 'ok' },
-  conditional:                { label: 'marchent ensemble sous condition',    term: 'conditionnel',              weight: 0.5, severity: 2, tone: 'warn' },
-  unknown:                    { label: 'jamais testés ensemble',              term: 'non documenté',             weight: 0,   severity: 3, tone: 'warn' },
-  suspected_conflict:         { label: 'risquent de se disputer',             term: 'conflit suspecté',          weight: 0,   severity: 4, tone: 'warn' },
-  confirmed_conflict:         { label: "se disputent, c'est sûr",             term: 'conflit confirmé',          weight: 0,   severity: 5, tone: 'bad' },
-};
+export const TECH = localizedTable({
+  tested_compatible:          { fr: "marchent ensemble, c'est testé",     en: 'work together, tested',                 termFr: 'testé compatible',          termEn: 'tested compatible',       weight: 1,   severity: 0, tone: 'ok' },
+  author_declared_compatible: { fr: "marchent ensemble, d'après l'auteur", en: 'work together, according to the author', termFr: "compatible selon l'auteur", termEn: 'compatible per the author', weight: 0.7, severity: 1, tone: 'ok' },
+  conditional:                { fr: 'marchent ensemble sous condition',    en: 'work together under conditions',        termFr: 'conditionnel',              termEn: 'conditional',             weight: 0.5, severity: 2, tone: 'warn' },
+  unknown:                    { fr: 'jamais testés ensemble',              en: 'never tested together',                 termFr: 'non documenté',             termEn: 'undocumented',            weight: 0,   severity: 3, tone: 'warn' },
+  suspected_conflict:         { fr: 'risquent de se disputer',             en: 'might clash',                           termFr: 'conflit suspecté',          termEn: 'suspected conflict',      weight: 0,   severity: 4, tone: 'warn' },
+  confirmed_conflict:         { fr: "se disputent, c'est sûr",             en: 'clash for sure',                        termFr: 'conflit confirmé',          termEn: 'confirmed conflict',      weight: 0,   severity: 5, tone: 'bad' },
+});
 
-export const RELATION_KINDS = {
-  complements: { label: 'se complètent',                 term: 'complémentarité',          symbol: '+' },
-  synergy:     { label: 'font mieux à deux',             term: 'synergie documentée',      symbol: '+' },
-  overlap:     { label: 'font en partie la même chose',  term: 'recoupement',              symbol: '↔' },
-  replaces:    { label: "l'un remplace l'autre",         term: 'remplacement fonctionnel', symbol: '→' },
-  technical:   { label: 'lien technique',                term: 'association technique',    symbol: '×' },
-};
+export const RELATION_KINDS = localizedTable({
+  complements: { fr: 'se complètent',                en: 'complement each other',    termFr: 'complémentarité',          termEn: 'complementarity',        symbol: '+' },
+  synergy:     { fr: 'font mieux à deux',            en: 'work better together',     termFr: 'synergie documentée',      termEn: 'documented synergy',     symbol: '+' },
+  overlap:     { fr: 'font en partie la même chose', en: 'partly do the same thing', termFr: 'recoupement',              termEn: 'overlap',                symbol: '↔' },
+  replaces:    { fr: "l'un remplace l'autre",        en: 'one replaces the other',   termFr: 'remplacement fonctionnel', termEn: 'functional replacement', symbol: '→' },
+  technical:   { fr: 'lien technique',               en: 'technical link',           termFr: 'association technique',    termEn: 'technical association',  symbol: '×' },
+});
 
 // Coefficients de la note facultative (§9) — proposés, NON calibrés.
 export const SCORE_WEIGHTS = { C: 0.65, D: 0.20, E: 0.15, R: 0.15, M: 0.10, P: 0.10 };
 
 const VERSION_EVIDENCE = { supported: 0.7, unknown: 0, unsupported: 0 };
 
-export const fmtScore = (s) => (!s ? 'pas de note' : s.low === s.high ? `${s.low}` : `${s.low}–${s.high}`);
+export const fmtScore = (s) => (!s ? tr('pas de note', 'no score') : s.low === s.high ? `${s.low}` : `${s.low}–${s.high}`);
 // Un mot pour lire la note /100 (milieu de la fourchette). Simple lecture, sans effet sur le calcul.
 export function scoreWord(s) {
-  if (!s) return 'pas de note';
+  if (!s) return tr('pas de note', 'no score');
   const m = (s.low + s.high) / 2;
-  return m >= 85 ? 'excellent' : m >= 70 ? 'très bien' : m >= 50 ? 'bien' : m >= 30 ? 'moyen' : 'faible';
+  return m >= 85 ? 'excellent' : m >= 70 ? tr('très bien', 'very good') : m >= 50 ? tr('bien', 'good') : m >= 30 ? tr('moyen', 'average') : tr('faible', 'weak');
 }
+// « Mod : option » (récap d'installation) : espace avant les deux-points en français seulement.
+const colon = (a, b) => tr(`${a} : ${b}`, `${a}: ${b}`);
+// Noms en liste : « A et B et C » en français (inchangé), « A, B and C » en anglais.
+const andList = (names) => tr(names.join(' et '), names.length > 2 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names.join(' and '));
 export const pairKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const round = (x, d = 3) => Math.round(x * 10 ** d) / 10 ** d;
@@ -133,9 +162,15 @@ export function indexCatalog(cat) {
 }
 
 export const modName = (idx, id) => idx.mods.get(id)?.name ?? id;
-export const capLabel = (idx, id) => idx.caps.get(id)?.label ?? id;
-export const levelLabel = (l) => (l === null || l === undefined ? 'pas encore noté' : LEVEL_LABELS[l]);
-export const levelTerm = (l) => (l === null || l === undefined ? 'non évalué' : LEVEL_TERMS[l]);
+export const capLabel = (idx, id) => (idx.caps.has(id) ? loc(idx.caps.get(id), 'label') : id);
+// Libellé en milieu de phrase. Français : tout en minuscules (comme avant) ; anglais : première lettre seulement,
+// et pas pour un sigle (« Enemy AI » → « enemy AI », « AI-generated dialogue » reste tel quel).
+export function capLower(idx, id) {
+  const s = capLabel(idx, id);
+  return tr(s.toLowerCase(), /^[A-Z]{2}/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
+}
+export const levelLabel = (l) => (l === null || l === undefined ? tr('pas encore noté', 'not rated yet') : LEVEL_LABELS[l]);
+export const levelTerm = (l) => (l === null || l === undefined ? tr('non évalué', 'not assessed') : LEVEL_TERMS[l]);
 export const modulesMods = (idx, domainId) => idx.cat.mods.filter((m) => m.domains.includes(domainId)).map((m) => m.id);
 
 export function versionStatus(idx, modId, build) {
@@ -267,6 +302,9 @@ export function groupReserve(idx, modIds) {
 
 // ---------------------------------------------------------- évaluation
 
+const notForBuild = (name, build) => tr(`${name} ne marche pas avec la version ${build} du jeu`, `${name} doesn't work with game version ${build}`);
+const clashText = (a, b) => tr(`${a} et ${b} se disputent : ils ne marchent pas ensemble`, `${a} and ${b} clash: they don't work together`);
+
 export function uniqueContributions(idx, modIds, fixed = [], levels = null) {
   const all = [...new Set([...modIds, ...fixed])];
   const L = levels ?? effectiveLevels(idx, all);
@@ -313,8 +351,8 @@ export function evaluate(idx, ctx, modIds, intentCaps) {
   const P = { low: round(clamp01(knownCost / 2)), high: round(clamp01((knownCost + 0.5 * unknownCost.length) / 2)), unknown: unknownCost.map((m) => m.id) };
 
   const blockers = [];
-  for (const v of versions) if (v.status === 'unsupported') blockers.push({ type: 'version', mods: [v.mod], text: `${modName(idx, v.mod)} ne marche pas avec la version ${build} du jeu` });
-  for (const p of pairs) if (p.tech === 'confirmed_conflict') blockers.push({ type: 'conflict', mods: [p.a, p.b], text: `${modName(idx, p.a)} et ${modName(idx, p.b)} se disputent : ils ne marchent pas ensemble` });
+  for (const v of versions) if (v.status === 'unsupported') blockers.push({ type: 'version', mods: [v.mod], text: notForBuild(modName(idx, v.mod), build) });
+  for (const p of pairs) if (p.tech === 'confirmed_conflict') blockers.push({ type: 'conflict', mods: [p.a, p.b], text: clashText(modName(idx, p.a), modName(idx, p.b)) });
 
   const w = SCORE_WEIGHTS;
   const raw = (c, d, p) => 100 * clamp01(w.C * c + w.D * d + w.E * E - w.R * R - w.M * M - w.P * p);
@@ -412,13 +450,13 @@ export function recommend(idx, profile, domainId, opts = {}) {
   for (const id of moduleIds) {
     if (forced.includes(id)) continue;
     // Preset : il impose la liste des mods disponibles ; le reste n'est pas candidat.
-    if (Array.isArray(profile.pool) && !profile.pool.includes(id)) { excluded.set(id, { type: 'preset', text: 'pas dans la liste de mods choisie' }); continue; }
-    if (profile.excluded.includes(id)) { excluded.set(id, { type: 'excluded', text: 'mis de côté par toi' }); continue; }
+    if (Array.isArray(profile.pool) && !profile.pool.includes(id)) { excluded.set(id, { type: 'preset', text: tr('pas dans la liste de mods choisie', 'not in the chosen mod list') }); continue; }
+    if (profile.excluded.includes(id)) { excluded.set(id, { type: 'excluded', text: tr('mis de côté par toi', 'set aside by you') }); continue; }
     if (versionStatus(idx, id, build) === 'unsupported') {
-      excluded.set(id, { type: 'version', text: `ne marche pas avec la version ${build} du jeu` }); continue;
+      excluded.set(id, { type: 'version', text: tr(`ne marche pas avec la version ${build} du jeu`, `doesn't work with game version ${build}`) }); continue;
     }
     const clash = [...forced, ...fixed].find((o) => pairStatus(idx, id, o).tech === 'confirmed_conflict');
-    if (clash) excluded.set(id, { type: 'conflict', with: clash, text: `se dispute avec ${modName(idx, clash)}` });
+    if (clash) excluded.set(id, { type: 'conflict', with: clash, text: tr(`se dispute avec ${modName(idx, clash)}`, `clashes with ${modName(idx, clash)}`) });
   }
   let candidates = moduleIds.filter((id) => !forced.includes(id) && !excluded.has(id));
   let optimal = true;
@@ -453,21 +491,22 @@ function explainMod(idx, id, { main, alternatives, excluded, forced, intentCaps,
     const soft = x.type === 'excluded' || x.type === 'preset';
     return soft ? { decision: 'exclu', fit: 'excluded', tone: 'muted', text: x.text } : { decision: 'incompatible', fit: 'avoid', tone: 'bad', text: x.text };
   }
-  if (!main) return { decision: 'non évalué', fit: 'excluded', tone: 'warn', text: 'aucun groupe de mods ne peut être noté' };
+  if (!main) return { decision: 'non évalué', fit: 'excluded', tone: 'warn', text: tr('aucun groupe de mods ne peut être noté', 'no group of mods can be scored') };
   if (main.mods.includes(id)) {
     const gains = main.unique.get(id) ?? [];
     const intentSet = new Set(intentCaps.map((c) => c.cap));
     const useful = gains.filter((g) => intentSet.has(g.cap));
-    const shown = (useful.length ? useful : gains).map((g) => capLabel(idx, g.cap).toLowerCase());
-    if (forced.includes(id)) return { decision: 'retenu', fit: 'retained', tone: 'active', pinned: true, text: 'épinglé : toujours gardé' };
-    return { decision: 'retenu', fit: 'retained', tone: 'ok', text: shown.length ? `apporte : ${shown.join(', ')}` : 'choisi' };
+    const shown = (useful.length ? useful : gains).map((g) => capLower(idx, g.cap));
+    if (forced.includes(id)) return { decision: 'retenu', fit: 'retained', tone: 'active', pinned: true, text: tr('épinglé : toujours gardé', 'pinned: always kept') };
+    return { decision: 'retenu', fit: 'retained', tone: 'ok', text: shown.length ? tr(`apporte : ${shown.join(', ')}`, `adds: ${shown.join(', ')}`) : tr('choisi', 'chosen') };
   }
   // Remplacé : un mod du combo retenu le remplace fonctionnellement.
   for (const r of idx.relsByMod.get(id) ?? []) {
     if (r.kind === 'replaces' && r.direction !== id && main.mods.includes(r.direction)) {
       const loss = lossIfReplaced(idx, main, id);
+      const by = modName(idx, r.direction), reason = loc(r, 'reason');
       return { decision: 'remplacé', fit: 'avoid', tone: 'muted', by: r.direction, relation: r.id,
-        text: `remplacé par ${modName(idx, r.direction)} : ${r.reason}` + (loss.length ? ` ; on perdrait : ${loss.join(', ')}` : '') };
+        text: tr(`remplacé par ${by} : ${reason}`, `replaced by ${by}: ${reason}`) + (loss.length ? tr(` ; on perdrait : ${loss.join(', ')}`, `; you would lose: ${loss.join(', ')}`) : '') };
     }
   }
   // Par rapport au combo retenu (et au reste du profil) : AJOUTABLE ou À ÉVITER.
@@ -479,7 +518,9 @@ function explainMod(idx, id, { main, alternatives, excluded, forced, intentCaps,
   const suspect = with_.pairs.find((p) => (p.a === id || p.b === id) && p.tech === 'suspected_conflict');
   if (suspect) {
     const other = suspect.a === id ? suspect.b : suspect.a;
-    return { decision: 'conflit suspecté', fit: 'avoid', tone: 'warn', with: other, text: `risque de se disputer avec ${modName(idx, other)} : à vérifier avant de l'ajouter` };
+    const name = modName(idx, other);
+    return { decision: 'conflit suspecté', fit: 'avoid', tone: 'warn', with: other,
+      text: tr(`risque de se disputer avec ${name} : à vérifier avant de l'ajouter`, `might clash with ${name}: check before adding it`) };
   }
   // 3. Redondant : son apport principal (première capacité déclarée) est déjà couvert.
   const gains = with_.unique.get(id) ?? [];
@@ -487,18 +528,19 @@ function explainMod(idx, id, { main, alternatives, excluded, forced, intentCaps,
   const L = primary ? main.levels.get(primary.cap) : null;
   if (!gains.length || (primary && primary.level !== null && L.low >= primary.level)) {
     const by = coveringMods(idx, main, id);
-    const extra = gains.map((g) => capLabel(idx, g.cap).toLowerCase());
-    const main_ = primary ? capLabel(idx, primary.cap).toLowerCase() : null;
-    const head = !main_ ? "n'apporte rien de plus"
-      : by.length ? `${by.join(' et ')} ${by.length > 1 ? 'font' : 'fait'} déjà son travail principal (${main_})`
-      : `son travail principal (${main_}) est déjà fait`;
+    const extra = gains.map((g) => capLower(idx, g.cap));
+    const main_ = primary ? capLower(idx, primary.cap) : null;
+    const head = !main_ ? tr("n'apporte rien de plus", 'adds nothing more')
+      : by.length ? tr(`${andList(by)} ${by.length > 1 ? 'font' : 'fait'} déjà son travail principal (${main_})`, `${andList(by)} already ${by.length > 1 ? 'do' : 'does'} its main job (${main_})`)
+      : tr(`son travail principal (${main_}) est déjà fait`, `its main job (${main_}) is already done`);
     return { decision: 'redondant', fit: 'avoid', tone: 'muted', by,
-      text: `${head}${extra.length ? ` ; il ajouterait seulement : ${extra.join(', ')}` : ''}${inAlt ? ' ; il peut prendre la place d\'un autre dans un autre choix' : ''}` };
+      text: `${head}${extra.length ? tr(` ; il ajouterait seulement : ${extra.join(', ')}`, `; it would only add: ${extra.join(', ')}`) : ''}`
+        + (inAlt ? tr(' ; il peut prendre la place d\'un autre dans un autre choix', '; it can take another mod\'s place in another option') : '') };
   }
   // 4. Ajoutable : apport propre, aucun conflit connu avec le combo (technique à vérifier si non documentée).
-  const own = gains.map((g) => capLabel(idx, g.cap).toLowerCase());
+  const own = gains.map((g) => capLower(idx, g.cap));
   return { decision: 'ajoutable', fit: 'addable', tone: 'active', alternative: inAlt, adds: gains.map((g) => g.cap),
-    text: `ajouterait : ${own.join(', ')}`, why: marginalText(idx, main, with_, id, intentCaps) };
+    text: tr(`ajouterait : ${own.join(', ')}`, `would add: ${own.join(', ')}`), why: marginalText(idx, main, with_, id, intentCaps) };
 }
 
 function coveringMods(idx, main, id) {
@@ -513,35 +555,42 @@ function lossIfReplaced(idx, main, id) {
   const out = [];
   for (const cl of m.claims) {
     const l = main.levels.get(cl.cap);
-    if (cl.level !== null && cl.level > l.low) out.push(`${capLabel(idx, cl.cap).toLowerCase()} (${levelLabel(cl.level)} → ${levelLabel(l.level)}, jeu de base : ${levelLabel(idx.caps.get(cl.cap).vanilla)})`);
+    if (cl.level !== null && cl.level > l.low) {
+      const cap = capLower(idx, cl.cap), from = levelLabel(cl.level), to = levelLabel(l.level), base = levelLabel(idx.caps.get(cl.cap).vanilla);
+      out.push(tr(`${cap} (${from} → ${to}, jeu de base : ${base})`, `${cap} (${from} → ${to}, base game: ${base})`));
+    }
   }
   return out;
 }
 
 function marginalText(idx, main, with_, id, intentCaps = []) {
+  const a = fmtScore(with_.score), b = fmtScore(main.score);
   if (with_.score && with_.score.high - with_.score.low > 4 * DECISION_MARGIN && withinMargin(with_, main)) {
-    return `note très floue (${fmtScore(with_.score)} contre ${fmtScore(main.score)}) : des niveaux manquent, on garde le groupe le plus sûr`;
+    return tr(`note très floue (${a} contre ${b}) : des niveaux manquent, on garde le groupe le plus sûr`,
+      `very uncertain score (${a} vs ${b}): some levels are missing, keeping the safest group`);
   }
   if (with_.score && main.score && mid(with_.score) > mid(main.score) && withinMargin(with_, main)) {
     const dC = Math.round((with_.C.low - main.C.low) * 100);
-    return `${dC > 0 ? `+${dC} points d'objectif, ` : ''}note ${fmtScore(with_.score)} contre ${fmtScore(main.score)} : écart trop petit (${DECISION_MARGIN} points ou moins), on garde le groupe le plus court`;
+    return tr(`${dC > 0 ? `+${dC} points d'objectif, ` : ''}note ${a} contre ${b} : écart trop petit (${DECISION_MARGIN} points ou moins), on garde le groupe le plus court`,
+      `${dC > 0 ? `+${dC} goal points, ` : ''}score ${a} vs ${b}: gap too small (${DECISION_MARGIN} points or less), keeping the shorter group`);
   }
   const dC = with_.C.low - main.C.low;
   const intentGain = dC > 0.0005;
   const inIntent = new Set(intentCaps.map((c) => c.cap));
   const own = with_.unique.get(id) ?? [];
-  const beyond = own.filter((g) => inIntent.has(g.cap)).map((g) => capLabel(idx, g.cap).toLowerCase());
-  const outside = own.filter((g) => !inIntent.has(g.cap)).map((g) => capLabel(idx, g.cap).toLowerCase());
+  const beyond = own.filter((g) => inIntent.has(g.cap)).map((g) => capLower(idx, g.cap));
+  const outside = own.filter((g) => !inIntent.has(g.cap)).map((g) => capLower(idx, g.cap));
   const parts = [];
-  parts.push(intentGain ? `+${Math.round(dC * 100)} points d'objectif` : 'ne rapproche pas de l\'objectif');
-  if (beyond.length && !intentGain) parts.push(`en fait plus que demandé : ${beyond.join(', ')}`);
-  if (outside.length && !intentGain) parts.push(`ajoute autre chose que l'objectif : ${outside.join(', ')}`);
+  const pts = Math.round(dC * 100);
+  parts.push(intentGain ? tr(`+${pts} points d'objectif`, `+${pts} goal points`) : tr('ne rapproche pas de l\'objectif', "doesn't get closer to the goal"));
+  if (beyond.length && !intentGain) parts.push(tr(`en fait plus que demandé : ${beyond.join(', ')}`, `does more than asked: ${beyond.join(', ')}`));
+  if (outside.length && !intentGain) parts.push(tr(`ajoute autre chose que l'objectif : ${outside.join(', ')}`, `adds things outside the goal: ${outside.join(', ')}`));
   const costs = [];
-  if (with_.E < main.E) costs.push('moins de preuves que ça marche');
-  if (with_.P.unknown.includes(id)) costs.push('poids pour l\'ordinateur inconnu');
-  else if (with_.P.high > main.P.high) costs.push('plus lourd pour l\'ordinateur');
-  if (costs.length) parts.push(`ne vaut pas le coup : ${costs.join(', ')}`);
-  return parts.join(' ; ');
+  if (with_.E < main.E) costs.push(tr('moins de preuves que ça marche', 'less proof that it works'));
+  if (with_.P.unknown.includes(id)) costs.push(tr('poids pour l\'ordinateur inconnu', 'unknown load on your PC'));
+  else if (with_.P.high > main.P.high) costs.push(tr('plus lourd pour l\'ordinateur', 'heavier on your PC'));
+  if (costs.length) parts.push(tr(`ne vaut pas le coup : ${costs.join(', ')}`, `not worth it: ${costs.join(', ')}`));
+  return parts.join(tr(' ; ', '; '));
 }
 
 // ---------------------------------------------------------------- comparaison
@@ -643,7 +692,7 @@ function validateInstallData(cat, errors) {
 }
 
 const langOf = (l) => String(l ?? '').toLowerCase().split(/[-_]/)[0] || null;
-const filesOf = (files, place) => (files ?? []).map((f) => ({ to: f.to, what: f.what, place: f.place ?? place }));
+const filesOf = (files, place) => (files ?? []).map((f) => ({ to: f.to, what: loc(f, 'what'), place: f.place ?? place }));
 
 // Un point de choix : le choix de l'utilisateur s'il est valide, sinon le défaut donné par la première règle qui
 // s'applique (carte graphique, langue) ; la dernière règle, sans condition, sert de repli.
@@ -661,12 +710,12 @@ function resolveChoice(m, c, profile, ctx) {
   const userChoice = valid(user);
   const selected = userChoice ? byOrder(user) : def;
   return {
-    mod: m.id, modName: m.name, id: c.id, label: c.label, question: c.question, pick: c.pick, min,
+    mod: m.id, modName: m.name, id: c.id, label: loc(c, 'label'), question: loc(c, 'question'), pick: c.pick, min,
     demo: m.install.demo === true,
-    options: c.options.map((o) => ({ id: o.id, label: o.label, pitch: o.pitch ?? '', requires: o.requires ?? [], files: filesOf(o.files, 'game'),
+    options: c.options.map((o) => ({ id: o.id, label: loc(o, 'label'), pitch: loc(o, 'pitch') ?? '', requires: o.requires ?? [], files: filesOf(o.files, 'game'),
       selected: selected.includes(o.id), isDefaultOption: def.includes(o.id) })),
     selected, default: def, isDefault: selected.length === def.length && selected.every((x) => def.includes(x)),
-    userChoice, ignored: raw !== undefined && !userChoice, why: rule.why ?? '', rule: rule.if ?? null,
+    userChoice, ignored: raw !== undefined && !userChoice, why: loc(rule, 'why') ?? '', rule: rule.if ?? null,
   };
 }
 
@@ -694,14 +743,18 @@ export function resolveInstall(idx, profile, ctx = {}) {
       const r = resolveChoice(m, c, profile, ctx);
       choices.push(r);
       for (const o of c.options.filter((x) => r.selected.includes(x.id))) {
-        roots.push({ by: `${m.name} : ${o.label}`, requires: o.requires ?? [] });
-        modItems.push({ key: `${id}#${c.id}=${o.id}`, kind: 'option', label: o.label, parentLabel: m.name, parent: id, choice: c.id,
+        roots.push({ by: colon(m.name, loc(o, 'label')), requires: o.requires ?? [] });
+        modItems.push({ key: `${id}#${c.id}=${o.id}`, kind: 'option', label: loc(o, 'label'), parentLabel: m.name, parent: id, choice: c.id,
           nexus_id: null, files: filesOf(o.files, 'game'), filesKnown: true, demo, status });
       }
     }
   }
 
-  if (unknownReq.length) reserves.push(`${unknownReq.join(', ')} : on ne sait pas de quels outils ${unknownReq.length > 1 ? 'ils ont' : 'il a'} besoin (dépendances non renseignées)`);
+  if (unknownReq.length) {
+    const who = unknownReq.join(', '), many = unknownReq.length > 1;
+    reserves.push(tr(`${who} : on ne sait pas de quels outils ${many ? 'ils ont' : 'il a'} besoin (dépendances non renseignées)`,
+      `${who}: we don't know which tools ${many ? 'they need' : 'it needs'} (dependencies not filled in)`));
+  }
 
   // Outils : parcours en profondeur, chaque outil placé après ceux dont il a besoin.
   const deps = new Map(), missing = new Map(), state = new Map(), order = [];
@@ -713,19 +766,23 @@ export function resolveInstall(idx, profile, ctx = {}) {
       missing.set(id, x);
       return;
     }
-    if (!deps.has(id)) deps.set(id, { id, kind: d.kind, label: d.label, place: d.place, nexus_id: d.nexus_id ?? null, nexus_id_note: d.nexus_id_note ?? null,
+    const label = loc(d, 'label');
+    if (!deps.has(id)) deps.set(id, { id, kind: d.kind, label, place: d.place, nexus_id: d.nexus_id ?? null, nexus_id_note: loc(d, 'nexus_id_note') ?? null,
       neededBy: [], status: haveDeps.has(id) ? 'installed' : 'to_install', files: filesOf(d.install?.files, d.place), demo: d.demo === true, filesDemo: d.install?.demo === true });
     const e = deps.get(id);
     if (!e.neededBy.includes(by)) e.neededBy.push(by);
     if (state.get(id) === 'done') return;
-    if (state.get(id) === 'visiting') { reserves.push(`${d.label} et ${by} ont besoin l'un de l'autre (boucle) : ordre d'installation à vérifier`); return; }
+    if (state.get(id) === 'visiting') {
+      reserves.push(tr(`${label} et ${by} ont besoin l'un de l'autre (boucle) : ordre d'installation à vérifier`, `${label} and ${by} need each other (loop): install order to be checked`));
+      return;
+    }
     state.set(id, 'visiting');
-    for (const r of d.requires ?? []) need(r, d.label);
+    for (const r of d.requires ?? []) need(r, label);
     state.set(id, 'done');
     order.push(id);
   };
   for (const r of roots) for (const id of r.requires) need(id, r.by);
-  for (const x of missing.values()) reserves.push(`${x.id} : outil inconnu de la liste, nécessaire pour ${x.neededBy.join(', ')}`);
+  for (const x of missing.values()) reserves.push(tr(`${x.id} : outil inconnu de la liste, nécessaire pour ${x.neededBy.join(', ')}`, `${x.id}: tool not in the list, needed for ${x.neededBy.join(', ')}`));
 
   const depList = order.map((id) => deps.get(id));
   const items = [
@@ -736,8 +793,8 @@ export function resolveInstall(idx, profile, ctx = {}) {
   // Récap par dossier : dossiers du jeu, puis hors du jeu, puis ce qui sera trouvé en ouvrant l'archive.
   const groups = new Map(), detected = [];
   for (const it of items) {
-    const from = it.kind === 'option' ? `${it.parentLabel} : ${it.label}` : it.label;
-    if (it.kind !== 'option' && !it.files.length) { detected.push({ what: 'tout le contenu de l\'archive', from, status: it.status, demo: false }); continue; }
+    const from = it.kind === 'option' ? colon(it.parentLabel, it.label) : it.label;
+    if (it.kind !== 'option' && !it.files.length) { detected.push({ what: tr('tout le contenu de l\'archive', 'everything in the archive'), from, status: it.status, demo: false }); continue; }
     for (const f of it.files) {
       const k = `${f.place}|${f.to}`;
       if (!groups.has(k)) groups.set(k, { folder: f.to, place: f.place, entries: [] });
@@ -761,27 +818,32 @@ export function preparePlan(idx, profile, ctx = {}) {
   ].map((a) => ({ ...a, name: modName(idx, a.mod), version: idx.mods.get(a.mod).release?.version ?? null, versionStatus: versionStatus(idx, a.mod, profile.build) }));
   const fw = new Map(idx.cat.frameworks.map((f) => [f.id, f]));
   const frameworks = [...new Set(profile.selection.flatMap((m) => idx.mods.get(m).requires ?? []))]
-    .map((id) => ({ id, label: fw.get(id)?.label ?? id, neededBy: profile.selection.filter((m) => (idx.mods.get(m).requires ?? []).includes(id)).map((m) => modName(idx, m)) }));
+    .map((id) => ({ id, label: fw.has(id) ? loc(fw.get(id), 'label') : id, neededBy: profile.selection.filter((m) => (idx.mods.get(m).requires ?? []).includes(id)).map((m) => modName(idx, m)) }));
   const pairs = pairsOf(idx, profile.selection);
   const blocking = [];
   const reserves = [];
   for (const m of profile.selection) {
     const v = versionStatus(idx, m, profile.build);
-    if (v === 'unsupported') blocking.push(`${modName(idx, m)} ne marche pas avec la version ${profile.build} du jeu`);
-    if (v === 'unknown') reserves.push(`${modName(idx, m)} : on ne sait pas s'il marche avec la version ${profile.build}`);
-    if (idx.mods.get(m).requires === null || idx.mods.get(m).requires === undefined) reserves.push(`${modName(idx, m)} : on ne sait pas de quels outils il a besoin (dépendances)`);
+    const name = modName(idx, m), build = profile.build;
+    if (v === 'unsupported') blocking.push(notForBuild(name, build));
+    if (v === 'unknown') reserves.push(tr(`${name} : on ne sait pas s'il marche avec la version ${build}`, `${name}: unknown if it works with version ${build}`));
+    if (idx.mods.get(m).requires === null || idx.mods.get(m).requires === undefined)
+      reserves.push(tr(`${name} : on ne sait pas de quels outils il a besoin (dépendances)`, `${name}: we don't know which tools it needs (dependencies)`));
   }
   for (const p of pairs) {
-    if (p.tech === 'confirmed_conflict') blocking.push(`${modName(idx, p.a)} et ${modName(idx, p.b)} se disputent : ils ne marchent pas ensemble`);
+    const a = modName(idx, p.a), b = modName(idx, p.b);
+    if (p.tech === 'confirmed_conflict') blocking.push(clashText(a, b));
     else if (p.tech !== 'tested_compatible' && p.tech !== 'author_declared_compatible')
-      reserves.push(`${modName(idx, p.a)} et ${modName(idx, p.b)} : ${TECH[p.tech].label}`);
+      reserves.push(tr(`${a} et ${b} : ${TECH[p.tech].label}`, `${a} and ${b}: ${TECH[p.tech].label}`));
   }
   const g = groupReserve(idx, profile.selection);
-  if (g && g.status !== 'tested_compatible') reserves.push(`Les ${profile.selection.length} mods ensemble : jamais testés tous ensemble`);
+  const n = profile.selection.length;
+  if (g && g.status !== 'tested_compatible') reserves.push(tr(`Les ${n} mods ensemble : jamais testés tous ensemble`, `The ${n} mods together: never all tested together`));
   return {
     fixture: idx.fixture,
     deployAllowed: false,
-    deployReason: idx.fixture ? 'Données inventées pour la démo : rien ne sera installé.' : 'Version d\'essai : rien ne sera installé.',
+    deployReason: idx.fixture ? tr('Données inventées pour la démo : rien ne sera installé.', 'Made-up sample data: nothing will be installed.')
+      : tr('Version d\'essai : rien ne sera installé.', 'Trial version: nothing will be installed.'),
     build: profile.build,
     actions, frameworks, blocking, reserves,
     install: resolveInstall(idx, profile, ctx),

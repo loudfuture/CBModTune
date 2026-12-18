@@ -7,6 +7,37 @@ Colonnes des tableaux : **Oblig.** = le code lit le champ sans valeur par défau
 « non » = facultatif, avec le comportement indiqué. **Validation** = ce que `validateCatalog()` contrôle réellement ;
 « aucune » signifie que la règle n'est qu'une convention, à respecter à la main.
 
+## Langue : champs `_en` (spec §20 point 37)
+
+L'interface est en anglais par défaut, en français au choix. Chaque texte visible du catalogue est écrit en français
+dans `<champ>` et en anglais dans `<champ>_en`, **clé placée juste après** la clé française :
+`"label": "Gens et gangs", "label_en": "People & gangs"`. Le code lit `loc(obj, 'label')` (`site/js/i18n.js`) :
+`label_en` en anglais s'il existe et n'est pas vide, sinon `label`. Une liste se traduit en liste de même longueur
+(`anchors` → `anchors_en`, 4 chaînes ; une case vide en français reste vide en anglais). Les identifiants, valeurs codées
+et noms propres ne se traduisent pas. Le test `tests/engine-en.test.mjs` vérifie que chaque champ ci-dessous a son `_en`
+non vide, bien placé, sans lettre accentuée française.
+
+| Objet | Champs traduits (`<champ>_en`) |
+|---|---|
+| `domains[]` | `label`, `module`, `intent.label` |
+| `domains[].modes[]` | `name` (`Nice` / `Superb` / `Spectacular`), `label`, `summary`, `mods[].conditional` |
+| `capabilities[]` | `label`, `anchors` (→ `anchors_en`, 4 chaînes) |
+| `mods[]` | `role`, `note`, `study.innovation`, `study.value`, `visual.improves`, `variants[].note`, `install.files[].what` |
+| `mods[].install.choices[]` | `label`, `question`, `options[].label`, `options[].pitch`, `options[].files[].what`, `defaults[].why` |
+| `frameworks[]` | `nexus_id_note`, `install.files[].what` |
+| `tools[]` | `label`, `install.files[].what` |
+| `relations[]` | `reason` |
+| `presets[]` | `description` |
+
+Restent tels quels : `mods[].name`, `frameworks[].label`, `presets[].name`, `variants[].name`, `game.name` (noms
+propres) ; `visual.fps` / `visual.vram` (valeurs codées `nul` / `faible` / `moyen` / `élevé`, que l'interface traduit) ;
+`study.innovation` garde sa valeur française comme clé (couleur de l'étiquette), `innovation_en` sert à l'affichage ;
+`study.source`, `notice`, `study_scale`, `install.note`, `frameworks[].note` (non affichés). Les messages de
+`validateCatalog()` restent en français (ils s'adressent à qui écrit le catalogue).
+
+Le moteur rend ses phrases dans la langue choisie (voir « Règles du moteur ») ; il recopie déjà la version de la langue
+dans ses sorties (`resolveInstall` : `label`, `question`, `pitch`, `why`, `what`, libellés d'outils).
+
 ## Racine
 
 | Clé | Type | Oblig. | Sens | Validation |
@@ -237,6 +268,13 @@ Un preset ne coche rien : il fixe le pool de candidats (`profile.pool` passé à
 retenus de chaque module, jusqu'à stabilité). Les modifications manuelles ultérieures conservent le preset.
 
 ## Règles du moteur (`site/engine/engine.js`)
+
+- Langue : le moteur importe `tr` / `loc` de `site/js/i18n.js` et lit la langue **à chaque appel** (sous Node sans
+  stockage : anglais ; `useLang('fr')` pour les tests). Phrases rendues : `text` / `why` d'`explainMod`, `text` des
+  exclusions et des `blockers`, `blocking` / `reserves` / `deployReason` du plan, `reserves` et libellés de
+  `resolveInstall`, `fmtScore(null)`, `scoreWord`, `levelLabel`, `levelTerm`, `capLabel` / `capLower`, et les tables
+  `LEVEL_LABELS`, `LEVEL_TERMS`, `EXPOSURE_LABELS`, `TECH[x].label|term`, `RELATION_KINDS[x].label|term` (getters).
+  Les identifiants (`decision: 'retenu'`, `'redondant'`…, `type`, `tone`, `fit`) ne changent jamais.
 
 - Niveau effectif d'une capacité = max(vanilla, niveaux connus), **sans addition**. Une contribution inconnue → fourchette [bas, 3].
   Un ajout et un retrait simultanés → composition inconnue. Les variantes actives remplacent les claims du mod.

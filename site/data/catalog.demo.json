@@ -18,17 +18,20 @@
       "place": "game",
       "nexus_id": 107,
       "nexus_id_note": "à vérifier par l'utilisateur",
+      "nexus_id_note_en": "to be checked by the user",
       "requires": [],
       "install": {
         "demo": true,
         "files": [
           {
             "to": "bin/x64",
-            "what": "version.dll et global.ini (ce qui lance CET avec le jeu)"
+            "what": "version.dll et global.ini (ce qui lance CET avec le jeu)",
+            "what_en": "version.dll and global.ini (what starts CET with the game)"
           },
           {
             "to": "bin/x64/plugins/cyber_engine_tweaks",
-            "what": "Cyber Engine Tweaks et sa console"
+            "what": "Cyber Engine Tweaks et sa console",
+            "what_en": "Cyber Engine Tweaks and its console"
           }
         ]
       }
@@ -39,17 +42,20 @@
       "place": "game",
       "nexus_id": 2380,
       "nexus_id_note": "à vérifier par l'utilisateur",
+      "nexus_id_note_en": "to be checked by the user",
       "requires": [],
       "install": {
         "demo": true,
         "files": [
           {
             "to": "bin/x64",
-            "what": "winmm.dll (ce qui lance RED4ext avec le jeu)"
+            "what": "winmm.dll (ce qui lance RED4ext avec le jeu)",
+            "what_en": "winmm.dll (what starts RED4ext with the game)"
           },
           {
             "to": "red4ext",
-            "what": "RED4ext.dll"
+            "what": "RED4ext.dll",
+            "what_en": "RED4ext.dll"
           }
         ]
       }
@@ -60,13 +66,15 @@
       "place": "game",
       "nexus_id": 1511,
       "nexus_id_note": "à vérifier par l'utilisateur",
+      "nexus_id_note_en": "to be checked by the user",
       "requires": [],
       "install": {
         "demo": true,
         "files": [
           {
             "to": "engine/tools",
-            "what": "scc.exe (transforme les scripts des mods pour le jeu)"
+            "what": "scc.exe (transforme les scripts des mods pour le jeu)",
+            "what_en": "scc.exe (compiles mod scripts for the game)"
           }
         ]
       }
@@ -77,6 +85,7 @@
       "place": "game",
       "nexus_id": 4198,
       "nexus_id_note": "à vérifier par l'utilisateur",
+      "nexus_id_note_en": "to be checked by the user",
       "requires": [
         "red4ext"
       ],
@@ -85,7 +94,8 @@
         "files": [
           {
             "to": "red4ext/plugins/ArchiveXL",
-            "what": "ArchiveXL.dll"
+            "what": "ArchiveXL.dll",
+            "what_en": "ArchiveXL.dll"
           }
         ]
       }
@@ -96,6 +106,7 @@
       "place": "game",
       "nexus_id": 4197,
       "nexus_id_note": "à vérifier par l'utilisateur",
+      "nexus_id_note_en": "to be checked by the user",
       "requires": [
         "red4ext"
       ],
@@ -104,7 +115,8 @@
         "files": [
           {
             "to": "red4ext/plugins/TweakXL",
-            "what": "TweakXL.dll"
+            "what": "TweakXL.dll",
+            "what_en": "TweakXL.dll"
           }
         ]
       }
@@ -115,6 +127,7 @@
       "place": "game",
       "nexus_id": 7780,
       "nexus_id_note": "à vérifier par l'utilisateur",
+      "nexus_id_note_en": "to be checked by the user",
       "requires": [
         "red4ext"
       ],
@@ -123,7 +136,8 @@
         "files": [
           {
             "to": "red4ext/plugins/Codeware",
-            "what": "Codeware.dll"
+            "what": "Codeware.dll",
+            "what_en": "Codeware.dll"
           }
         ]
       }
@@ -133,6 +147,7 @@
     {
       "id": "aic-local-llm",
       "label": "Moteur d'IA sur ton PC",
+      "label_en": "AI engine on your PC",
       "place": "outside",
       "nexus_id": null,
       "demo": true,
@@ -142,11 +157,13 @@
         "files": [
           {
             "to": "%LOCALAPPDATA%\\CBModTune\\tools\\ia-locale",
-            "what": "le programme qui fait tourner l'IA sur ton PC"
+            "what": "le programme qui fait tourner l'IA sur ton PC",
+            "what_en": "the program that runs the AI on your PC"
           },
           {
             "to": "%LOCALAPPDATA%\\CBModTune\\tools\\ia-locale\\modeles",
-            "what": "le modèle d'IA (un gros fichier de plusieurs Go)"
+            "what": "le modèle d'IA (un gros fichier de plusieurs Go)",
+            "what_en": "the AI model (one big file, several GB)"
           }
         ]
       }
@@ -154,6 +171,7 @@
     {
       "id": "omni-voices-engine",
       "label": "Moteur de voix Omni Voices",
+      "label_en": "Omni Voices voice engine",
       "place": "outside",
       "nexus_id": null,
       "demo": true,
@@ -163,7 +181,8 @@
         "files": [
           {
             "to": "%LOCALAPPDATA%\\CBModTune\\tools\\omni-voices",
-            "what": "le moteur de voix et ses voix de base"
+            "what": "le moteur de voix et ses voix de base",
+            "what_en": "the voice engine and its base voices"
           }
         ]
       }
@@ -173,9 +192,12 @@
     {
       "id": "population",
       "label": "Gens et gangs",
+      "label_en": "People & gangs",
       "module": "Une ville pleine de vie",
+      "module_en": "A city full of life",
       "intent": {
         "label": "Plus de gangs et plus de passants dans les rues",
+        "label_en": "More gangs and more people on the streets",
         "caps": [
           {
             "cap": "population.gangs.motorized",
@@ -203,9 +225,12 @@
     {
       "id": "relations",
       "label": "Personnages",
+      "label_en": "Characters",
       "module": "Parler avec les personnages",
+      "module_en": "Talk with characters",
       "intent": {
         "label": "Plus d'échanges avec les personnages : parler, se souvenir, être accompagné",
+        "label_en": "More interaction with characters: talking, remembering, company",
         "caps": [
           {
             "cap": "relations.dialogue.generative",
@@ -238,9 +263,12 @@
     {
       "id": "factions",
       "label": "Groupes rivaux",
+      "label_en": "Rival factions",
       "module": "Des groupes rivaux (factions) qui n'oublient pas",
+      "module_en": "Rival factions that don't forget",
       "intent": {
         "label": "Ce qu'on fait contre un groupe compte pour longtemps",
+        "label_en": "What you do against a faction counts for a long time",
         "caps": [
           {
             "cap": "factions.persistence",
@@ -273,9 +301,12 @@
     {
       "id": "graphismes",
       "label": "Graphismes",
+      "label_en": "Graphics",
       "module": "Graphismes",
+      "module_en": "Graphics",
       "intent": {
         "label": "L'image la plus réaliste possible à l'œil, sans deux mods qui font la même chose",
+        "label_en": "The most realistic image to the eye, with no two mods doing the same job",
         "caps": [
           {
             "cap": "graphics.ambiance",
@@ -344,9 +375,12 @@
         {
           "id": "essential",
           "name": "Beau",
+          "name_en": "Nice",
           "gpu": "normal",
           "label": "Carte graphique normale",
+          "label_en": "Normal graphics card",
           "summary": "Change beaucoup l'image, sans exiger la lumière calculée comme en vrai (path tracing).",
+          "summary_en": "Big change to the image, without requiring realistic lighting (path tracing).",
           "mods": [
             {
               "mod": "nexus:cyberpunk2077:12490"
@@ -363,9 +397,12 @@
         {
           "id": "premium",
           "name": "Superbe",
+          "name_en": "Superb",
           "gpu": "premium",
           "label": "Carte graphique puissante",
+          "label_en": "Powerful graphics card",
           "summary": "Change l'image en profondeur, avec la lumière calculée comme en vrai (path tracing).",
+          "summary_en": "Deep change to the image, with realistic lighting (path tracing).",
           "mods": [
             {
               "mod": "nexus:cyberpunk2077:12490"
@@ -396,9 +433,12 @@
         {
           "id": "full",
           "name": "Spectaculaire",
+          "name_en": "Spectacular",
           "gpu": "premium",
           "label": "Carte graphique puissante",
+          "label_en": "Powerful graphics card",
           "summary": "Superbe, plus les petites finitions utiles.",
+          "summary_en": "Superb, plus the useful finishing touches.",
           "mods": [
             {
               "mod": "nexus:cyberpunk2077:12490",
@@ -427,7 +467,8 @@
             },
             {
               "mod": "nexus:cyberpunk2077:33943",
-              "conditional": "seulement s'il ne corrige pas les mêmes choses qu'Ultra Plus X (à vérifier)"
+              "conditional": "seulement s'il ne corrige pas les mêmes choses qu'Ultra Plus X (à vérifier)",
+              "conditional_en": "only if it doesn't fix the same things as Ultra Plus X (to be checked)"
             },
             {
               "mod": "nexus:cyberpunk2077:13483"
@@ -442,9 +483,12 @@
     {
       "id": "evenements",
       "label": "Surprises",
+      "label_en": "Surprises",
       "module": "Surprises dans la rue",
+      "module_en": "Surprises in the street",
       "intent": {
         "label": "Des surprises dans la rue, jamais les mêmes",
+        "label_en": "Surprises in the street, never the same twice",
         "caps": [
           {
             "cap": "events.emergent",
@@ -457,9 +501,12 @@
     {
       "id": "criminalite",
       "label": "Crimes et police",
+      "label_en": "Crime & police",
       "module": "Crimes et police",
+      "module_en": "Crime & police",
       "intent": {
         "label": "Quand le joueur commet un crime, il y a de vraies suites",
+        "label_en": "When you commit a crime, there are real consequences",
         "caps": [
           {
             "cap": "crime.police",
@@ -482,9 +529,12 @@
     {
       "id": "carriere",
       "label": "Métier",
+      "label_en": "Career",
       "module": "Métier et missions",
+      "module_en": "Career & missions",
       "intent": {
         "label": "Des missions qui reviennent, et un métier où l'on monte en grade",
+        "label_en": "Missions that keep coming, and a job where you climb the ranks",
         "caps": [
           {
             "cap": "career.contracts",
@@ -517,9 +567,12 @@
     {
       "id": "combat",
       "label": "Combat",
+      "label_en": "Combat",
       "module": "Combat",
+      "module_en": "Combat",
       "intent": {
         "label": "Des combats plus variés, où il faut réfléchir",
+        "label_en": "More varied fights where you have to think",
         "caps": [
           {
             "cap": "combat.ai",
@@ -557,9 +610,12 @@
     {
       "id": "camera",
       "label": "Caméra",
+      "label_en": "Camera",
       "module": "Voir son personnage de dos (troisième personne)",
+      "module_en": "See your character from behind (third person)",
       "intent": {
         "label": "Jouer en voyant son personnage de dos, à pied et en combat",
+        "label_en": "Play seeing your character from behind, on foot and in combat",
         "caps": [
           {
             "cap": "camera.thirdperson",
@@ -572,9 +628,12 @@
     {
       "id": "survie",
       "label": "Survie",
+      "label_en": "Survival",
       "module": "Survie",
+      "module_en": "Survival",
       "intent": {
         "label": "Manger, boire et dormir comptent chaque jour",
+        "label_en": "Eating, drinking and sleeping matter every day",
         "caps": [
           {
             "cap": "survival.needs",
@@ -592,9 +651,12 @@
     {
       "id": "mobilite",
       "label": "Véhicules",
+      "label_en": "Vehicles",
       "module": "Se déplacer",
+      "module_en": "Getting around",
       "intent": {
         "label": "Des véhicules plus réalistes, et plus de façons de se déplacer",
+        "label_en": "More realistic vehicles, and more ways to get around",
         "caps": [
           {
             "cap": "mobility.simulation",
@@ -612,9 +674,12 @@
     {
       "id": "economie",
       "label": "Argent",
+      "label_en": "Money",
       "module": "Argent",
+      "module_en": "Money",
       "intent": {
         "label": "D'autres façons de gagner de l'argent",
+        "label_en": "Other ways to make money",
         "caps": [
           {
             "cap": "economy.market",
@@ -631,12 +696,19 @@
       "domain": "population",
       "parent": "population.gangs",
       "label": "Gangs en voiture",
+      "label_en": "Gangs in cars",
       "vanilla": 1,
       "anchors": [
         "Aucun gang en voiture",
         "Un gang en voiture passe de temps en temps",
         "Des gangs en voiture font des rondes",
         "Les gangs en voiture tiennent leur quartier"
+      ],
+      "anchors_en": [
+        "No gangs in cars",
+        "A gang car drives by now and then",
+        "Gang cars patrol the streets",
+        "Gang cars hold their turf"
       ]
     },
     {
@@ -644,12 +716,19 @@
       "domain": "population",
       "parent": "population.gangs",
       "label": "Gangs à pied",
+      "label_en": "Gangs on foot",
       "vanilla": 1,
       "anchors": [
         "Aucun gang à pied",
         "Des gangsters qui restent toujours au même endroit",
         "Des gangsters qui se déplacent en groupe",
         "Les gangsters occupent vraiment leurs quartiers"
+      ],
+      "anchors_en": [
+        "No gangs on foot",
+        "Gangsters who always stay in the same spot",
+        "Gangsters who move around in groups",
+        "Gangsters truly occupy their turf"
       ]
     },
     {
@@ -657,12 +736,19 @@
       "domain": "population",
       "parent": null,
       "label": "Combats entre gangs",
+      "label_en": "Gang fights",
       "vanilla": 1,
       "anchors": [
         "Jamais de combat entre gangs",
         "Seulement des combats prévus à l'avance (scriptés)",
         "Des combats qui éclatent tout seuls",
         "Des combats qui éclatent tout seuls et deviennent de plus en plus gros"
+      ],
+      "anchors_en": [
+        "Never any gang fights",
+        "Only planned (scripted) fights",
+        "Fights that break out on their own",
+        "Fights that break out on their own and keep getting bigger"
       ]
     },
     {
@@ -670,12 +756,19 @@
       "domain": "population",
       "parent": null,
       "label": "Ce que font les passants",
+      "label_en": "What people on the street do",
       "vanilla": 1,
       "anchors": [
         "Les passants ne font rien",
         "Les passants réagissent un peu",
         "Les passants ont leurs habitudes",
         "Les passants ont une vraie vie entre eux"
+      ],
+      "anchors_en": [
+        "People on the street do nothing",
+        "People on the street react a little",
+        "People on the street have routines",
+        "People on the street have real lives together"
       ]
     },
     {
@@ -683,12 +776,19 @@
       "domain": "evenements",
       "parent": null,
       "label": "Surprises dans la rue",
+      "label_en": "Surprises in the street",
       "vanilla": 1,
       "anchors": [
         "Aucune surprise",
         "Quelques surprises, souvent les mêmes",
         "Des surprises variées",
         "Des surprises variées qui s'enchaînent"
+      ],
+      "anchors_en": [
+        "No surprises",
+        "A few surprises, often the same ones",
+        "Varied surprises",
+        "Varied surprises, one after another"
       ]
     },
     {
@@ -696,12 +796,19 @@
       "domain": "combat",
       "parent": null,
       "label": "Renforts pour les ennemis",
+      "label_en": "Enemy reinforcements",
       "vanilla": 1,
       "anchors": [
         "Personne ne vient aider les ennemis",
         "Toujours les mêmes renforts",
         "Des renforts qui dépendent de la situation",
         "Plus le combat dure, plus il arrive de renforts"
+      ],
+      "anchors_en": [
+        "Nobody comes to help enemies",
+        "Always the same reinforcements",
+        "Reinforcements that depend on the situation",
+        "The longer the fight, the more reinforcements arrive"
       ]
     },
     {
@@ -709,12 +816,19 @@
       "domain": "relations",
       "parent": null,
       "label": "Dialogues inventés par une IA",
+      "label_en": "AI-generated dialogue",
       "vanilla": 0,
       "anchors": [
         "Pas de dialogue inventé",
         "Des réponses courtes",
         "On peut parler librement",
         "On parle librement, et le personnage tient compte de la situation"
+      ],
+      "anchors_en": [
+        "No generated dialogue",
+        "Short replies",
+        "You can talk freely",
+        "You talk freely, and the character takes the situation into account"
       ]
     },
     {
@@ -722,12 +836,19 @@
       "domain": "relations",
       "parent": null,
       "label": "Souvenirs des personnages",
+      "label_en": "Character memory",
       "vanilla": 1,
       "anchors": [
         "Les personnages oublient tout",
         "Ils retiennent seulement quelques choses prévues à l'avance",
         "Ils se souviennent de ce qui s'est passé",
         "Ils se souviennent de tout en détail, et ça change avec le temps"
+      ],
+      "anchors_en": [
+        "Characters forget everything",
+        "They only remember a few preset things",
+        "They remember what happened",
+        "They remember everything in detail, and it changes over time"
       ]
     },
     {
@@ -735,12 +856,19 @@
       "domain": "relations",
       "parent": null,
       "label": "Compagnons qui suivent le joueur",
+      "label_en": "Companions who follow you",
       "vanilla": 0,
       "anchors": [
         "Aucun compagnon",
         "Ils suivent le joueur, sans plus",
         "Ils aident et agissent",
         "Ils décident seuls quoi faire"
+      ],
+      "anchors_en": [
+        "No companions",
+        "They follow you, nothing more",
+        "They help and take action",
+        "They decide on their own what to do"
       ]
     },
     {
@@ -748,12 +876,19 @@
       "domain": "relations",
       "parent": "relations.companions.physical",
       "label": "Parler avec un compagnon",
+      "label_en": "Talking with a companion",
       "vanilla": 0,
       "anchors": [
         "On ne peut pas lui parler",
         "Toujours les mêmes phrases",
         "Il parle de ce qui se passe autour",
         "On discute librement de ce qui se passe autour"
+      ],
+      "anchors_en": [
+        "You can't talk to them",
+        "Always the same lines",
+        "They talk about what's going on around them",
+        "You chat freely about what's going on around you"
       ]
     },
     {
@@ -761,12 +896,19 @@
       "domain": "relations",
       "parent": null,
       "label": "Messages et appels",
+      "label_en": "Messages & calls",
       "vanilla": 1,
       "anchors": [
         "Aucun message ni appel",
         "Seulement des messages prévus à l'avance",
         "Des messages qui arrivent sans prévenir",
         "Des messages qui arrivent sans prévenir, et la discussion continue ensuite"
+      ],
+      "anchors_en": [
+        "No messages or calls",
+        "Only preset messages",
+        "Messages that arrive out of the blue",
+        "Messages that arrive out of the blue, and the conversation goes on afterward"
       ]
     },
     {
@@ -774,12 +916,19 @@
       "domain": "factions",
       "parent": null,
       "label": "Pertes des groupes qui comptent",
+      "label_en": "Faction losses that count",
       "vanilla": 0,
       "anchors": [
         "Le jeu ne compte pas les pertes",
         "Les pertes comptent dans un seul endroit",
         "Le jeu se souvient des pertes",
         "Le jeu compte les membres de chaque groupe dans toute la ville"
+      ],
+      "anchors_en": [
+        "The game doesn't count losses",
+        "Losses count in one place only",
+        "The game remembers losses",
+        "The game counts each faction's members across the whole city"
       ]
     },
     {
@@ -787,12 +936,19 @@
       "domain": "factions",
       "parent": "factions.persistence",
       "label": "Faire disparaître un groupe",
+      "label_en": "Wiping out a faction",
       "vanilla": 0,
       "anchors": [
         "Impossible",
         "Pour la forme seulement",
         "Le groupe recule petit à petit",
         "Le groupe disparaît vraiment, et ça se voit"
+      ],
+      "anchors_en": [
+        "Impossible",
+        "For show only",
+        "The faction falls back little by little",
+        "The faction truly disappears, and you can see it"
       ]
     },
     {
@@ -800,12 +956,19 @@
       "domain": "factions",
       "parent": null,
       "label": "Ennemis personnels",
+      "label_en": "Personal enemies",
       "vanilla": 0,
       "anchors": [
         "Pas d'ennemi personnel",
         "Un ennemi personnel de temps en temps",
         "Des ennemis personnels qui reviennent",
         "Des ennemis qui se souviennent de ce qu'on leur a fait"
+      ],
+      "anchors_en": [
+        "No personal enemies",
+        "A personal enemy now and then",
+        "Personal enemies who come back",
+        "Enemies who remember what you did to them"
       ]
     },
     {
@@ -813,12 +976,19 @@
       "domain": "factions",
       "parent": null,
       "label": "Réputation auprès des groupes",
+      "label_en": "Reputation with factions",
       "vanilla": 1,
       "anchors": [
         "Pas de réputation",
         "Une simple jauge",
         "Chaque groupe réagit à sa façon",
         "La réputation change le monde autour"
+      ],
+      "anchors_en": [
+        "No reputation",
+        "A simple meter",
+        "Each faction reacts in its own way",
+        "Reputation changes the world around you"
       ]
     },
     {
@@ -826,12 +996,19 @@
       "domain": "factions",
       "parent": null,
       "label": "Voir qui est dans quel groupe",
+      "label_en": "Seeing who belongs to which faction",
       "vanilla": 1,
       "anchors": [
         "On ne peut pas le voir",
         "On le voit seulement aux vêtements",
         "On voit aussi le territoire de chaque groupe",
         "Le joueur peut faire partie d'un groupe"
+      ],
+      "anchors_en": [
+        "You can't see it",
+        "You can only tell by their clothes",
+        "You can also see each faction's territory",
+        "You can join a faction"
       ]
     },
     {
@@ -839,12 +1016,19 @@
       "domain": "criminalite",
       "parent": null,
       "label": "Être reconnu après un crime",
+      "label_en": "Being recognized after a crime",
       "vanilla": 1,
       "anchors": [
         "Personne ne reconnaît le joueur",
         "Reconnu sur le moment, puis vite oublié",
         "Des témoins préviennent la police",
         "On se souvient longtemps de qui est le joueur"
+      ],
+      "anchors_en": [
+        "Nobody recognizes you",
+        "Recognized on the spot, then quickly forgotten",
+        "Witnesses call the police",
+        "People remember who you are for a long time"
       ]
     },
     {
@@ -852,12 +1036,19 @@
       "domain": "criminalite",
       "parent": null,
       "label": "Recherches de la police",
+      "label_en": "Police searches",
       "vanilla": 1,
       "anchors": [
         "La police ne cherche pas",
         "Une courte poursuite",
         "La police s'organise pour chercher",
         "La police continue de chercher longtemps"
+      ],
+      "anchors_en": [
+        "The police don't search",
+        "A short chase",
+        "The police organize a search",
+        "The police keep searching for a long time"
       ]
     },
     {
@@ -865,12 +1056,19 @@
       "domain": "criminalite",
       "parent": null,
       "label": "Punitions qui durent",
+      "label_en": "Lasting punishments",
       "vanilla": 0,
       "anchors": [
         "Aucune punition",
         "Une amende, et c'est fini",
         "La réputation baisse et certains endroits se ferment",
         "Les punitions durent longtemps"
+      ],
+      "anchors_en": [
+        "No punishment",
+        "A fine, and that's it",
+        "Your reputation drops and some places close to you",
+        "Punishments last a long time"
       ]
     },
     {
@@ -878,12 +1076,19 @@
       "domain": "carriere",
       "parent": null,
       "label": "Missions qui se renouvellent",
+      "label_en": "Missions that keep coming",
       "vanilla": 1,
       "anchors": [
         "Aucune mission",
         "Un nombre limité de missions",
         "De nouvelles missions reviennent",
         "Des missions créées automatiquement, toutes différentes"
+      ],
+      "anchors_en": [
+        "No missions",
+        "A limited number of missions",
+        "New missions keep coming back",
+        "Automatically generated missions, all different"
       ]
     },
     {
@@ -891,12 +1096,19 @@
       "domain": "carriere",
       "parent": null,
       "label": "Monter en grade au travail",
+      "label_en": "Climbing the ranks at work",
       "vanilla": 0,
       "anchors": [
         "Pas de progression",
         "Quelques étapes simples",
         "Des grades qui débloquent des choses",
         "Une vraie carrière, du début à la fin"
+      ],
+      "anchors_en": [
+        "No progression",
+        "A few simple steps",
+        "Ranks that unlock things",
+        "A real career, from start to finish"
       ]
     },
     {
@@ -904,12 +1116,19 @@
       "domain": "carriere",
       "parent": null,
       "label": "Chasse aux primes",
+      "label_en": "Bounty hunting",
       "vanilla": 0,
       "anchors": [
         "Pas de chasse aux primes",
         "Une cible à attraper de temps en temps",
         "Des cibles à attraper régulièrement",
         "Un vrai métier de chasseur de primes"
+      ],
+      "anchors_en": [
+        "No bounty hunting",
+        "A target to catch now and then",
+        "Targets to catch regularly",
+        "A real bounty hunter job"
       ]
     },
     {
@@ -917,12 +1136,19 @@
       "domain": "carriere",
       "parent": null,
       "label": "Voler des voitures",
+      "label_en": "Stealing cars",
       "vanilla": 0,
       "anchors": [
         "Pas de vol de voitures",
         "Un vol de voiture tout simple",
         "Une activité à part entière",
         "Un vrai métier, avec des outils et des risques"
+      ],
+      "anchors_en": [
+        "No car theft",
+        "Simple car theft",
+        "A full-fledged activity",
+        "A real job, with tools and risks"
       ]
     },
     {
@@ -930,12 +1156,19 @@
       "domain": "combat",
       "parent": null,
       "label": "Intelligence des ennemis",
+      "label_en": "Enemy AI",
       "vanilla": 1,
       "anchors": [
         "Les ennemis ne bougent pas",
         "Les ennemis sont simples",
         "Les ennemis ont plusieurs tactiques",
         "Les ennemis s'adaptent au joueur"
+      ],
+      "anchors_en": [
+        "Enemies don't move",
+        "Enemies are simple",
+        "Enemies have several tactics",
+        "Enemies adapt to you"
       ]
     },
     {
@@ -943,12 +1176,19 @@
       "domain": "combat",
       "parent": null,
       "label": "Bonus d'origine et de groupe",
+      "label_en": "Origin & faction bonuses",
       "vanilla": 0,
       "anchors": [
         "Aucun bonus",
         "Petits bonus pour la forme",
         "Des bonus qui changent les choses",
         "Des styles de personnage complets"
+      ],
+      "anchors_en": [
+        "No bonuses",
+        "Small bonuses for show",
+        "Bonuses that change things",
+        "Complete character builds"
       ]
     },
     {
@@ -956,12 +1196,19 @@
       "domain": "graphismes",
       "parent": null,
       "label": "Lumière et ambiance",
+      "label_en": "Lighting & atmosphere",
       "vanilla": 1,
       "anchors": [
         "Pas d'ambiance",
         "Lumière grise et fade",
         "Lumière juste partout",
         "Lumière belle comme au cinéma"
+      ],
+      "anchors_en": [
+        "No atmosphere",
+        "Gray, dull lighting",
+        "Accurate lighting everywhere",
+        "Cinematic lighting"
       ]
     },
     {
@@ -969,12 +1216,19 @@
       "domain": "graphismes",
       "parent": null,
       "label": "Couleurs de l'image",
+      "label_en": "Image colors",
       "vanilla": 1,
       "anchors": [
         "Couleurs pâles",
         "Couleurs normales",
         "Couleurs bien réglées (étalonnage)",
         "Couleurs naturelles, avec plein de nuances"
+      ],
+      "anchors_en": [
+        "Washed-out colors",
+        "Normal colors",
+        "Well-tuned colors (color grading)",
+        "Natural colors, full of nuance"
       ]
     },
     {
@@ -982,12 +1236,19 @@
       "domain": "graphismes",
       "parent": null,
       "label": "Météo",
+      "label_en": "Weather",
       "vanilla": 1,
       "anchors": [
         "Toujours le même temps",
         "Le temps change un peu",
         "Le temps change souvent",
         "Une météo riche, comme en vrai"
+      ],
+      "anchors_en": [
+        "Always the same weather",
+        "The weather changes a little",
+        "The weather changes often",
+        "Rich weather, like the real thing"
       ]
     },
     {
@@ -995,12 +1256,19 @@
       "domain": "graphismes",
       "parent": null,
       "label": "Lumière calculée comme en vrai",
+      "label_en": "Realistic lighting",
       "vanilla": 2,
       "anchors": [
         "Pas de lumière réaliste",
         "Lumière à peu près juste",
         "Lumière calculée comme en vrai (path tracing)",
         "Lumière calculée comme en vrai (path tracing), avec ses défauts corrigés"
+      ],
+      "anchors_en": [
+        "No realistic lighting",
+        "Roughly accurate lighting",
+        "Realistic lighting (path tracing)",
+        "Realistic lighting (path tracing), with its flaws fixed"
       ]
     },
     {
@@ -1008,12 +1276,19 @@
       "domain": "graphismes",
       "parent": null,
       "label": "Lampes, néons et phares",
+      "label_en": "Lamps, neons & headlights",
       "vanilla": 1,
       "anchors": [
         "Lumières toutes plates",
         "Lumières toutes pareilles",
         "Lumières refaites avec soin",
         "Lumières comme en vrai"
+      ],
+      "anchors_en": [
+        "Completely flat lights",
+        "All lights look the same",
+        "Carefully redone lights",
+        "True-to-life lights"
       ]
     },
     {
@@ -1021,12 +1296,19 @@
       "domain": "graphismes",
       "parent": null,
       "label": "Reflets et ombres",
+      "label_en": "Reflections & shadows",
       "vanilla": 2,
       "anchors": [
         "Pas de reflets ni d'ombres",
         "Reflets et ombres à peu près justes",
         "Reflets et ombres corrects",
         "Reflets et ombres très précis"
+      ],
+      "anchors_en": [
+        "No reflections or shadows",
+        "Roughly accurate reflections and shadows",
+        "Correct reflections and shadows",
+        "Very precise reflections and shadows"
       ]
     },
     {
@@ -1034,12 +1316,19 @@
       "domain": "graphismes",
       "parent": null,
       "label": "Netteté des surfaces (textures)",
+      "label_en": "Surface sharpness (textures)",
       "vanilla": 1,
       "anchors": [
         "Surfaces floues",
         "Surfaces normales",
         "Surfaces nettes (haute définition)",
         "Surfaces très nettes (très haute définition)"
+      ],
+      "anchors_en": [
+        "Blurry surfaces",
+        "Normal surfaces",
+        "Sharp surfaces (high definition)",
+        "Very sharp surfaces (ultra high definition)"
       ]
     },
     {
@@ -1047,12 +1336,19 @@
       "domain": "graphismes",
       "parent": null,
       "label": "Aspect des matériaux",
+      "label_en": "Material look",
       "vanilla": 1,
       "anchors": [
         "Matériaux tout plats",
         "Matériaux normaux",
         "Matériaux détaillés",
         "Matériaux comme en vrai (4K)"
+      ],
+      "anchors_en": [
+        "Flat materials",
+        "Normal materials",
+        "Detailed materials",
+        "True-to-life materials (4K)"
       ]
     },
     {
@@ -1060,12 +1356,19 @@
       "domain": "graphismes",
       "parent": null,
       "label": "Netteté au loin",
+      "label_en": "Distant detail",
       "vanilla": 1,
       "anchors": [
         "On ne voit pas loin",
         "On voit à une distance normale",
         "On voit plus loin",
         "On voit très loin, et c'est net"
+      ],
+      "anchors_en": [
+        "You can't see far",
+        "You see a normal distance",
+        "You see farther",
+        "You see very far, and it's sharp"
       ]
     },
     {
@@ -1073,12 +1376,19 @@
       "domain": "graphismes",
       "parent": null,
       "label": "Finesse du dessin (shaders)",
+      "label_en": "Rendering quality (shaders)",
       "vanilla": 2,
       "anchors": [
         "Dessin grossier",
         "Dessin normal",
         "Dessin correct",
         "Dessin corrigé, défauts réparés"
+      ],
+      "anchors_en": [
+        "Rough rendering",
+        "Normal rendering",
+        "Decent rendering",
+        "Fixed rendering, flaws repaired"
       ]
     },
     {
@@ -1086,12 +1396,19 @@
       "domain": "graphismes",
       "parent": null,
       "label": "Pluie et ronds dans l'eau",
+      "label_en": "Rain & ripples",
       "vanilla": 1,
       "anchors": [
         "Pas de pluie",
         "Pluie simple",
         "Pluie refaite avec soin",
         "Pluie comme en vrai"
+      ],
+      "anchors_en": [
+        "No rain",
+        "Simple rain",
+        "Carefully redone rain",
+        "True-to-life rain"
       ]
     },
     {
@@ -1099,12 +1416,19 @@
       "domain": "graphismes",
       "parent": null,
       "label": "Vitres et verre",
+      "label_en": "Windows & glass",
       "vanilla": 1,
       "anchors": [
         "On ne voit pas à travers",
         "On voit flou à travers",
         "On voit net à travers",
         "Très net, on peut même lire à travers"
+      ],
+      "anchors_en": [
+        "You can't see through",
+        "You see through blurry",
+        "You see through clearly",
+        "Crystal clear, you can even read through it"
       ]
     },
     {
@@ -1112,12 +1436,19 @@
       "domain": "survie",
       "parent": null,
       "label": "Besoins vitaux (manger, boire…)",
+      "label_en": "Vital needs (eating, drinking…)",
       "vanilla": 0,
       "anchors": [
         "Aucun besoin",
         "Des besoins pour la forme",
         "Des besoins à surveiller",
         "Des besoins qui changent tout"
+      ],
+      "anchors_en": [
+        "No needs",
+        "Needs for show",
+        "Needs to keep an eye on",
+        "Needs that change everything"
       ]
     },
     {
@@ -1125,12 +1456,19 @@
       "domain": "survie",
       "parent": null,
       "label": "Fatigue et sommeil",
+      "label_en": "Fatigue & sleep",
       "vanilla": 0,
       "anchors": [
         "Jamais fatigué",
         "Fatigue pour la forme",
         "Il faut dormir de temps en temps",
         "La fatigue change tout"
+      ],
+      "anchors_en": [
+        "Never tired",
+        "Fatigue for show",
+        "You need to sleep now and then",
+        "Fatigue changes everything"
       ]
     },
     {
@@ -1138,12 +1476,19 @@
       "domain": "mobilite",
       "parent": null,
       "label": "Réalisme des véhicules",
+      "label_en": "Vehicle realism",
       "vanilla": 1,
       "anchors": [
         "Pas de réalisme",
         "Conduite simple, comme un jeu d'arcade",
         "Il faut de l'essence, et le véhicule s'use",
         "Véhicule réaliste en tout"
+      ],
+      "anchors_en": [
+        "No realism",
+        "Simple, arcade-style driving",
+        "Vehicles need fuel and wear out",
+        "Fully realistic vehicles"
       ]
     },
     {
@@ -1151,12 +1496,19 @@
       "domain": "mobilite",
       "parent": null,
       "label": "Véhicules volants",
+      "label_en": "Flying vehicles",
       "vanilla": 0,
       "anchors": [
         "Pas de véhicule volant",
         "Ils volent seulement dans des scènes prévues",
         "On peut les piloter",
         "On les pilote partout, et ils font partie de la ville"
+      ],
+      "anchors_en": [
+        "No flying vehicles",
+        "They only fly in scripted scenes",
+        "You can fly them",
+        "You fly them anywhere, and they're part of the city"
       ]
     },
     {
@@ -1164,12 +1516,19 @@
       "domain": "economie",
       "parent": null,
       "label": "Gagner de l'argent en bourse",
+      "label_en": "Making money on the stock market",
       "vanilla": 0,
       "anchors": [
         "Pas de bourse",
         "Une bourse pour la forme",
         "On peut jouer en bourse",
         "Les prix changent selon ce qui arrive"
+      ],
+      "anchors_en": [
+        "No stock market",
+        "A stock market for show",
+        "You can trade stocks",
+        "Prices change with what happens"
       ]
     },
     {
@@ -1177,12 +1536,19 @@
       "domain": "camera",
       "parent": null,
       "label": "Vue de dos (troisième personne)",
+      "label_en": "Rear view (third person)",
       "vanilla": 0,
       "anchors": [
         "Seulement en voiture",
         "Vue de dos simple",
         "Vue de dos à pied et en combat",
         "Vue de dos partout, très soignée"
+      ],
+      "anchors_en": [
+        "Only in cars",
+        "Basic rear view",
+        "Rear view on foot and in combat",
+        "Rear view everywhere, very polished"
       ]
     },
     {
@@ -1190,12 +1556,19 @@
       "domain": "combat",
       "parent": null,
       "label": "Ennemis variés",
+      "label_en": "Enemy variety",
       "vanilla": 1,
       "anchors": [
         "Toujours les mêmes ennemis",
         "Peu de sortes d'ennemis",
         "Plusieurs sortes d'ennemis",
         "Beaucoup de sortes d'ennemis"
+      ],
+      "anchors_en": [
+        "Always the same enemies",
+        "Few kinds of enemies",
+        "Several kinds of enemies",
+        "Many kinds of enemies"
       ]
     },
     {
@@ -1203,12 +1576,19 @@
       "domain": "combat",
       "parent": null,
       "label": "Se faufiler sans être vu",
+      "label_en": "Sneaking around unseen",
       "vanilla": 1,
       "anchors": [
         "Impossible de se cacher",
         "On peut se cacher, mais simplement",
         "Plein de façons de se cacher",
         "La discrétion compte partout dans le jeu"
+      ],
+      "anchors_en": [
+        "No way to hide",
+        "You can hide, but only simply",
+        "Lots of ways to hide",
+        "Stealth matters everywhere in the game"
       ]
     },
     {
@@ -1216,12 +1596,19 @@
       "domain": "combat",
       "parent": null,
       "label": "Humanité et implants",
+      "label_en": "Humanity & implants",
       "vanilla": 0,
       "anchors": [
         "Les implants ne changent rien à l'humanité",
         "L'humanité compte pour la forme",
         "L'humanité est à surveiller",
         "L'humanité change tout (risque de cyberpsychose)"
+      ],
+      "anchors_en": [
+        "Implants don't affect humanity",
+        "Humanity counts for show",
+        "Humanity needs watching",
+        "Humanity changes everything (risk of cyberpsychosis)"
       ]
     },
     {
@@ -1229,12 +1616,19 @@
       "domain": "carriere",
       "parent": null,
       "label": "Faire carrière dans un groupe",
+      "label_en": "Career in a faction",
       "vanilla": 0,
       "anchors": [
         "Pas de carrière dans un groupe",
         "Quelques missions isolées",
         "Monter en grade dans un groupe",
         "Une vraie carrière dans un groupe"
+      ],
+      "anchors_en": [
+        "No faction career",
+        "A few one-off missions",
+        "Climb the ranks in a faction",
+        "A real career in a faction"
       ]
     },
     {
@@ -1242,6 +1636,7 @@
       "domain": null,
       "parent": null,
       "label": "Histoire principale",
+      "label_en": "Main story",
       "vanilla": 3,
       "anchor_only": true,
       "anchors": [
@@ -1249,6 +1644,12 @@
         "",
         "",
         "pas changée"
+      ],
+      "anchors_en": [
+        "",
+        "",
+        "",
+        "unchanged"
       ]
     }
   ],
@@ -1258,6 +1659,7 @@
       "nexus_id": 35436,
       "name": "AI Companions",
       "role": "Dialogues inventés par une IA (LLM)",
+      "role_en": "AI-generated dialogue (LLM)",
       "domains": [
         "relations"
       ],
@@ -1273,6 +1675,7 @@
       "tech_cost": 0.3,
       "maintenance": 0.4,
       "note": "Le joueur doit choisir et régler lui-même un service d'IA (LLM).",
+      "note_en": "You have to pick and set up an AI service (LLM) yourself.",
       "claims": [
         {
           "cap": "relations.dialogue.generative",
@@ -1295,7 +1698,9 @@
       ],
       "study": {
         "innovation": "Exceptionnelle",
+        "innovation_en": "Exceptional",
         "value": "Conversations génératives, mémoire et relations évolutives.",
+        "value_en": "Generative conversations, memory and evolving relationships.",
         "source": "étude utilisateur, 2026-12-12"
       },
       "install": {
@@ -1303,46 +1708,57 @@
         "files": [
           {
             "to": "bin/x64/plugins/cyber_engine_tweaks/mods/AICompanions",
-            "what": "les scripts Lua du mod (menu et réglages)"
+            "what": "les scripts Lua du mod (menu et réglages)",
+            "what_en": "the mod's Lua scripts (menu and settings)"
           },
           {
             "to": "red4ext/plugins/AICompanions",
-            "what": "AICompanions.dll (le lien entre le jeu et l'IA)"
+            "what": "AICompanions.dll (le lien entre le jeu et l'IA)",
+            "what_en": "AICompanions.dll (the link between the game and the AI)"
           },
           {
             "to": "r6/scripts/AICompanions",
-            "what": "les scripts des dialogues"
+            "what": "les scripts des dialogues",
+            "what_en": "the dialogue scripts"
           }
         ],
         "choices": [
           {
             "id": "voice",
             "label": "Voix",
+            "label_en": "Voice",
             "question": "Quelle voix pour les personnages ?",
+            "question_en": "Which voice for the characters?",
             "pick": "one",
             "options": [
               {
                 "id": "omni",
                 "label": "Omni Voices",
+                "label_en": "Omni Voices",
                 "pitch": "Des voix très naturelles. Il faut une carte graphique très puissante.",
+                "pitch_en": "Very natural voices. Needs a very powerful graphics card.",
                 "requires": [
                   "omni-voices-engine"
                 ],
                 "files": [
                   {
                     "to": "bin/x64/plugins/cyber_engine_tweaks/mods/AICompanions/voices",
-                    "what": "les réglages pour Omni Voices"
+                    "what": "les réglages pour Omni Voices",
+                    "what_en": "the Omni Voices settings"
                   }
                 ]
               },
               {
                 "id": "pocket",
                 "label": "Pocket",
+                "label_en": "Pocket",
                 "pitch": "Des voix plus simples, mais légères. Ça marche sur tous les PC.",
+                "pitch_en": "Simpler but lightweight voices. Works on any PC.",
                 "files": [
                   {
                     "to": "bin/x64/plugins/cyber_engine_tweaks/mods/AICompanions/voices/pocket",
-                    "what": "les voix Pocket"
+                    "what": "les voix Pocket",
+                    "what_en": "the Pocket voices"
                   }
                 ]
               }
@@ -1353,62 +1769,78 @@
                   "gpu": "premium"
                 },
                 "then": "omni",
-                "why": "ta carte graphique est très puissante : elle peut faire les plus belles voix"
+                "why": "ta carte graphique est très puissante : elle peut faire les plus belles voix",
+                "why_en": "your graphics card is very powerful: it can handle the best voices"
               },
               {
                 "then": "pocket",
-                "why": "ta carte graphique est normale ou pas trouvée : Pocket marche partout"
+                "why": "ta carte graphique est normale ou pas trouvée : Pocket marche partout",
+                "why_en": "your graphics card is normal or wasn't found: Pocket works everywhere"
               }
             ]
           },
           {
             "id": "lang",
             "label": "Packs de langue",
+            "label_en": "Language packs",
             "question": "Dans quelles langues les personnages peuvent parler ?",
+            "question_en": "Which languages can the characters speak?",
             "pick": "many",
             "min": 1,
             "options": [
               {
                 "id": "fr",
                 "label": "Français",
+                "label_en": "French",
                 "pitch": "Textes et voix en français.",
+                "pitch_en": "Text and voices in French.",
                 "files": [
                   {
                     "to": "bin/x64/plugins/cyber_engine_tweaks/mods/AICompanions/lang/fr",
-                    "what": "le pack de langue Français"
+                    "what": "le pack de langue Français",
+                    "what_en": "the French language pack"
                   }
                 ]
               },
               {
                 "id": "en",
                 "label": "English",
+                "label_en": "English",
                 "pitch": "Textes et voix en anglais.",
+                "pitch_en": "Text and voices in English.",
                 "files": [
                   {
                     "to": "bin/x64/plugins/cyber_engine_tweaks/mods/AICompanions/lang/en",
-                    "what": "le pack de langue English"
+                    "what": "le pack de langue English",
+                    "what_en": "the English language pack"
                   }
                 ]
               },
               {
                 "id": "de",
                 "label": "Deutsch",
+                "label_en": "German",
                 "pitch": "Textes et voix en allemand.",
+                "pitch_en": "Text and voices in German.",
                 "files": [
                   {
                     "to": "bin/x64/plugins/cyber_engine_tweaks/mods/AICompanions/lang/de",
-                    "what": "le pack de langue Deutsch"
+                    "what": "le pack de langue Deutsch",
+                    "what_en": "the German language pack"
                   }
                 ]
               },
               {
                 "id": "es",
                 "label": "Español",
+                "label_en": "Spanish",
                 "pitch": "Textes et voix en espagnol.",
+                "pitch_en": "Text and voices in Spanish.",
                 "files": [
                   {
                     "to": "bin/x64/plugins/cyber_engine_tweaks/mods/AICompanions/lang/es",
-                    "what": "le pack de langue Español"
+                    "what": "le pack de langue Español",
+                    "what_en": "the Spanish language pack"
                   }
                 ]
               }
@@ -1422,7 +1854,8 @@
                   "fr",
                   "en"
                 ],
-                "why": "ton navigateur est en français ; l'anglais sert de secours"
+                "why": "ton navigateur est en français ; l'anglais sert de secours",
+                "why_en": "your browser is in French; English is the fallback"
               },
               {
                 "if": {
@@ -1432,7 +1865,8 @@
                   "de",
                   "en"
                 ],
-                "why": "ton navigateur est en allemand ; l'anglais sert de secours"
+                "why": "ton navigateur est en allemand ; l'anglais sert de secours",
+                "why_en": "your browser is in German; English is the fallback"
               },
               {
                 "if": {
@@ -1442,44 +1876,54 @@
                   "es",
                   "en"
                 ],
-                "why": "ton navigateur est en espagnol ; l'anglais sert de secours"
+                "why": "ton navigateur est en espagnol ; l'anglais sert de secours",
+                "why_en": "your browser is in Spanish; English is the fallback"
               },
               {
                 "then": [
                   "en"
                 ],
-                "why": "l'anglais marche toujours"
+                "why": "l'anglais marche toujours",
+                "why_en": "English always works"
               }
             ]
           },
           {
             "id": "brain",
             "label": "Cerveau de l'IA",
+            "label_en": "AI brain",
             "question": "Où l'IA réfléchit-elle ?",
+            "question_en": "Where does the AI think?",
             "pick": "one",
             "options": [
               {
                 "id": "cloud",
                 "label": "Service en ligne",
+                "label_en": "Online service",
                 "pitch": "L'IA tourne sur internet. Il faut un compte et une clé d'API (souvent payant). Léger pour ton PC.",
+                "pitch_en": "The AI runs online. Needs an account and an API key (often paid). Light on your PC.",
                 "files": [
                   {
                     "to": "bin/x64/plugins/cyber_engine_tweaks/mods/AICompanions/config",
-                    "what": "les réglages du service en ligne (ta clé d'API se met ici)"
+                    "what": "les réglages du service en ligne (ta clé d'API se met ici)",
+                    "what_en": "the online service settings (your API key goes here)"
                   }
                 ]
               },
               {
                 "id": "local",
                 "label": "Modèle sur ton PC",
+                "label_en": "Model on your PC",
                 "pitch": "L'IA tourne chez toi, sans compte. Il faut une carte graphique très puissante et un outil en plus, hors du jeu.",
+                "pitch_en": "The AI runs on your machine, no account needed. Needs a very powerful graphics card and an extra tool, outside the game.",
                 "requires": [
                   "aic-local-llm"
                 ],
                 "files": [
                   {
                     "to": "bin/x64/plugins/cyber_engine_tweaks/mods/AICompanions/config",
-                    "what": "les réglages du modèle sur ton PC"
+                    "what": "les réglages du modèle sur ton PC",
+                    "what_en": "the settings for the model on your PC"
                   }
                 ]
               }
@@ -1490,11 +1934,13 @@
                   "gpu": "premium"
                 },
                 "then": "local",
-                "why": "ta carte graphique est très puissante : l'IA peut tourner chez toi, sans compte"
+                "why": "ta carte graphique est très puissante : l'IA peut tourner chez toi, sans compte",
+                "why_en": "your graphics card is very powerful: the AI can run on your machine, no account needed"
               },
               {
                 "then": "cloud",
-                "why": "ta carte graphique est normale ou pas trouvée : le service en ligne est plus fluide"
+                "why": "ta carte graphique est normale ou pas trouvée : le service en ligne est plus fluide",
+                "why_en": "your graphics card is normal or wasn't found: the online service runs smoother"
               }
             ]
           }
@@ -1506,6 +1952,7 @@
       "nexus_id": 34409,
       "name": "NightCityNet",
       "role": "Personnages plus sociables, messages et appels",
+      "role_en": "More social characters, messages and calls",
       "domains": [
         "relations"
       ],
@@ -1541,7 +1988,9 @@
       ],
       "study": {
         "innovation": "Forte",
+        "innovation_en": "Strong",
         "value": "IA sociale intéressante, mais recoupements avec AI Companions.",
+        "value_en": "Interesting social AI, but overlaps with AI Companions.",
         "source": "étude utilisateur, 2026-12-12"
       },
       "install": {
@@ -1549,11 +1998,13 @@
         "files": [
           {
             "to": "mods/NightCityNet",
-            "what": "le mod REDmod (messages et appels)"
+            "what": "le mod REDmod (messages et appels)",
+            "what_en": "the REDmod mod (messages and calls)"
           },
           {
             "to": "r6/scripts/NightCityNet",
-            "what": "les scripts"
+            "what": "les scripts",
+            "what_en": "the scripts"
           }
         ]
       }
@@ -1563,6 +2014,7 @@
       "nexus_id": 27625,
       "name": "Night City Allies",
       "role": "Compagnons qui suivent le joueur",
+      "role_en": "Companions who follow you",
       "domains": [
         "relations"
       ],
@@ -1586,7 +2038,9 @@
       ],
       "study": {
         "innovation": "Forte",
+        "innovation_en": "Strong",
         "value": "Compagnons physiques, recrutement, équipement et comportements.",
+        "value_en": "Physical companions, recruiting, gear and behaviors.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1595,6 +2049,7 @@
       "nexus_id": 10395,
       "name": "Night City Alive",
       "role": "Gangs en voiture",
+      "role_en": "Gangs in cars",
       "domains": [
         "population"
       ],
@@ -1626,7 +2081,9 @@
       ],
       "study": {
         "innovation": "Forte",
+        "innovation_en": "Strong",
         "value": "Gangs motorisés, poursuites, fusillades mobiles. Impact visuel immédiat.",
+        "value_en": "Motorized gangs, chases, mobile shootouts. Immediate visual impact.",
         "source": "étude utilisateur, 2026-12-12"
       },
       "install": {
@@ -1634,11 +2091,13 @@
         "files": [
           {
             "to": "archive/pc/mod",
-            "what": "NightCityAlive.archive (passants et décors)"
+            "what": "NightCityAlive.archive (passants et décors)",
+            "what_en": "NightCityAlive.archive (people and scenery)"
           },
           {
             "to": "r6/tweaks/NightCityAlive",
-            "what": "les réglages TweakXL"
+            "what": "les réglages TweakXL",
+            "what_en": "the TweakXL settings"
           }
         ]
       }
@@ -1648,6 +2107,7 @@
       "nexus_id": 38686,
       "name": "Crowd Gangers",
       "role": "Gangs à pied",
+      "role_en": "Gangs on foot",
       "domains": [
         "population"
       ],
@@ -1679,7 +2139,9 @@
       ],
       "study": {
         "innovation": "Forte",
+        "innovation_en": "Strong",
         "value": "Gangs à pied, tempéraments, affrontements spontanés et participation aux combats voisins.",
+        "value_en": "Gangs on foot, temperaments, spontaneous clashes and joining nearby fights.",
         "source": "étude utilisateur, 2026-12-12"
       },
       "install": {
@@ -1687,7 +2149,8 @@
         "files": [
           {
             "to": "archive/pc/mod",
-            "what": "CrowdGangers.archive"
+            "what": "CrowdGangers.archive",
+            "what_en": "CrowdGangers.archive"
           }
         ]
       }
@@ -1697,6 +2160,7 @@
       "nexus_id": 40937,
       "name": "World Events",
       "role": "Surprises dans la rue",
+      "role_en": "Surprises in the street",
       "domains": [
         "evenements"
       ],
@@ -1727,7 +2191,9 @@
       ],
       "study": {
         "innovation": "Forte",
+        "innovation_en": "Strong",
         "value": "Événements imprévisibles avec différents déroulements.",
+        "value_en": "Unpredictable events with different outcomes.",
         "source": "étude utilisateur, 2026-12-12"
       },
       "install": {
@@ -1735,11 +2201,13 @@
         "files": [
           {
             "to": "r6/scripts/WorldEvents",
-            "what": "les scripts des événements"
+            "what": "les scripts des événements",
+            "what_en": "the event scripts"
           },
           {
             "to": "bin/x64/plugins/cyber_engine_tweaks/mods/WorldEvents",
-            "what": "le menu de réglages"
+            "what": "le menu de réglages",
+            "what_en": "the settings menu"
           }
         ]
       }
@@ -1749,6 +2217,7 @@
       "nexus_id": 7233,
       "name": "The Gangs of Night City",
       "role": "Groupes plus présents, et qui en fait partie",
+      "role_en": "More present factions, and who belongs to them",
       "domains": [
         "population",
         "factions"
@@ -1785,7 +2254,9 @@
       ],
       "study": {
         "innovation": "Bonne",
+        "innovation_en": "Good",
         "value": "Affiliations et présence accrue des gangs. Nombreux recoupements avec les mods modernes.",
+        "value_en": "Affiliations and a stronger gang presence. Many overlaps with modern mods.",
         "source": "étude utilisateur, 2026-12-12"
       },
       "install": {
@@ -1793,11 +2264,13 @@
         "files": [
           {
             "to": "archive/pc/mod",
-            "what": "GangsOfNightCity.archive (gangs et véhicules)"
+            "what": "GangsOfNightCity.archive (gangs et véhicules)",
+            "what_en": "GangsOfNightCity.archive (gangs and vehicles)"
           },
           {
             "to": "r6/tweaks/GangsOfNightCity",
-            "what": "les réglages TweakXL"
+            "what": "les réglages TweakXL",
+            "what_en": "the TweakXL settings"
           }
         ]
       }
@@ -1807,6 +2280,7 @@
       "nexus_id": 40195,
       "name": "Street Life",
       "role": "Passants qui vivent leur vie",
+      "role_en": "People who live their own lives",
       "domains": [
         "population"
       ],
@@ -1830,7 +2304,9 @@
       ],
       "study": {
         "innovation": "Bonne",
+        "innovation_en": "Good",
         "value": "Mise en scène sociale des PNJ, sans véritable simulation permanente de leur vie.",
+        "value_en": "Social staging for NPCs, without a real ongoing simulation of their lives.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1839,6 +2315,7 @@
       "nexus_id": 24243,
       "name": "Reinforcements – Gang Vs Gang",
       "role": "Combats qui deviennent plus gros",
+      "role_en": "Fights that get bigger",
       "domains": [
         "population",
         "combat"
@@ -1870,7 +2347,9 @@
       ],
       "study": {
         "innovation": "Bonne",
+        "innovation_en": "Good",
         "value": "Escalade des affrontements, renforts et interventions des autorités selon le territoire.",
+        "value_en": "Escalating clashes, reinforcements and authorities stepping in depending on territory.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1879,6 +2358,7 @@
       "nexus_id": 29008,
       "name": "Night City Remembers",
       "role": "Les groupes gardent leurs pertes",
+      "role_en": "Factions keep their losses",
       "domains": [
         "factions"
       ],
@@ -1916,7 +2396,9 @@
       ],
       "study": {
         "innovation": "Forte",
+        "innovation_en": "Strong",
         "value": "Mémoire collective et affaiblissement persistant des factions.",
+        "value_en": "Collective memory and lasting weakening of factions.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1925,6 +2407,7 @@
       "nexus_id": 27507,
       "name": "Faction Extinction",
       "role": "Faire disparaître des groupes",
+      "role_en": "Wiping out factions",
       "domains": [
         "factions"
       ],
@@ -1947,7 +2430,9 @@
       ],
       "study": {
         "innovation": "Dépassée",
+        "innovation_en": "Outdated",
         "value": "Remplacé par Night City Remembers.",
+        "value_en": "Replaced by Night City Remembers.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1956,6 +2441,7 @@
       "nexus_id": 35847,
       "name": "CyberBane",
       "role": "Ennemis personnels et vengeances",
+      "role_en": "Personal enemies & revenge",
       "domains": [
         "factions"
       ],
@@ -1980,7 +2466,9 @@
       ],
       "study": {
         "innovation": "Très forte",
+        "innovation_en": "Very strong",
         "value": "Système Nemesis, rivalités individuelles et représailles.",
+        "value_en": "Nemesis system, individual rivalries and retaliation.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -1989,6 +2477,7 @@
       "nexus_id": 39715,
       "name": "WANTED",
       "role": "Police et punitions après un crime",
+      "role_en": "Police & punishment after a crime",
       "domains": [
         "criminalite"
       ],
@@ -2021,7 +2510,9 @@
       ],
       "study": {
         "innovation": "Forte",
+        "innovation_en": "Strong",
         "value": "Conséquences policières dépassant le système vanilla.",
+        "value_en": "Police consequences that go beyond the vanilla system.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -2030,6 +2521,7 @@
       "nexus_id": 39914,
       "name": "NightShift",
       "role": "Missions qui reviennent, et métier",
+      "role_en": "Missions that keep coming, and a career",
       "domains": [
         "carriere"
       ],
@@ -2068,7 +2560,9 @@
       ],
       "study": {
         "innovation": "Bonne",
+        "innovation_en": "Good",
         "value": "Générateur polyvalent de contrats et progression professionnelle.",
+        "value_en": "Versatile contract generator and career progression.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -2077,6 +2571,7 @@
       "nexus_id": 39609,
       "name": "BOOSTED",
       "role": "Vol de voitures plus poussé",
+      "role_en": "Deeper car theft",
       "domains": [
         "carriere"
       ],
@@ -2097,7 +2592,9 @@
       ],
       "study": {
         "innovation": "Moyenne",
+        "innovation_en": "Average",
         "value": "Vol automobile approfondi, outils spécialisés et antivols.",
+        "value_en": "In-depth car theft, specialized tools and anti-theft systems.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -2106,6 +2603,7 @@
       "nexus_id": 39933,
       "name": "Black Ledger",
       "role": "Métier de chasseur de primes",
+      "role_en": "Bounty hunter career",
       "domains": [
         "carriere"
       ],
@@ -2126,7 +2624,9 @@
       ],
       "study": {
         "innovation": "Moyenne",
+        "innovation_en": "Average",
         "value": "Chasse aux primes spécialisée. Recoupements avec NightShift.",
+        "value_en": "Specialized bounty hunting. Overlaps with NightShift.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -2135,6 +2635,7 @@
       "nexus_id": 38830,
       "name": "Edgerunner Expanded",
       "role": "Changements un peu partout (9 parties)",
+      "role_en": "Changes all over the place (9 parts)",
       "domains": [
         "combat"
       ],
@@ -2160,9 +2661,12 @@
         }
       ],
       "note": "Neuf parties qu'on peut éteindre une par une. Les niveaux affichés sont des exemples, pour les réglages de départ.",
+      "note_en": "Nine parts you can turn off one by one. The levels shown are examples, for the default settings.",
       "study": {
         "innovation": "Bonne",
+        "innovation_en": "Good",
         "value": "Beaucoup de systèmes, mais nombreux recoupements. Neuf modules désactivables individuellement.",
+        "value_en": "Lots of systems, but many overlaps. Nine modules you can turn off individually.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -2171,6 +2675,7 @@
       "nexus_id": 2217,
       "name": "Lifepath Bonuses and Gang-Corp Traits",
       "role": "Origine, qualités du personnage et combat",
+      "role_en": "Origin, character traits and combat",
       "domains": [
         "combat"
       ],
@@ -2191,7 +2696,9 @@
       ],
       "study": {
         "innovation": "Faible",
+        "innovation_en": "Weak",
         "value": "Principalement des modificateurs de combat.",
+        "value_en": "Mostly combat modifiers.",
         "source": "étude utilisateur, 2026-12-12"
       }
     },
@@ -2200,6 +2707,7 @@
       "nexus_id": 12490,
       "name": "Nova City 2",
       "role": "Ambiance, ciel et météo",
+      "role_en": "Atmosphere, sky & weather",
       "domains": [
         "graphismes"
       ],
@@ -2233,6 +2741,7 @@
       "visual": {
         "impact": 10,
         "improves": "lumière et ambiance, ciel, météo",
+        "improves_en": "lighting and atmosphere, sky, weather",
         "fps": "faible",
         "vram": "faible",
         "source": "estimation utilisateur (impact) · FPS/VRAM estimés"
@@ -2257,7 +2766,8 @@
               "exposure": "frequent"
             }
           ],
-          "note": "laisse Nova Rain s'occuper de la pluie"
+          "note": "laisse Nova Rain s'occuper de la pluie",
+          "note_en": "lets Nova Rain handle the rain"
         }
       ]
     },
@@ -2266,6 +2776,7 @@
       "nexus_id": 11622,
       "name": "Nova LUT 4",
       "role": "Couleurs de l'image",
+      "role_en": "Image colors",
       "domains": [
         "graphismes"
       ],
@@ -2287,6 +2798,7 @@
       "visual": {
         "impact": 9,
         "improves": "couleurs, et écart entre le clair et le sombre (contraste)",
+        "improves_en": "colors, and the gap between light and dark (contrast)",
         "fps": "nul",
         "vram": "nul",
         "source": "estimation utilisateur (impact) · FPS/VRAM estimés"
@@ -2296,11 +2808,13 @@
         "files": [
           {
             "to": "archive/pc/mod",
-            "what": "NovaLUT.archive (couleurs)"
+            "what": "NovaLUT.archive (couleurs)",
+            "what_en": "NovaLUT.archive (colors)"
           },
           {
             "to": "engine/config/platform/pc",
-            "what": "les réglages de couleurs (.ini)"
+            "what": "les réglages de couleurs (.ini)",
+            "what_en": "the color settings (.ini)"
           }
         ]
       }
@@ -2310,6 +2824,7 @@
       "nexus_id": 10490,
       "name": "Ultra Plus X",
       "role": "Lumière calculée comme en vrai, corrigée (path tracing)",
+      "role_en": "Realistic lighting, fixed (path tracing)",
       "domains": [
         "graphismes"
       ],
@@ -2343,6 +2858,7 @@
       "visual": {
         "impact": 9,
         "improves": "lumière réaliste, reflets, ombres",
+        "improves_en": "realistic lighting, reflections, shadows",
         "fps": "élevé",
         "vram": "moyen",
         "source": "estimation utilisateur (impact) · FPS/VRAM estimés"
@@ -2353,16 +2869,19 @@
         }
       ],
       "note": "Demande la lumière calculée comme en vrai (path tracing) : seulement pour les cartes graphiques puissantes (GPU premium).",
+      "note_en": "Needs realistic lighting (path tracing): powerful graphics cards only (premium GPU).",
       "install": {
         "demo": true,
         "files": [
           {
             "to": "bin/x64/plugins/cyber_engine_tweaks/mods/UltraPlusX",
-            "what": "les réglages d'image (menu CET)"
+            "what": "les réglages d'image (menu CET)",
+            "what_en": "the image settings (CET menu)"
           },
           {
             "to": "engine/config/platform/pc",
-            "what": "user.ini (réglages du moteur)"
+            "what": "user.ini (réglages du moteur)",
+            "what_en": "user.ini (engine settings)"
           }
         ]
       }
@@ -2372,6 +2891,7 @@
       "nexus_id": 20808,
       "name": "ReLUX",
       "role": "Lampes, néons et phares",
+      "role_en": "Lamps, neons & headlights",
       "domains": [
         "graphismes"
       ],
@@ -2393,6 +2913,7 @@
       "visual": {
         "impact": 8,
         "improves": "lampes, néons, phares",
+        "improves_en": "lamps, neons, headlights",
         "fps": "faible",
         "vram": "faible",
         "source": "estimation utilisateur (impact) · FPS/VRAM estimés"
@@ -2403,6 +2924,7 @@
       "nexus_id": 7652,
       "name": "HD Reworked Project",
       "role": "Surfaces plus nettes (textures HD)",
+      "role_en": "Sharper surfaces (HD textures)",
       "domains": [
         "graphismes"
       ],
@@ -2424,6 +2946,7 @@
       "visual": {
         "impact": 7,
         "improves": "netteté des décors et des personnages",
+        "improves_en": "sharpness of scenery and characters",
         "fps": "faible",
         "vram": "moyen",
         "source": "estimation utilisateur (impact) · FPS/VRAM estimés"
@@ -2452,6 +2975,7 @@
       "nexus_id": 13372,
       "name": "Environment Textures Overhaul",
       "role": "Matériaux des décors",
+      "role_en": "Scenery materials",
       "domains": [
         "graphismes"
       ],
@@ -2479,6 +3003,7 @@
       "visual": {
         "impact": 6,
         "improves": "sols, murs et matériaux",
+        "improves_en": "floors, walls and materials",
         "fps": "faible",
         "vram": "élevé",
         "source": "estimation utilisateur (impact) · FPS/VRAM estimés"
@@ -2494,6 +3019,7 @@
       "nexus_id": 4923,
       "name": "Improved Environment LODs",
       "role": "Plus net au loin",
+      "role_en": "Sharper in the distance",
       "domains": [
         "graphismes"
       ],
@@ -2515,6 +3041,7 @@
       "visual": {
         "impact": 6,
         "improves": "détails au loin, moins d'objets qui apparaissent d'un coup",
+        "improves_en": "distant detail, fewer objects popping in",
         "fps": "moyen",
         "vram": "moyen",
         "source": "estimation utilisateur (impact) · FPS/VRAM estimés"
@@ -2525,6 +3052,7 @@
       "nexus_id": 33943,
       "name": "Cyberpunk Render Tweaks",
       "role": "Finesse du dessin (shaders)",
+      "role_en": "Rendering quality (shaders)",
       "domains": [
         "graphismes"
       ],
@@ -2546,6 +3074,7 @@
       "visual": {
         "impact": 4,
         "improves": "précision de l'image, petits défauts d'affichage (artefacts)",
+        "improves_en": "image precision, small display glitches (artifacts)",
         "fps": "faible",
         "vram": "faible",
         "source": "estimation utilisateur (impact) · FPS/VRAM estimés"
@@ -2556,6 +3085,7 @@
       "nexus_id": 13483,
       "name": "Nova Rain",
       "role": "Pluie et ronds dans l'eau",
+      "role_en": "Rain & ripples",
       "domains": [
         "graphismes"
       ],
@@ -2577,6 +3107,7 @@
       "visual": {
         "impact": 3,
         "improves": "gouttes, flaques, ronds dans l'eau",
+        "improves_en": "drops, puddles, ripples in water",
         "fps": "faible",
         "vram": "faible",
         "source": "estimation utilisateur (impact) · FPS/VRAM estimés"
@@ -2587,6 +3118,7 @@
       "nexus_id": 8105,
       "name": "Blur Begone",
       "role": "Vitres nettes",
+      "role_en": "Clear windows",
       "domains": [
         "graphismes"
       ],
@@ -2608,6 +3140,7 @@
       "visual": {
         "impact": 2,
         "improves": "vitres et tout ce qui est transparent",
+        "improves_en": "windows and anything transparent",
         "fps": "nul",
         "vram": "nul",
         "source": "estimation utilisateur (impact) · FPS/VRAM estimés"
@@ -2618,6 +3151,7 @@
       "nexus_id": null,
       "name": "Dark Future",
       "role": "Survie : faim, soif, sommeil, dépendances (addictions)",
+      "role_en": "Survival: hunger, thirst, sleep, addictions",
       "domains": [
         "survie"
       ],
@@ -2648,6 +3182,7 @@
       "nexus_id": null,
       "name": "Complete Third-person Overhaul",
       "role": "Voir son personnage de dos, partout",
+      "role_en": "See your character from behind, everywhere",
       "domains": [
         "camera"
       ],
@@ -2672,6 +3207,7 @@
       "nexus_id": null,
       "name": "Let There Be Flight",
       "role": "Piloter des véhicules volants",
+      "role_en": "Fly vehicles",
       "domains": [
         "mobilite"
       ],
@@ -2696,6 +3232,7 @@
       "nexus_id": null,
       "name": "Vehicle Systems Simulation",
       "role": "Essence, usure et pannes des véhicules",
+      "role_en": "Fuel, wear and vehicle breakdowns",
       "domains": [
         "mobilite"
       ],
@@ -2720,6 +3257,7 @@
       "nexus_id": null,
       "name": "Vehicle Theft and Stock Market",
       "role": "Voler des véhicules, et jouer en bourse",
+      "role_en": "Steal vehicles, and trade stocks",
       "domains": [
         "economie"
       ],
@@ -2750,6 +3288,7 @@
       "nexus_id": null,
       "name": "Enemies of Night City",
       "role": "Nouvelles sortes d'ennemis et de rencontres",
+      "role_en": "New kinds of enemies and encounters",
       "domains": [
         "combat"
       ],
@@ -2780,6 +3319,7 @@
       "nexus_id": null,
       "name": "Stealthrunner",
       "role": "Plus de façons de se faufiler sans être vu",
+      "role_en": "More ways to sneak around unseen",
       "domains": [
         "combat"
       ],
@@ -2804,6 +3344,7 @@
       "nexus_id": null,
       "name": "Wannabe Edgerunner",
       "role": "Les implants touchent l'humanité (risque de cyberpsychose)",
+      "role_en": "Implants affect humanity (risk of cyberpsychosis)",
       "domains": [
         "combat"
       ],
@@ -2828,6 +3369,7 @@
       "nexus_id": null,
       "name": "Join Trauma Team",
       "role": "Faire carrière chez Trauma Team",
+      "role_en": "A career with Trauma Team",
       "domains": [
         "carriere"
       ],
@@ -2867,6 +3409,7 @@
         "population.gangs.pedestrian"
       ],
       "reason": "l'un s'occupe des gangs en voiture, l'autre des gangs à pied",
+      "reason_en": "one handles gangs in cars, the other gangs on foot",
       "technical_status": "author_declared_compatible",
       "evidence": "demo-only"
     },
@@ -2881,6 +3424,7 @@
         "population.clashes"
       ],
       "reason": "les deux font éclater des combats entre gangs",
+      "reason_en": "both make gang fights break out",
       "technical_status": "unknown",
       "evidence": "demo-only"
     },
@@ -2895,6 +3439,7 @@
         "population.clashes"
       ],
       "reason": "les deux font éclater des combats entre gangs",
+      "reason_en": "both make gang fights break out",
       "technical_status": "unknown",
       "evidence": "demo-only"
     },
@@ -2909,6 +3454,7 @@
         "population.gangs.motorized"
       ],
       "reason": "les gangs en voiture sont déjà couverts",
+      "reason_en": "gangs in cars are already covered",
       "technical_status": "unknown",
       "evidence": "demo-only"
     },
@@ -2923,6 +3469,7 @@
         "population.gangs.pedestrian"
       ],
       "reason": "les gangs à pied sont déjà couverts",
+      "reason_en": "gangs on foot are already covered",
       "technical_status": "unknown",
       "evidence": "demo-only"
     },
@@ -2937,6 +3484,7 @@
         "population.crowd"
       ],
       "reason": "les deux veulent régler en même temps l'apparition des passants",
+      "reason_en": "both want to control how people spawn at the same time",
       "technical_status": "confirmed_conflict",
       "evidence": "demo-only"
     },
@@ -2952,6 +3500,7 @@
         "factions.extinction"
       ],
       "reason": "la disparition des groupes est déjà gérée par le suivi de leurs pertes",
+      "reason_en": "wiping out factions is already handled by tracking their losses",
       "technical_status": "unknown",
       "evidence": "demo-only"
     },
@@ -2967,6 +3516,7 @@
         "factions.persistence"
       ],
       "reason": "l'un se souvient de chaque ennemi, l'autre de chaque groupe",
+      "reason_en": "one remembers each enemy, the other each faction",
       "technical_status": "conditional",
       "evidence": "demo-only"
     },
@@ -2982,6 +3532,7 @@
         "relations.communications"
       ],
       "reason": "les deux inventent des dialogues avec une IA",
+      "reason_en": "both generate dialogue with an AI",
       "technical_status": "unknown",
       "evidence": "demo-only"
     },
@@ -2996,6 +3547,7 @@
         "relations.companions.conversation"
       ],
       "reason": "des compagnons présents, avec qui on parle librement",
+      "reason_en": "companions who are there, and you can talk to them freely",
       "effect": {
         "cap": "relations.companions.conversation",
         "level": 2,
@@ -3015,6 +3567,7 @@
         "career.bounty"
       ],
       "reason": "les deux proposent la chasse aux primes",
+      "reason_en": "both offer bounty hunting",
       "technical_status": "unknown",
       "evidence": "demo-only"
     },
@@ -3029,6 +3582,7 @@
         "career.cartheft"
       ],
       "reason": "NightShift propose aussi le vol de voitures",
+      "reason_en": "NightShift also offers car theft",
       "technical_status": "unknown",
       "evidence": "demo-only"
     },
@@ -3043,6 +3597,7 @@
         "combat.traits"
       ],
       "reason": "les mêmes bonus de combat, en double",
+      "reason_en": "the same combat bonuses, twice",
       "technical_status": "unknown",
       "evidence": "demo-only"
     },
@@ -3057,6 +3612,7 @@
         "combat.ai"
       ],
       "reason": "ils changent en partie les mêmes choses au combat",
+      "reason_en": "they partly change the same things in combat",
       "technical_status": "unknown",
       "evidence": "demo-only"
     },
@@ -3072,6 +3628,7 @@
         "graphics.grading"
       ],
       "reason": "l'un fait l'ambiance, l'autre les couleurs, même auteur",
+      "reason_en": "one does the atmosphere, the other the colors, same author",
       "technical_status": "unknown",
       "evidence": "demo-only"
     },
@@ -3087,6 +3644,7 @@
         "graphics.lights"
       ],
       "reason": "lumière calculée comme en vrai d'un côté, lampes refaites de l'autre",
+      "reason_en": "realistic lighting on one side, redone lamps on the other",
       "technical_status": "unknown",
       "evidence": "demo-only"
     },
@@ -3101,6 +3659,7 @@
         "graphics.rain"
       ],
       "reason": "pour la pluie, avec Nova City 2 en variante No Custom Rain",
+      "reason_en": "for rain, with Nova City 2 in its No Custom Rain variant",
       "technical_status": "unknown",
       "evidence": "demo-only",
       "priority": "nexus:cyberpunk2077:13483",
@@ -3120,6 +3679,7 @@
         "graphics.textures"
       ],
       "reason": "seulement pour les textures qu'ils ont en commun",
+      "reason_en": "only for the textures they share",
       "technical_status": "unknown",
       "evidence": "demo-only",
       "priority": "nexus:cyberpunk2077:13372"
@@ -3135,6 +3695,7 @@
         "graphics.shaders"
       ],
       "reason": "les deux corrigent la même chose dans la lumière calculée (path tracing)",
+      "reason_en": "both fix the same thing in realistic lighting (path tracing)",
       "technical_status": "unknown",
       "evidence": "demo-only",
       "priority": "nexus:cyberpunk2077:10490"
@@ -3150,6 +3711,7 @@
         "graphics.lod"
       ],
       "reason": "ils règlent peut-être tous les deux la distance d'affichage",
+      "reason_en": "they may both set the draw distance",
       "technical_status": "unknown",
       "evidence": "demo-only",
       "priority": "nexus:cyberpunk2077:10490"
@@ -3165,6 +3727,7 @@
         "career.cartheft"
       ],
       "reason": "les deux proposent le vol de véhicules",
+      "reason_en": "both offer vehicle theft",
       "technical_status": "unknown",
       "evidence": "demo-only"
     }
@@ -3174,6 +3737,7 @@
       "id": "essentials",
       "name": "ESSENTIALS",
       "description": "Les 12 mods réels du catalogue. Les graphismes se choisissent par mode.",
+      "description_en": "The catalog's 12 real mods. Graphics are picked by mode.",
       "mods": [
         "nexus:cyberpunk2077:35436",
         "nexus:cyberpunk2077:34409",
@@ -3193,6 +3757,7 @@
       "id": "complete",
       "name": "COMPLETE",
       "description": "Les 18 mods de ton étude. Les graphismes se choisissent par mode.",
+      "description_en": "The 18 mods from your study. Graphics are picked by mode.",
       "mods": [
         "nexus:cyberpunk2077:35436",
         "nexus:cyberpunk2077:35847",
