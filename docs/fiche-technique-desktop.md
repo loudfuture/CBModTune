@@ -100,7 +100,7 @@ C'est **le même `site/`** affiché dans une fenêtre native WebView2, plus la m
 - Un seul fichier `CBModTune.exe` (~3,1 Mo, ressources intégrées), téléchargé directement, rien à dézipper.
   (Les premières versions étaient un zip `MEM.exe` + `resources.neu` ; elles se mettent encore à jour.)
 - Serveur local `127.0.0.1` sur un port libre différent à chaque lancement (correctif NE_CL_IVCTOKN), profil gardé
-  par `site/js/persist.js` dans `Neutralino.storage` ; fenêtre 1440×900 (min 900×600), liens externes dans le navigateur.
+  par `site/js/persist.js` dans `Neutralino.storage` (dans `%APPDATA%\mem.cyberlauncher1.launcher\.storage\` depuis le 19/12/2026, `docs/launcher.md` « Remise à zéro ») ; fenêtre 1440×900 (min 900×600), liens externes dans le navigateur.
 - Droits natifs minimaux : `app.exit`, `os.execCommand` (seulement `*CBModTune.exe` et `*MEM.exe`), `net.request`,
   `filesystem.remove`, écriture **uniquement** de `CBModTune.exe`, `CBModTune.exe.new`, `CBModTune.exe.old`, `resources.neu`,
   `resources.neu.new` dans le dossier de l'exe. `tokenSecurity: one-time`.
@@ -412,7 +412,7 @@ dossier puis page GitHub mais du VPS ». Or toute la mise à jour de cet essai p
 releases), sa construction n'est possible que sous Windows (pas de publication depuis le VPS), et l'exe Neutralino
 publié fait déjà la mise à jour automatique depuis le VPS, avec le canal dev du PC du développeur.
 Repris de cette session : correctifs des tests sous Windows (favicon, débordement du nom de carte graphique,
-Chrome/Edge trouvés par le banc), test des fins de ligne, `.gitattributes`, et `Reinitialiser-MEM.cmd` (aujourd'hui `Reinitialiser-CBModTune.cmd`) adapté à
+Chrome/Edge trouvés par le banc), test des fins de ligne, `.gitattributes`, et `Reinitialiser-MEM.cmd` (aujourd'hui `Reinitialiser-CBModTune.bat`) adapté à
 Neutralino. Si l'on passe un jour à Tauri, repartir de cet essai, mais avec la mise à jour depuis le VPS.
 
 ### 5.2 Alternatives écartées ou possibles

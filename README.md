@@ -83,7 +83,7 @@ L'exe n'est pas encore signé. Une seule fois :
 - **Windows** : « Windows a protégé votre ordinateur » → **Informations complémentaires** → **Exécuter quand même**.
 - Rien ne s'ouvre : clic droit sur l'exe → **Propriétés** → **Débloquer**.
 
-Pour repartir de zéro : `Reinitialiser-CBModTune.cmd` ([dans la release](https://github.com/loudfuture/CBModTune/releases/latest)), à côté de l'exe.
+Pour repartir de zéro : dans CBModTune, Profil → « Tout réinitialiser » ; ou `Reinitialiser-CBModTune.bat` ([dans la release](https://github.com/loudfuture/CBModTune/releases/latest)), à côté de l'exe ou en glissant l'exe dessus. La sauvegarde est dans `%APPDATA%\mem.cyberlauncher1.launcher\.storage\` (chemin affiché dans Profil, ligne « Sauvegarde »).
 </details>
 
 <br>
@@ -172,7 +172,7 @@ The exe is not signed yet. Only once:
 - **Windows**: "Windows protected your PC" → **More info** → **Run anyway**.
 - Nothing opens: right-click the exe → **Properties** → **Unblock**.
 
-To start from scratch: `Reinitialiser-CBModTune.cmd` ([in the release](https://github.com/loudfuture/CBModTune/releases/latest)), next to the exe.
+To start from scratch: in CBModTune, Profile → “Reset everything”; or `Reinitialiser-CBModTune.bat` ([in the release](https://github.com/loudfuture/CBModTune/releases/latest)), next to the exe or with the exe dropped onto it. Save data lives in `%APPDATA%\mem.cyberlauncher1.launcher\.storage\` (path shown in Profile, “Save data” line).
 </details>
 
 ---

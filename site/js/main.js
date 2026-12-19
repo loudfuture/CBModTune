@@ -1,8 +1,8 @@
 // CBModTune — interface web (phase 0). Toute la logique de décision vit dans
 // engine/engine.js ; ce fichier n'affiche que ce que le moteur calcule.
 import * as E from '../engine/engine.js';
-import { initUpdater, migrateExeName } from './updater.js';
-import { restoreLauncherStorage } from './persist.js';
+import { initUpdater, migrateExeName, relaunchApp } from './updater.js';
+import { restoreLauncherStorage, resetEverything, saveLocation } from './persist.js';
 import { inLauncher } from './updater.js';
 import { settingsView, initSettings } from './nexus.js';
 import { downloadsView, initDownloads, desiredFiles } from './downloads.js';
@@ -40,8 +40,9 @@ const domModule = (d) => loc(d, 'module') ?? loc(d, 'label');
 const depLabel = (id) => (idx.deps.has(id) ? loc(idx.deps.get(id), 'label') : id);
 const moduleIds = (d) => E.modulesMods(idx, d);
 // Nom du profil affiché : le nom par défaut (« Mon profil » / « My profile », « Profil » / « Profile ») suit la langue
-// tant que l'utilisateur ne l'a pas renommé.
-const DEFAULT_NAMES = { 'Mon profil': 1, 'My profile': 1, Profil: 2, Profile: 2 };
+// tant que l'utilisateur ne l'a pas renommé. Les anciens noms par défaut (« Profil démo » des premières versions) sont
+// affichés comme « Mon profil », sans réécrire ce qui est gardé.
+const DEFAULT_NAMES = { 'Mon profil': 1, 'My profile': 1, 'Profil démo': 1, 'Profil demo': 1, 'Demo profile': 1, Profil: 2, Profile: 2 };
 const profileName = (p = profile) => (DEFAULT_NAMES[p.name] === 1 ? tr('Mon profil', 'My profile') : DEFAULT_NAMES[p.name] === 2 ? tr('Profil', 'Profile') : p.name);
 const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
 const uniq = (a) => [...new Set(a)];
@@ -1142,7 +1143,7 @@ function viewProfil() {
         <button class="btn small" data-export-profile title="${tr('Fichier JSON', 'JSON file')}">${tr('Enregistrer dans un fichier', 'Save to a file')}</button>
         <button class="btn small" data-export-plan title="${tr('La liste des mods, de leurs outils et de tes choix (fichier JSON)', 'The list of mods, their tools and your choices (JSON file)')}">${tr('Enregistrer la liste', 'Save the list')}</button>
         <label class="btn small">${tr('Ouvrir un fichier', 'Open a file')} <input type="file" id="import-file" accept="application/json,.json" hidden></label>
-        <button class="btn small" data-reset>${tr('Tout remettre à zéro', 'Reset everything')}</button>
+        <button class="btn small" data-reset title="${tr('Tes choix et l\'historique ; garde le dossier du jeu, la clé Nexus et la langue', 'Your choices and history; keeps the game folder, the Nexus key and the language')}">${tr('Remettre le profil à zéro', 'Reset profile')}</button>
       </div></header>
     <div class="mlayout">
       <section class="sec">
@@ -1151,6 +1152,7 @@ function viewProfil() {
           <dt><label for="profile-name">${tr('Nom', 'Name')}</label></dt><dd><input type="text" id="profile-name" value="${esc(profileName())}" maxlength="60"></dd>
           <dt>${tr('Dossier du jeu', 'Game folder')}</dt><dd>${inLauncher() ? (gameDir() ? `<code>${esc(window.NL_OS === 'Windows' ? gameDir().replace(/\//g, '\\') : gameDir())}</code>` : `<button class="linkbtn" data-tab="reglages">${tr('à choisir dans Réglages', 'pick it in Settings')}</button>`) : `<span class="faint">${tr('se choisit dans l\'application CBModTune.exe', 'picked in the CBModTune.exe app')}</span>`}</dd>
         </dl>
+        ${saveDataHtml()}
         <h2 class="h2b">${tr('Dernière installation', 'Last install')}</h2>
         ${li ? `<p class="last-inst">${liText}
           <button class="btn small" data-open-last-install>${tr('Revoir le récap', 'See the recap again')}</button></p>` : `<p class="empty">${tr('Aucune pour l\'instant.', 'None yet.')}</p>`}
@@ -1163,6 +1165,39 @@ function viewProfil() {
         ${profile.journal.length ? `<table class="t journal"><tbody>${profile.journal.slice(0, 60).map((j) => `<tr><td class="jwhen">${esc(fmtDate(j.date))}<span>${esc(journalType(j.type))}</span></td><td>${esc(j.text)}</td></tr>`).join('')}</tbody></table>` : `<p class="empty">${tr('Vide.', 'Empty.')}</p>`}
       </section>
     </div></div>`;
+}
+
+// Données de CBModTune : où est la sauvegarde (dans AppData, chemin réel lu à l'exécution : persist.js saveLocation),
+// le dossier de l'exe (downloads, installs, backups, staging) et
+// « Tout réinitialiser » (docs/launcher.md « Remise à zéro »).
+function saveDataHtml() {
+  const loc = saveLocation();
+  const where = loc?.file
+    ? `<code title="${esc(tr('Dossier .storage caché sous Windows', '.storage folder is hidden on Windows'))}">${esc(loc.file)}</code>`
+    : `<span class="faint">${inLauncher() ? tr('inconnu', 'unknown') : tr('dans ce navigateur', 'in this browser')}</span>`;
+  return `<h2 class="h2b">${tr('Données de CBModTune', 'CBModTune data')}</h2>
+        <dl class="kv">
+          <dt>${tr('Sauvegarde', 'Save data')}</dt><dd data-save-location>${where}</dd>
+          ${loc ? `<dt>${tr('Dossier', 'Folder')}</dt><dd data-app-folder><code>${esc(loc.dir)}</code> <span class="faint">${tr('downloads, installs, backups : gardés par Tout réinitialiser', 'downloads, installs, backups: kept by Reset everything')}</span></dd>` : ''}
+        </dl>
+        <p class="actions-group"><button class="btn small" data-reset-all title="${esc(tr('Comme au premier lancement : profil, dossier du jeu, clé Nexus, langue', 'Like the very first launch: profile, game folder, Nexus key, language'))}">${tr('Tout réinitialiser', 'Reset everything')}</button></p>`;
+}
+
+async function resetAll() {
+  const msg = tr(
+    'Tout réinitialiser ?\n\nCBModTune efface ton profil (nom, choix, historique), le dossier du jeu, ta clé Nexus, la liste des téléchargements et la langue, puis redémarre comme au premier lancement.\n\nIl garde les archives téléchargées (downloads) et de quoi désinstaller les mods déjà copiés dans le jeu (installs, backups). Le jeu n\'est pas touché.',
+    'Reset everything?\n\nCBModTune erases your profile (name, choices, history), the game folder, your Nexus key, the download list and the language, then restarts as on the very first launch.\n\nIt keeps the downloaded archives (downloads) and what it needs to uninstall mods already copied into the game (installs, backups). The game is not touched.');
+  if (!confirm(msg)) return;
+  const done = (text, bad) => { $('#view').innerHTML = `<div class="page"><p class="${bad ? 'notice bad' : 'empty'}" data-reset-done>${esc(text)}</p></div>`; };
+  let where;
+  try { where = await resetEverything(); } catch (e) {
+    return done(tr(`La sauvegarde n'a pas pu être effacée (${e?.message ?? e?.code ?? e}). Ferme CBModTune et lance Reinitialiser-CBModTune.bat.`, `The save data couldn't be erased (${e?.message ?? e?.code ?? e}). Close CBModTune and run Reinitialiser-CBModTune.bat.`), true);
+  }
+  if (where === 'browser') { location.reload(); return; }
+  done(tr('Tout est effacé. CBModTune redémarre…', 'Everything is erased. CBModTune is restarting…'));
+  try { await relaunchApp(); } catch {
+    done(tr('Tout est effacé. Ferme CBModTune puis relance-le : il démarrera comme la première fois.', 'Everything is erased. Close CBModTune and start it again: it will start as on the very first launch.'));
+  }
 }
 
 // ------------------------------------------------------------ Presets (grille comparative)
@@ -1346,8 +1381,9 @@ function onClick(e) {
     return update();
   }
   if ('exportProfile' in ds) return download(`cbmodtune-profil-${profile.name.replace(/\W+/g, '-')}.json`, { ...profile, exported_at: now(), catalog_version: idx.cat.catalog_version });
+  if ('resetAll' in ds) return resetAll();
   if ('reset' in ds) {
-    if (!confirm(tr('Tout remettre à zéro ? L\'historique sera effacé.', 'Reset everything? The history will be erased.'))) return;
+    if (!confirm(tr('Remettre le profil à zéro ? Tes choix et l\'historique seront effacés.', 'Reset the profile? Your choices and history will be erased.'))) return;
     profile = defaultProfile();
     return update();
   }

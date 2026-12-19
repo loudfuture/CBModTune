@@ -294,6 +294,13 @@ async function restart(N, name) {
   await N.app.exit();
 }
 
+// Relance de l'exe en cours, mêmes arguments (« Tout réinitialiser », main.js) : le même mécanisme que la mise à jour.
+// Lève une erreur si la relance n'a pas pu être lancée (l'application reste alors ouverte).
+export async function relaunchApp() {
+  const N = await loadClient();
+  await restart(N);
+}
+
 // ---------------------------------------------------------------- navigateur (prototype web)
 
 async function getVersionDoc(url) {
