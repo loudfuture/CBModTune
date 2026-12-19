@@ -10,7 +10,7 @@
   "enableNativeAPI": true,
   "tokenSecurity": "one-time",
   "dataLocation": "app",
-  "storageLocation": "app",
+  "storageLocation": "system",
   "logging": {
     "enabled": true,
     "writeToLogFile": false
@@ -25,6 +25,7 @@
     "storage.getData",
     "storage.setData",
     "os.getEnv",
+    "os.getPath",
     "os.spawnProcess",
     "os.updateSpawnedProcess",
     "os.showFolderDialog",

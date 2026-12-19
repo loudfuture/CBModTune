@@ -91,6 +91,8 @@ correspondre). Le manifeste est publié en dernier.
   n'est pas souvent téléchargé → « Conserver » ; SmartScreen « Windows a protégé votre ordinateur » →
   « Informations complémentaires » → « Exécuter quand même » ; si rien ne s'ouvre : Propriétés → « Débloquer ».
 - Fenêtre 1440×900, redimensionnable (minimum 900×600), taille et position mémorisées.
+- La sauvegarde (profil, dossier du jeu, clé Nexus) est dans `%APPDATA%\mem.cyberlauncher1.launcher\.storage\` ;
+  Profil → ligne « Sauvegarde » donne le chemin exact, « Tout réinitialiser » repart de zéro (« Remise à zéro »).
 - Les liens externes (page Nexus) s'ouvrent dans le navigateur par défaut.
 
 ## Le bouton « Mettre à jour »
@@ -342,8 +344,8 @@ enregistre dans son dossier habituel ; le suivi ligne par ligne est dans l'appli
 ### La clé d'API
 
 - Gardée dans `localStorage` sous `mem.nexus.v1` (clé, nom, premium, date de vérification). Dans l'exe, ce stockage
-  est recopié par `site/js/persist.js` dans le stockage Neutralino du dossier de l'application (`.storage/` à côté de
-  `CBModTune.exe`) : **en clair**. Dans le navigateur : le profil du navigateur, en clair aussi.
+  est recopié par `site/js/persist.js` dans le stockage Neutralino, dans AppData
+  (`%APPDATA%\mem.cyberlauncher1.launcher\.storage\`, voir « Remise à zéro ») : **en clair**. Dans le navigateur : le profil du navigateur, en clair aussi.
 - Jamais dans le profil (ni dans son export JSON), jamais dans l'historique, jamais dans le dépôt ; envoyée seulement
   dans l'en-tête `apikey` à `api.nexusmods.com` (jamais à curl ni au CDN, dont les liens sont déjà signés). Seule la
   fin (4 caractères) est affichée. « Se déconnecter » l'efface ; une clé refusée n'est pas gardée.
@@ -547,8 +549,8 @@ Pas de `reg.exe`, pas de PowerShell, pas de `cmd.exe` autorisé en tant que prog
 
 `downloads/` (fichiers téléchargés), `staging/` (archives ouvertes pendant une installation, effacé à la fin ou à
 « Annuler »), `installs/` (manifestes), `backups/` (fichiers du jeu remplacés ; une sauvegarde est effacée quand elle
-a été remise ; gardée si son fichier a changé depuis). `Reinitialiser-CBModTune.cmd` efface `staging\` mais **garde**
-`installs\` et `backups\` : sans eux, CBModTune ne pourrait plus désinstaller ce qu'il a copié dans le jeu (les manifestes
+a été remise ; gardée si son fichier a changé depuis). « Tout réinitialiser » et `Reinitialiser-CBModTune.bat` les
+gardent (le `.bat` efface seulement `staging\`). Il faut **garder** `installs\` et `backups\` : sans eux, CBModTune ne pourrait plus désinstaller ce qu'il a copié dans le jeu (les manifestes
 sont relus du disque, même après une remise à zéro du profil ; la désinstallation utilise le dossier du jeu noté dans
 chaque manifeste).
 
@@ -725,8 +727,9 @@ Jouer : « Le jeu se lance depuis l'application CBModTune.exe. » La barre march
   `;`, `|`, `&`, `>`, `$`… hors guillemets sont refusées. Neutralino ne vérifie que le nom du programme, pas ses
   arguments : CBModTune n'envoie que des commandes fixes ou des chemins relatifs nettoyés.
 - `tokenSecurity: one-time` : un autre client (navigateur) ne peut pas utiliser l'API native.
-- `nativeAllowList` comprend aussi `storage.getData` et `storage.setData` (profil gardé, voir ci-dessous) et
-  `os.getEnv` (nom du PC, pour le canal dev).
+- `nativeAllowList` comprend aussi `storage.getData` et `storage.setData` (profil gardé, voir ci-dessous),
+  `os.getEnv` (nom du PC, pour le canal dev) et `os.getPath` (chemin réel de la sauvegarde dans AppData, ligne
+  « Sauvegarde », voir « Remise à zéro »).
 
 ## Canal dev : le même bouton, sur le PC du développeur
 
@@ -748,19 +751,99 @@ dit sur le PC de dev. Ce n'est pas une protection, seulement un aiguillage.
 Vérifié avec le binaire Linux (COMPUTERNAME simulé, version précédente à deux boutons ; l'aiguillage est le même) :
 reconnaissance du nom, installation du canal dev, relance, nouvelle version affichée, ancien exe effacé.
 
-## Remise à zéro « premier lancement »
+## Remise à zéro « premier lancement » (19/12/2026, spec §20 point 40)
 
-`scripts/Reinitialiser-CBModTune.cmd` (fins de ligne CRLF, `.gitattributes`), publié sur `/download/` à côté de `CBModTune.exe`.
-Posé à côté de l'exe et lancé : il montre ce qu'il va effacer, demande O / N (`/oui` pour ne rien demander), refuse si
-CBModTune est ouvert (sous l'un ou l'autre nom), puis efface `.storage\` (profil, clé Nexus), `.tmp\` (profil WebView2
-`chromedata`, état de la fenêtre), `%APPDATA%\CBModTune.exe` et `%APPDATA%\MEM.exe` (cache WebView2, un dossier par nom
-d'exe), les restes d'une mise à jour (`CBModTune.exe.old/.new`, `MEM.exe.old/.new`, `resources.neu.new`) et le dossier
-de travail `staging\`. Il reconnaît les deux noms : il marche à côté de `CBModTune.exe` comme d'un ancien `MEM.exe`
-(remplace `Reinitialiser-MEM.cmd`). Ne touche ni au jeu, ni à l'exe, ni aux mods téléchargés, et **garde
-`installs\` et `backups\`** (décision du 18/12/2026) : les effacer rendrait impossible de désinstaller ce que CBModTune a
-copié dans le jeu. Le profil effacé (dont le dossier du jeu et la liste des téléchargements) n'empêche pas la
-désinstallation : les manifestes sont relus du disque et portent le dossier du jeu. Repris de la session locale du 18/12/2026, où il visait l'exe Tauri
-(dossiers sous `%LOCALAPPDATA%`) ; adapté ici à Neutralino, qui range tout à côté de l'exe (`dataLocation: app`).
+Signalé sous Windows : « le .bat ne réinitialise pas vraiment, car le chemin [du dossier du jeu] est encore là » ;
+« le profil s'appelle encore "Profil démo" » ; « où se stocke la save du launcher ? » ; puis « je préfère AppData pour
+la save launcher ».
+
+### Où est la sauvegarde
+
+| Quoi | Où (Windows) | Qui l'efface |
+|---|---|---|
+| **La sauvegarde** : toutes les clés `mem.*` (profil, choix, historique, dossier du jeu, clé Nexus **en clair**, langue, liste des téléchargements) recopiées par `site/js/persist.js` | `%APPDATA%\mem.cyberlauncher1.launcher\.storage\mem_local.neustorage` (dossier `.storage` caché) | bouton et `.bat` |
+| Ancienne sauvegarde (versions jusqu'au 18/12/2026) | `<dossier de l'exe>\.storage\mem_local.neustorage`, puis `….migre` après reprise | bouton et `.bat` |
+| Données du navigateur intégré (WebView2 : cache, `localStorage` par adresse) | `%APPDATA%\<nom de l'exe>` (`CBModTune.exe`, `MEM.exe`, `CBModTune (1).exe`…) | `.bat` |
+| Taille et position de la fenêtre | `<dossier de l'exe>\.tmp\window_state.config.json` | `.bat` |
+| Archives, manifestes, fichiers du jeu remplacés, travail d'installation | `<dossier de l'exe>\downloads`, `installs`, `backups`, `staging` | jamais (`staging` : `.bat`) |
+
+Établi en lisant le code de Neutralino **6.11.0** (tag `v6.11.0`) et les chaînes du binaire Windows :
+- `settings.cpp` : `NL_PATH` = dossier de `argv[0]` (le dossier courant seulement si `argv[0]` n'a pas de dossier) ;
+  `systemDataPath = sago::getDataHome() + "/" + applicationId` ; `dataLocation` choisit `NL_DATAPATH` (ici `app` :
+  `NL_PATH`) : il ne gouverne que `.tmp/` (état de la fenêtre, `auth_info.json`) et le journal (désactivé).
+- `api/storage/storage.cpp` : `storageLocation: "system"` → `<systemDataPath>/.storage`, sinon `<NL_PATH>/.storage` ;
+  sous Windows le dossier `.storage` est marqué **caché** (`SetFileAttributesA(…, FILE_ATTRIBUTE_HIDDEN)`).
+- `lib/platformfolders` : `getDataHome()` = `FOLDERID_RoamingAppData` (`%APPDATA%`, Roaming) sous Windows,
+  `$XDG_DATA_HOME` ou `~/.local/share` sous Linux. C'est aussi ce que rend `os.getPath('data')`.
+- `lib/webview/webview.h` : dossier de données WebView2 = `%APPDATA%\<nom du fichier exe>` (repli `%TEMP%` sans
+  `APPDATA`) ; `.tmp/chromedata` ne sert qu'au mode `chrome`.
+
+Depuis le 19/12/2026 (demande de l'utilisateur) : `"storageLocation": "system"` ; `dataLocation` reste `app` (rien de
+lourd ni de personnel dans `.tmp/`). `downloads/`, `installs/`, `backups/`, `staging/` restent à côté de l'exe : gros
+fichiers et manifestes, liés à cette copie de CBModTune ; l'utilisateur parlait de « la save ».
+
+**Reprise de l'ancienne sauvegarde** (`migrateOldSave`, `persist.js`) : au démarrage, si la sauvegarde AppData n'existe
+pas encore et que `<NL_PATH>/.storage/mem_local.neustorage` existe et se lit (JSON), elle est recopiée dans AppData
+(`filesystem.readFile` puis `storage.setData`), puis l'ancienne est renommée `mem_local.neustorage.migre` (filet de
+sécurité, jamais relu). Écriture dans AppData impossible : l'ancienne reste en place et sert quand même. Une
+sauvegarde AppData déjà présente (même `{}` après une remise à zéro) n'est jamais remplacée par l'ancienne.
+
+**Ligne « Sauvegarde »** (Profil, « Données de CBModTune ») : le chemin de la sauvegarde, construit à l'exécution
+avec `os.getPath('data')` (même fonction que Neutralino), `NL_APPID`, et le dossier de l'exe (`NL_PATH`) pour
+`downloads`, `installs`, `backups`. Droit ajouté pour cela : `os.getPath` (lecture seule ; `os.getEnv('APPDATA')`
+aurait été une supposition). Dans le navigateur : « dans ce navigateur ».
+
+### Deux façons de tout réinitialiser
+
+1. **Dans CBModTune** (sûre, recommandée) : Profil → **Tout réinitialiser** (« Reset everything »), confirmation
+   (`confirm`, comme « Tout annuler »). `resetEverything` (`persist.js`) bloque toute écriture `mem.*`, efface les clés
+   `mem.*` de `localStorage`, réécrit la sauvegarde AppData en `{}` (`storage.setData` ; `storage.clear` et
+   `removeData` ne sont pas autorisés et ne sont pas nécessaires), efface l'ancienne sauvegarde à côté de l'exe et sa
+   copie `.migre`, puis relance l'exe (`relaunchApp`, même mécanisme que la mise à jour). Relance impossible : message
+   « Ferme CBModTune puis relance-le », rien n'est réécrit d'ici là. Dans le navigateur : la page se recharge.
+   Au redémarrage : « My profile », aucun dossier du jeu, aucune clé Nexus, anglais. Garde `downloads/` (archives
+   reconnues par nom et taille), `installs/` et `backups/` (désinstallation). L'ancien bouton « Tout remettre à zéro »
+   devient « Remettre le profil à zéro » (choix et historique seulement).
+2. **`scripts/Reinitialiser-CBModTune.bat`** (publié sur `/download/`), quand l'application ne démarre plus. ASCII
+   seulement, CRLF (`.gitattributes`), sans changement de page de code, sans bloc `( … )` (tout en `goto`), chemins
+   affichés entre guillemets. Posé à côté de l'exe, **ou** l'exe (ou son dossier) glissé dessus ; reconnaît
+   `CBModTune.exe`, `MEM.exe` et les copies « (1) » d'un navigateur ; sinon « ECHEC : CBModTune.exe n'est pas dans ce
+   dossier », rien effacé. CBModTune ouvert : propose de le fermer (`taskkill`), sinon s'arrête. Puis O / N
+   (`/oui` : aucune question, ferme CBModTune) et efface ligne par ligne (« efface », « absent », « ECHEC ») :
+   `%APPDATA%\mem.cyberlauncher1.launcher` (la sauvegarde), `.storage`, `.tmp`, `staging`, `<exe>.WebView2`, les
+   restes de mise à jour, `%APPDATA%` et `%LOCALAPPDATA%` `\CBModTune.exe`, `\MEM.exe`, `\CBModTune (n).exe`,
+   `\MEM (n).exe`, `%LOCALAPPDATA%\mem.cyberlauncher1.launcher` ; montre `installs`, `backups`, `downloads` gardés ;
+   vérifie que plus aucune `.storage` n'existe (AppData et dossier de l'exe) ; résumé, `pause` (sauf `/oui`).
+   Remplace `Reinitialiser-CBModTune.cmd`.
+
+### Pourquoi l'ancien `.cmd` n'a pas suffi (analyse, sans Windows)
+
+Sûr : rien dans CBModTune ne remplit seul le dossier du jeu ni le nom du profil (le dossier du jeu ne vient que de
+`mem.game.v1`) ; ils ne pouvaient revenir que de la sauvegarde `.storage`. Le `.cmd` n'avait donc pas effacé la
+sauvegarde que cet exe lisait. « Profil démo » est le nom par défaut des versions du 18/12/2026 entre 02:09 (profil
+recopié dans `.storage`) et 02:44 (« Mon profil ») : ce profil-là venait de `.storage`.
+Hypothèses, par ordre de vraisemblance : (1) le `.cmd` n'était pas à côté de l'exe lancé (autre dossier, ou exe
+renommé « CBModTune (1).exe » par le navigateur, nom qu'il ne reconnaissait pas) : il disait « n'est pas dans ce
+dossier » et n'effaçait rien ; le dossier `.storage`, caché, ne se voyait pas dans l'Explorateur ; (2) CBModTune
+encore ouvert : refus ; (3) lecture du fichier UTF-8 après `chcp 65001` (lignes accentuées mal découpées par cmd.exe
+sur certaines versions de Windows). Écarté : une sauvegarde ailleurs (Neutralino 6.11 rangeait `.storage` dans
+`NL_PATH`, dossier de l'exe, même lancé d'ailleurs : vérifié avec le binaire Linux, dossier courant différent) et un
+`localStorage` WebView2 qui survivrait (son adresse change avec le port à chaque lancement ; il est de toute façon
+dans `%APPDATA%\CBModTune.exe`, que le `.cmd` effaçait). Le bouton dans l'application ne dépend d'aucune de ces
+conditions ; la ligne « Sauvegarde » donne le chemin exact.
+
+### Anciens noms de profil
+
+« Profil démo » (et « Profil demo », « Demo profile ») s'affichent comme le nom par défaut traduit (« Mon profil » /
+« My profile », `DEFAULT_NAMES` dans `main.js`) ; le nom gardé n'est pas réécrit. Un nom choisi par l'utilisateur
+reste tel quel.
+
+### Essais
+
+`tests/reset.test.mjs` (chemins, configuration, `.bat` : CRLF, ASCII, pas de `chcp` ni de `!`, pas de bloc, variables
+affichées entre guillemets, étiquettes, chemins traités, `installs/backups/downloads` jamais effacés) ;
+`tests/ui/reset.test.mjs` (ligne Sauvegarde FR/EN, Tout réinitialiser confirmé puis refusé, « Profil démo »).
+Bout en bout avec le binaire Linux (script `/tmp/e2e-reset/t.mjs` de la passe, voir « Ce qui est vérifié »).
 
 ## Port et données (correctif NE_CL_IVCTOKN, 18/12/2026)
 
@@ -773,7 +856,8 @@ instance se ferme) : la fenêtre parle alors au mauvais serveur, son jeton est r
 Correctif :
 - `"port": 0` : un port libre différent à chaque lancement, donc jamais deux serveurs sur le même port ;
 - `localStorage` dépend de l'adresse (port compris) et repart donc vide à chaque lancement : `site/js/persist.js`
-  recopie toutes les clés `mem.*` dans `Neutralino.storage` (fichier dans `.storage/`, à côté de l'exe) à chaque
+  recopie toutes les clés `mem.*` dans `Neutralino.storage` (fichier `.storage/mem_local.neustorage`, à côté de l'exe
+  jusqu'au 18/12/2026, dans AppData depuis : « Remise à zéro ») à chaque
   écriture, et les remet au démarrage avant que l'application ne lise son profil. Dans le navigateur, rien ne change ;
 - le client `neutralino.js` est chargé avec une adresse unique (`?t=…`, jamais de copie en cache portant un ancien
   jeton) ; sans jeton (page rechargée alors que le serveur l'a déjà donné), il n'est pas initialisé : pas de barre
@@ -791,18 +875,18 @@ Le profil des versions précédentes (gardé à l'adresse `127.0.0.1:47328`) n'e
 Demande de l'utilisateur : « REBRANDE POUR "CBModTune" et non plus "MEM" ». Le nom affiché change partout (fenêtre,
 page, logo, messages, récap, pages du site, en-tête Nexus `Application-Name: CBModTune`, Neutralino `applicationName`,
 `modes.window.title`, `description`, `cli.binaryName`), l'exe devient `CBModTune.exe`, la remise à zéro
-`Reinitialiser-CBModTune.cmd`.
+`Reinitialiser-CBModTune.cmd` (aujourd'hui `Reinitialiser-CBModTune.bat`).
 
 ### Ce qui garde l'ancien nom, et pourquoi
 
 | Identifiant | Pourquoi il ne change pas |
 |---|---|
 | clés `localStorage` `mem.*` (`mem.profile.v1`, `mem.nexus.v1`, `mem.game.v1`, `mem.downloads.v2`…) | profil, clé Nexus, dossier du jeu, cases des téléchargements : les renommer les perdrait |
-| clé `Neutralino.storage` `mem_local` (fichier `.storage/mem_local.neustorage`) | copie du profil à côté de l'exe (« Port et données ») : même raison |
-| `applicationId` `mem.cyberlauncher1.launcher` | les anciens clients refusent un manifeste d'une autre application (`manifest.applicationId !== NL_APPID`) : la mise à jour casserait |
+| clé `Neutralino.storage` `mem_local` (fichier `.storage/mem_local.neustorage`, dans AppData depuis le 19/12/2026) | copie du profil (« Port et données ») : même raison |
+| `applicationId` `mem.cyberlauncher1.launcher` | nom du dossier de la sauvegarde dans AppData ; les anciens clients refusent un manifeste d'une autre application (`manifest.applicationId !== NL_APPID`) : la mise à jour casserait |
 | marque d'agent `MEM-launcher/neutralino` (`extendUserAgentWith`) | `inLauncher()` la cherche ; aucun intérêt à la changer, et rien ne la montre |
 | variables `MEM_*` des scripts (`MEM_VERSION`, `MEM_OUT`, `MEM_UPDATE_BASE`, `MEM_CHANNEL`, `MEM_NEXUS_API_BASE`, `MEM_WWW`, `MEM_CHROME`) | noms internes, utilisés par d'autres scripts et par les essais |
-| dossiers `downloads/ installs/ backups/ staging/ .storage/ .tmp/` à côté de l'exe | leur nom ne dépend pas de celui de l'exe : rien à déplacer, rien de perdu |
+| dossiers `downloads/ installs/ backups/ staging/ .tmp/` à côté de l'exe (et l'ancien `.storage/`) | leur nom ne dépend pas de celui de l'exe : rien à déplacer, rien de perdu |
 | manifestes d'installation existants (`installs/*.json`) | format inchangé : ils restent lisibles et désinstallables par CBModTune |
 | `*MEM.exe` dans `commandAllowList` (à côté de `*CBModTune.exe`) | relance d'un exe encore nommé `MEM.exe` (anciennes installations en zip, renommage impossible) |
 | `/update/MEM.exe.b64` (copie de `CBModTune.exe.b64`) | ancienne adresse ; les anciens clients suivent le manifeste, la copie évite toute surprise |
@@ -833,7 +917,7 @@ dans le nouveau code :
 4. Le nouveau code accepte les deux noms pour se mettre à jour et installe toujours sous `CBModTune.exe`.
 
 Le cache WebView2 suit le nom de l'exe (`%APPDATA%\MEM.exe` → `%APPDATA%\CBModTune.exe`) : il repart vide, ce qui ne
-perd rien (le profil est dans `.storage/`). L'ancien dossier reste ; `Reinitialiser-CBModTune.cmd` efface les deux.
+perd rien (le profil est dans la sauvegarde `.storage/`). L'ancien dossier reste ; `Reinitialiser-CBModTune.bat` efface les deux.
 
 Canal dev : `publish-dev.sh` publie `CBModTune.exe.b64` (et la copie `MEM.exe.b64`) puis le manifeste dev qui pointe
 vers `CBModTune.exe.b64` ; l'ancien `MEM.exe` du PC de dev suit donc le même chemin.
@@ -870,8 +954,19 @@ suivante, `.old` effacé. Même parcours sur le canal dev (`COMPUTERNAME=DESKTOP
 le fichier écrit par la mise à jour n'a pas le bit exécutable, donc la relance faite par l'**ancien** code échoue ;
 le test fait `chmod` puis lance `MEM.exe` comme l'ancien code l'aurait fait. La relance faite par le **nouveau** code
 après le renommage, elle, marche aussi sous Linux (le renommage garde le bit). Non vérifié : le renommage d'un exe
-en cours d'exécution sous Windows (comportement documenté, déjà utilisé par la mise à jour) et `Reinitialiser-CBModTune.cmd`
-(pas de Windows).
+en cours d'exécution sous Windows (comportement documenté, déjà utilisé par la mise à jour) et `Reinitialiser-CBModTune.bat`
+(pas de Windows ni de wine ici : relu ligne à ligne et vérifié par `tests/reset.test.mjs`).
+
+Remise à zéro et sauvegarde dans AppData (19/12/2026, spec §20 point 40), binaire Linux embarqué lancé sous le nom
+`CBModTune.exe` (`--mode=cloud`, dossier « app dossier » avec une espace, lancé depuis un autre dossier courant,
+`XDG_DATA_HOME` d'essai ; script `/tmp/e2e-reset/t.mjs`) : ancienne sauvegarde à côté de l'exe (nom « Ancien Profil »,
+langue FR, dossier du jeu, compte Nexus) → reprise : nom, langue, dossier du jeu et compte affichés, sauvegarde à
+`$XDG_DATA_HOME/mem.cyberlauncher1.launcher/.storage/mem_local.neustorage`, ancienne renommée `.migre`, plus rien écrit
+à côté de l'exe ni dans le dossier courant ; ligne « Sauvegarde » = ce chemin exact, « Dossier » = celui de l'exe ;
+nom, dossier du jeu, clé factice et FR remplis puis **Tout réinitialiser** : confirmation, ancien processus fermé,
+relance sur un autre port, sauvegarde réécrite `{}`, ancienne et `.migre` effacées ; après relance : anglais,
+« My profile », dossier du jeu « not set », champ de clé Nexus vide, sauvegarde sans rien de l'ancien profil ;
+`installs/`, `backups/`, `downloads/` identiques (empreintes) ; aucune erreur JS.
 
 Options pendant Installer et fichiers déjà présents (18/12/2026, spec §20 point 38), binaire Linux d'essai (faux Nexus
 servant de vraies archives zip, script `main.mjs` et captures dans `~/.claude/jobs/d72c6104/tmp/install-choix/`) :
@@ -902,8 +997,9 @@ d'exécution (comportement documenté de Windows, utilisé par d'autres outils q
   ressources : pour passer à l'exe unique, il faut télécharger `CBModTune.exe` une fois.
 - Chaque mise à jour télécharge l'exe entier (~3 Mo, ~4 Mo en base64).
 - WebView2 garde son cache dans `%APPDATA%\CBModTune.exe` (`%APPDATA%\MEM.exe` pour un exe lancé sous l'ancien nom ;
-  ce n'est qu'un cache, le profil est dans `.storage/`) ; Neutralino garde la taille de la fenêtre dans `.tmp/` et le
-  profil de CBModTune dans `.storage/`, à côté de l'exe. Les mods téléchargés vont dans `downloads/`, les manifestes dans
+  ce n'est qu'un cache) ; la sauvegarde (profil, clé Nexus, dossier du jeu) est dans
+  `%APPDATA%\mem.cyberlauncher1.launcher\.storage\` ; Neutralino garde la taille de la fenêtre dans `.tmp/`, à côté
+  de l'exe. Les mods téléchargés vont dans `downloads/`, les manifestes dans
   `installs/`, les sauvegardes dans `backups/`, le travail d'installation dans `staging/`, à côté de l'exe. Dans le
   jeu, seulement ce que le bouton Installer a annoncé (son nombre) et que le récap détaille, fichier par fichier.
 - Exe non signé (SmartScreen au premier lancement) ; pas d'installeur ni de raccourci créé ; Windows x64 seulement

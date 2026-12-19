@@ -718,10 +718,10 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     fenêtre et de la page, logo, messages, info-bulles, récap, accueil et page de téléchargement, en-tête Nexus
     `Application-Name`, Neutralino (`applicationName`, titre, `description`, `cli.binaryName`), README, CLAUDE.md, docs.
     L'exe s'appelle `CBModTune.exe` (`/download/CBModTune.exe`, `/update/CBModTune.exe.b64`, plus `/update/MEM.exe.b64`,
-    copie identique) ; `Reinitialiser-CBModTune.cmd` remplace `Reinitialiser-MEM.cmd` et reconnaît les deux noms.
+    copie identique) ; `Reinitialiser-CBModTune.cmd` (aujourd'hui `.bat`, point 40) remplace `Reinitialiser-MEM.cmd` et reconnaît les deux noms.
     - **Gardés sous l'ancien nom** (sinon profil perdu ou mise à jour cassée) : clés `mem.*`, `mem_local`,
       `applicationId` `mem.cyberlauncher1.launcher`, marque `MEM-launcher/neutralino`, variables `MEM_*` des scripts,
-      dossiers `downloads/ installs/ backups/ staging/ .storage/ .tmp/`, manifestes d'installation.
+      dossiers `downloads/ installs/ backups/ staging/ .storage/ .tmp/` (`.storage/` dans AppData depuis le point 40), manifestes d'installation.
     - **Migration en un clic** : l'ancien `MEM.exe` installe le nouvel exe sous `MEM.exe` (son code n'a pas changé) ;
       au démarrage, le nouvel exe voit qu'il s'appelle `MEM.exe` (ou « MEM (1).exe »), se renomme en `CBModTune.exe`
       si ce nom est libre, se relance ; `MEM.exe.old` est effacé au lancement suivant. La mise à jour accepte les
@@ -823,6 +823,26 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     Logique pure : `site/js/dl-core.js` (`tests/dl-loadout.test.mjs`) ; parcours : `tests/ui/telechargements.test.mjs` ;
     détails, reprise par curl et essais de bout en bout : `docs/launcher.md` « L'onglet par loadout, Pause / Reprendre /
     Arrêter ».
+
+40. **Vraie remise à zéro, sauvegarde dans AppData** (19/12/2026, demandes de l'utilisateur : « le .bat ne
+    réinitialise pas vraiment, car le chemin est encore là », « le profil s'appelle encore "Profil démo" », « il faut
+    un vrai .bat qui reset réellement », « où se stocke la save du launcher ? », « je préfère AppData pour la save
+    launcher »).
+    - **La sauvegarde** (toutes les clés `mem.*` : profil, dossier du jeu, clé Nexus, langue, téléchargements) va dans
+      `%APPDATA%\mem.cyberlauncher1.launcher\.storage\mem_local.neustorage` (`storageLocation: "system"`) ;
+      l'ancienne, à côté de l'exe, est reprise une fois puis renommée `.migre`. `downloads/ installs/ backups/
+      staging/ .tmp/` restent à côté de l'exe (gros fichiers, manifestes ; « la save » seulement).
+    - **Profil → « Tout réinitialiser »** (« Reset everything »), confirmé : efface toutes les clés `mem.*` et la
+      sauvegarde (et l'ancienne), relance l'exe ; au redémarrage « My profile », pas de dossier du jeu, pas de clé
+      Nexus, anglais. Garde `downloads/` (archives reconnues par nom et taille), `installs/`, `backups/`. L'ancien
+      bouton devient « Remettre le profil à zéro ».
+    - **Ligne « Sauvegarde »** (« Save data ») dans Profil : chemin réel lu à l'exécution (`os.getPath('data')`), et le
+      dossier de l'exe ; dans le navigateur « dans ce navigateur ».
+    - **`Reinitialiser-CBModTune.bat`** remplace le `.cmd` : ASCII, CRLF, sans `chcp` ; à côté de l'exe ou exe glissé
+      dessus ; propose de fermer CBModTune ; efface ligne par ligne (efface / absent / ECHEC) la sauvegarde AppData,
+      l'ancienne `.storage`, `.tmp`, `staging`, les données WebView2 possibles ; vérifie, résume, `pause` ; `/oui`.
+    - **Anciens noms par défaut** (« Profil démo ») affichés comme « Mon profil » / « My profile », sans réécriture.
+    Détails, analyse de la cause et essais : `docs/launcher.md` « Remise à zéro ».
 
 ### Non fait / en attente
 

@@ -8,7 +8,7 @@
 #   /download/CBModTune.exe                 l'exe autonome, si dist/launcher/ le contient
 #   /download/MEM.exe                       le même, pour les anciens liens (il se renomme seul)
 #   /download/CBModTune-sources.zip         le code source du commit publié (git archive HEAD)
-#   /download/Reinitialiser-CBModTune.cmd   remise à zéro « premier lancement » (scripts/), reconnaît aussi MEM.exe
+#   /download/Reinitialiser-CBModTune.bat   remise à zéro « premier lancement » (scripts/), reconnaît aussi MEM.exe
 #   /update/manifest.json, CBModTune.exe.b64, MEM.exe.b64 (même fichier, ancien nom), resources.neu(.b64)
 #                          si dist/launcher/ les contient
 #   /update/dev/           canal dev (dist/launcher-dev/, sinon copie du canal normal), lu par le
@@ -54,7 +54,7 @@ if [ -d "$LAUNCHER" ]; then
   if [ -f "$LAUNCHER/$EXE_NAME" ]; then
     cp "$LAUNCHER/$EXE_NAME" "$OUT/download/$EXE_NAME"
     ZIP="$OUT/download/$EXE_NAME"
-    cp "$ROOT/scripts/Reinitialiser-CBModTune.cmd" "$OUT/download/Reinitialiser-CBModTune.cmd"
+    cp "$ROOT/scripts/Reinitialiser-CBModTune.bat" "$OUT/download/Reinitialiser-CBModTune.bat"
     # Ancienne adresse /download/MEM.exe (liens déjà partagés) : le même exe ; lancé sous le nom MEM.exe, il se
     # renomme seul en CBModTune.exe au premier démarrage (docs/launcher.md, « Renommage en CBModTune »).
     cp "$LAUNCHER/$EXE_NAME" "$OUT/download/MEM.exe"

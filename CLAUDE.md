@@ -26,7 +26,8 @@
 - **Installation réelle, seulement dans CBModTune.exe, avec garde-fous** (spec §20 points 30 et 32) : un clic sur Installer
   (barre d'action) télécharge, prépare, retire ce qui n'est plus choisi puis copie, sans confirmation ; rien n'est écrit
   dans le jeu avant que tout soit préparé, et une fenêtre arrête tout s'il y a un problème ; sauvegarde de tout fichier remplacé (`backups/`), manifeste
-  (`installs/`), désinstallation exacte ; jamais d'écriture hors du dossier du jeu choisi et du dossier de CBModTune, jamais
+  (`installs/`), désinstallation exacte ; jamais d'écriture hors du dossier du jeu choisi et du dossier de CBModTune (seule la
+  sauvegarde du profil, écrite par Neutralino, est dans `%APPDATA%\mem.cyberlauncher1.launcher`, spec §20 point 40), jamais
   d'effacement hors du manifeste, jeu fermé. Le navigateur n'installe rien. Détails : `docs/launcher.md` « Installation dans le jeu ».
 - **Barre d'action** (spec §20 point 32) : un seul bouton Installer dont le libellé et le nombre disent l'écart entre
   les choix de CBModTune et le jeu (« Installer (N) », « Installer en + (N) », « Réinstaller (N) », « ✓ Installé » + « Jouer ») ;

@@ -1,2 +1,3 @@
-# Les fichiers .cmd de Windows gardent des fins de ligne CRLF ; le reste du dépôt est en LF.
+# Les fichiers .cmd et .bat de Windows gardent des fins de ligne CRLF ; le reste du dépôt est en LF.
 *.cmd text eol=crlf
+*.bat text eol=crlf
