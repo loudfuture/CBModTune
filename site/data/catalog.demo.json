@@ -1854,8 +1854,8 @@
                   "fr",
                   "en"
                 ],
-                "why": "ton navigateur est en français ; l'anglais sert de secours",
-                "why_en": "your browser is in French; English is the fallback"
+                "why": "tu veux tes mods en français ; l'anglais sert de secours",
+                "why_en": "you want your mods in French; English is the fallback"
               },
               {
                 "if": {
@@ -1865,8 +1865,8 @@
                   "de",
                   "en"
                 ],
-                "why": "ton navigateur est en allemand ; l'anglais sert de secours",
-                "why_en": "your browser is in German; English is the fallback"
+                "why": "tu veux tes mods en allemand ; l'anglais sert de secours",
+                "why_en": "you want your mods in German; English is the fallback"
               },
               {
                 "if": {
@@ -1876,8 +1876,8 @@
                   "es",
                   "en"
                 ],
-                "why": "ton navigateur est en espagnol ; l'anglais sert de secours",
-                "why_en": "your browser is in Spanish; English is the fallback"
+                "why": "tu veux tes mods en espagnol ; l'anglais sert de secours",
+                "why_en": "you want your mods in Spanish; English is the fallback"
               },
               {
                 "then": [

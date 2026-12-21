@@ -7,7 +7,7 @@ import {
   newManifest, readManifest, sameStats, uninstallPlan, uninstallBlockers, extractCommand, extractOk,
   gameRunningCommand, parseGameRunning, stamp, manifestName, backupRel, relKey,
 } from '../site/js/install-core.js';
-import { defaultFileChoice } from '../site/js/nexus.js';
+import { guide } from '../site/js/files-core.js';
 import { useLang } from '../site/js/i18n.js';
 
 // Les attentes ci-dessous sont en français (langue au choix) ; l'anglais (langue par défaut) a son test à la fin.
@@ -193,7 +193,7 @@ test('jeu lancé : tasklist sous Windows (CSV), pgrep dans la version d\'essai L
   assert.equal(parseGameRunning('Linux', 2, ''), null);
 });
 
-test('fichiers cochés par défaut : le dernier MAIN, plus les optionnels qui portent le nom d\'un choix', () => {
+test('fichiers cochés par défaut : le dernier MAIN, le contenu optionnel, les langues choisies', () => {
   const files = [
     { file_id: 1, category_id: 1, category_name: 'MAIN', name: 'AI Companions', file_name: 'AIC-1.zip', uploaded_timestamp: 100 },
     { file_id: 2, category_id: 1, category_name: 'MAIN', name: 'AI Companions', file_name: 'AIC-2.zip', uploaded_timestamp: 200 },
@@ -202,10 +202,10 @@ test('fichiers cochés par défaut : le dernier MAIN, plus les optionnels qui po
     { file_id: 5, category_id: 4, category_name: 'OLD_VERSION', name: 'Omni Voices old', file_name: 'old.zip', uploaded_timestamp: 10 },
     { file_id: 6, category_id: 5, category_name: 'MISCELLANEOUS', name: 'Omnivoices-ish', file_name: 'x.zip', uploaded_timestamp: 10 },
   ];
-  assert.deepEqual([...defaultFileChoice(files)], [2]);
-  assert.deepEqual([...defaultFileChoice(files, ['Omni Voices', 'Francais'])].sort(), [2, 3, 4], 'accents ignorés, ancienne version jamais cochée');
-  assert.deepEqual([...defaultFileChoice(files, ['fr'])], [2], 'un choix trop court ne coche rien');
-  assert.deepEqual([...defaultFileChoice([])], []);
+  assert.deepEqual([...guide(files).suggested].sort(), [2, 3], 'sans choix : le contenu en plus est coché, pas une langue qui n\'est pas la tienne');
+  assert.deepEqual([...guide(files, { avoid: ['Omni Voices'] }).suggested], [2], 'un choix écarté n\'est pas coché');
+  assert.deepEqual([...guide(files, { hints: ['Omni Voices', 'Francais'] }).suggested].sort(), [2, 3, 4], 'accents ignorés, ancienne version jamais cochée');
+  assert.deepEqual([...guide([]).suggested], []);
   assert.equal(relKey('A/B'), 'a/b');
 });
 

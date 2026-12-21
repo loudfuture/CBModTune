@@ -173,8 +173,10 @@ describe('interface : barre d\'action (Installer, Jouer)', { skip: skip ?? false
     const win = '#modal[open] [data-opt-window]';
     await page.locator(`${win} [data-opt-file]`).first().waitFor();
     const checked = () => page.locator(`${win} [data-opt-file]:checked`).evaluateAll((l) => l.map((e) => Number(e.value)).sort());
-    assert.deepEqual(await checked(), [1, 2], 'principal + Pocket voices (choix Pocket)');
-    assert.equal((await bar(page)).count, 2, 'deux fichiers à installer');
+    assert.deepEqual(await checked(), [1, 2, 4], 'principal + Pocket voices (choix Pocket) + contenu optionnel');
+    assert.equal((await bar(page)).count, 3, 'trois fichiers à installer');
+    await page.locator(`${win} [data-opt-file][value="4"]`).uncheck();
+    assert.equal((await bar(page)).count, 2, 'une partie de moins : -1, tout de suite');
     await page.locator(`${win} [data-opt-file][value="4"]`).check();
     assert.equal((await bar(page)).count, 3, 'une partie de plus : +1, tout de suite');
     // La voix passe à Omni : le fichier Pocket est décoché, Omni coché ; le reste ne bouge pas.

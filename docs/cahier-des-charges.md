@@ -850,6 +850,34 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     copie en texte les choix et fichiers de chaque mod (`[x]` / `[ ]`, conseillé, état, taille, numéro Nexus), puis
     « Ma question : » à compléter. Ni clé Nexus, ni chemin du PC. Texte pur : `optionsReport` (`options-core.js`).
 
+42. **Options des mods : une page par décision, contenu coché d'avance** (21/12/2026, demande de l'utilisateur : « trop
+    de langues déjà cochées », fichiers principaux et extensions décochés (Night City Allies, Cyberbane, AI Companions),
+    « je veux pas que le user passe à côté de content », « "Installation : options" comme un truc avec plusieurs pages,
+    chaque page nous aide à cocher », « le plus tôt possible lui donner la possibilité de customiser »).
+    Remplace la liste unique du point 38 (le reste du point 38 ne change pas).
+    - **Causes vérifiées** : (1) quand l'auteur met un fichier à jour, Nexus remplace son identifiant ; la case partait
+      avec l'ancien et le nouveau restait décoché, fichier principal compris ; (2) un seul fichier principal était pris,
+      donc jamais les extensions rangées en « principal » ; (3) le choix « Pocket » cochait tout fichier dont le nom
+      contient « Pocket », donc toutes les langues.
+    - **Parcours** : langues (une seule question, pour tous les mods), une page par mod qui a quelque chose à décider,
+      résumé (dès deux mods : fichiers, taille, « Modifier »), puis Installer. La fenêtre s'ouvre au clic : les listes
+      Nexus se lisent pendant qu'on répond (trois à la fois, mods avant outils). « Prendre le conseillé partout » saute le
+      reste. Un mod sans rien à décider, ou un outil (CET…), n'a pas de page.
+    - **Sur une page** : « Conseillé », « Tout prendre », « Juste l'essentiel » ; fichiers rangés par rôle (le mod, une
+      version parmi plusieurs, selon tes choix, dans tes langues, Personnages / Lieux / Animations…, contenu en plus, à
+      toi de voir, compatibilité) ; repliés : autres langues, autre version du jeu, pour les créateurs. Description de
+      l'auteur (Nexus) sous chaque nom. Principal décoché : dit en rouge.
+    - **Coché d'avance** : principal, extensions, contenu « optionnel », langues choisies (voix : toutes ; traduction :
+      une seule, deux écriraient les mêmes textes), compatibilité avec un mod choisi. Pas coché mais visible : « divers »
+      et tout ce dont le rôle n'est pas sûr. Le rôle est lu dans le nom du fichier, sur le PC : un conseil, jamais
+      présenté comme vérifié.
+    - **Mises à jour** : la case suit le fichier remplaçant (`file_updates` de Nexus, sinon même nom) ; ce que
+      l'utilisateur a coché ou décoché lui-même reste. Anciennes cases corrigées une fois, options redemandées une fois.
+    - **À tout moment** : bouton « Options des mods » dans Téléchargements et dans le récap d'installation.
+    Logique pure : `site/js/files-core.js` (`tests/files.test.mjs`, vraies listes de l'utilisateur) ; parcours :
+    `runOptions` (`site/js/install.js`), `tests/ui/parcours-options.test.mjs`. Données : `mem.modlangs.v1`, `sug` et
+    `confirmed.rules` dans `mem.downloads.v2`.
+
 ### Non fait / en attente
 
 - NightCoop et SPARKY Protocol : non ajoutés, rôle à confirmer par l'utilisateur.

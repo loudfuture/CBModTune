@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { errorDetail,
-  parseNxm, nxmExpired, pickMainFile, visibleFiles, fileSize, sizeMatches, formatSize, sanitizeFileName,
+  parseNxm, nxmExpired, withReplaces, visibleFiles, fileSize, sizeMatches, formatSize, sanitizeFileName,
   normalizeHeaders, readQuota, quotaBlockedUntil, allowedDownloadUrl, nexusFilesPage, interpretResponse,
   nexusAccount, nexusRequiredMessage, NexusError,
 } from '../site/js/nexus.js';
@@ -41,10 +41,9 @@ const files = [
 ];
 
 test('fichier par défaut : le dernier MAIN ; anciennes versions et archives cachées', () => {
-  assert.equal(pickMainFile(files).file_id, 2);
   assert.deepEqual(visibleFiles(files).map((f) => f.file_id), [2, 1, 3]);
-  assert.equal(pickMainFile(files.filter((f) => f.category_id !== 1)), null);
-  assert.equal(pickMainFile(null), null);
+  assert.deepEqual(withReplaces([{ file_id: 9 }, { file_id: 8 }], [{ old_file_id: 7, new_file_id: 9 }, null]), [{ file_id: 9, replaces: [7] }, { file_id: 8 }]);
+  assert.deepEqual(withReplaces([{ file_id: 9 }], undefined), [{ file_id: 9 }]);
 });
 
 test('taille : octets exacts si fournis, sinon Ko × 1024 avec tolérance', () => {

@@ -102,47 +102,12 @@ export function visibleFiles(files) {
     .sort((a, b) => (isMain(b) - isMain(a)) || (fileTime(b) - fileTime(a)) || (b.file_id - a.file_id));
 }
 
-// Fichier par défaut : le dernier fichier MAIN mis en ligne ; aucun s'il n'y a pas de MAIN.
-// Avec des choix (hints : variante, voix, langue…) et plusieurs MAIN, le plus récent dont le nom contient un choix
-// (un mod qui met chaque variante dans son propre fichier principal : « Balanced », « Ultra »…).
-export function pickMainFile(files, hints = []) {
-  const mains = visibleFiles(files).filter(isMain);
-  const hs = foldHints(hints);
-  return (hs.length ? mains.find((f) => nameHas(f, hs)) : null) ?? mains[0] ?? null;
-}
-
-// Fichiers cochés par défaut dans Téléchargements : le dernier fichier MAIN, plus les fichiers optionnels dont le
-// nom contient un choix d'installation de l'utilisateur (ex. « Omni Voices », « Français »). Rien d'inventé : seuls
-// les vrais fichiers de la liste de Nexus sont cochés, par leur vrai identifiant.
-const fold = (s) => String(s ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-function foldHints(hints) { return (hints ?? []).map(fold).filter((h) => h.length >= 3); }
-function nameHas(f, hs) {
-  const name = ` ${fold(`${f.name ?? ''} ${f.file_name ?? ''}`)} `;
-  return hs.some((h) => name.includes(` ${h} `));
-}
-export function defaultFileChoice(files, hints = []) {
-  const out = new Set();
-  const main = pickMainFile(files, hints);
-  if (main) out.add(main.file_id);
-  const hs = foldHints(hints);
-  if (!hs.length) return out;
-  for (const f of visibleFiles(files)) {
-    if (isMain(f)) continue;
-    if (nameHas(f, hs)) out.add(f.file_id);
-  }
-  return out;
-}
-
-// Un choix change (voix, langue, variante) alors que la liste des fichiers est déjà connue : les fichiers que
-// l'ancien choix avait cochés tout seuls sont décochés, ceux du nouveau choix cochés ; les cases que
-// l'utilisateur a changées lui-même sur d'autres fichiers restent comme elles sont. Rend un nouveau Set.
-export function reapplyHints(files, checked, oldHints = [], newHints = []) {
-  const before = defaultFileChoice(files, oldHints);
-  const after = defaultFileChoice(files, newHints);
-  const out = new Set(checked ?? []);
-  for (const id of before) if (!after.has(id)) out.delete(id);
-  for (const id of after) if (!before.has(id)) out.add(id);
-  return out;
+// Fichiers cochés d'avance et rôle de chaque fichier : files-core.js (guide). Une nouvelle version remplace un fichier :
+// Nexus le dit dans file_updates, noté ici sur le nouveau fichier (replaces : identifiants remplacés).
+export function withReplaces(files, updates) {
+  const by = new Map();
+  for (const u of Array.isArray(updates) ? updates : []) if (Number.isInteger(u?.old_file_id) && Number.isInteger(u?.new_file_id)) by.set(u.new_file_id, [...(by.get(u.new_file_id) ?? []), u.old_file_id]);
+  return files.map((f) => (by.has(f?.file_id) ? { ...f, replaces: by.get(f.file_id) } : f));
 }
 
 // Taille en octets : size_in_bytes si Nexus la donne, sinon size_kb (ou size) × 1024 (approchée).
@@ -273,7 +238,7 @@ export function interpretResponse(status, body, ctx, quota = null) {
   }
   if (ctx === 'files') {
     if (!data || !Array.isArray(data.files)) throw new NexusError(TXT.odd, status);
-    return data.files;
+    return withReplaces(data.files, data.file_updates);
   }
   // download_link.json : liste de { name, short_name, URI }, la préférée en premier.
   if (!Array.isArray(data) || !data.length || typeof data[0].URI !== 'string') throw new NexusError(TXT.odd, status);

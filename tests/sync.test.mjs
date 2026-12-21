@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pendingChanges, actionState, syncPlan, keepFailedReinstalls, playCommand, PLAY_TXT } from '../site/js/sync-core.js';
-import { pickMainFile, defaultFileChoice, reapplyHints } from '../site/js/nexus.js';
+import { guide, resuggest } from '../site/js/files-core.js';
 import { useLang } from '../site/js/i18n.js';
 
 // Les libellés vérifiés ci-dessous sont en français ; l'anglais (langue par défaut) a son test plus bas.
@@ -250,20 +250,17 @@ const F = [
   { file_id: 4, category_id: 3, category_name: 'OPTIONAL', name: 'Omni Voices', uploaded_timestamp: 6 },
 ];
 
-test('pickMainFile : avec plusieurs fichiers principaux, celui de la variante choisie', () => {
-  assert.equal(pickMainFile(F).file_id, 2, 'sans choix : le plus récent');
-  assert.equal(pickMainFile(F, ['Balanced']).file_id, 1);
-  assert.equal(pickMainFile(F, ['Rien de tel']).file_id, 2);
-  assert.deepEqual([...defaultFileChoice(F, ['Balanced', 'Pocket'])].sort(), [1, 3]);
+const sug = (hints) => guide(F, { hints, avoid: ['Pocket', 'Omni Voices'].filter((x) => !hints.includes(x)) });
+test('plusieurs fichiers principaux : celui de la variante choisie', () => {
+  assert.deepEqual([...sug(['Balanced']).suggested], [1]);
+  assert.deepEqual([...sug(['Ultra']).suggested], [2]);
+  assert.deepEqual([...sug(['Balanced', 'Pocket']).suggested].sort(), [1, 3]);
 });
 
-test('reapplyHints : changer de choix décoche les fichiers de l\'ancien, coche ceux du nouveau, garde le reste', () => {
-  const checked = new Set([2, 3]); // défaut avec Pocket
-  assert.deepEqual([...reapplyHints(F, checked, ['Pocket'], ['Omni Voices'])].sort(), [2, 4]);
-  // l'utilisateur avait aussi coché Omni lui-même : il reste coché
-  assert.deepEqual([...reapplyHints(F, new Set([2, 3, 4]), ['Pocket'], ['Omni Voices'])].sort(), [2, 4]);
-  // variante : Ultra → Balanced change le fichier principal
-  assert.deepEqual([...reapplyHints(F, new Set([2]), ['Ultra'], ['Balanced'])], [1]);
-  // même choix : rien ne bouge
-  assert.deepEqual([...reapplyHints(F, new Set([3]), ['Pocket'], ['Pocket'])], [3]);
+test('changer de choix décoche les fichiers de l\'ancien, coche ceux du nouveau, garde le reste', () => {
+  const go = (checked, a, b) => [...resuggest(checked, sug(a).suggested, sug(b))].sort();
+  assert.deepEqual(go([1, 3], ['Pocket'], ['Omni Voices']), [1, 4]);
+  assert.deepEqual(go([1, 3, 4], ['Pocket'], ['Omni Voices']), [1, 4], 'Omni coché à la main : il reste');
+  assert.deepEqual(go([2], ['Ultra'], ['Balanced']), [1], 'la variante change le fichier principal');
+  assert.deepEqual(go([3], ['Pocket'], ['Pocket']), [3], 'même choix : rien ne bouge');
 });

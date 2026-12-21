@@ -14,10 +14,11 @@
 import { inLauncher, loadClient, onDevPc } from './updater.js';
 import * as C from './install-core.js';
 import * as S from './sync-core.js';
-import { downloadedFor, downloadsBusy, processDetail, desiredFiles, ensureDownloads, ensureListed, adoptPresent, optionsToAsk, confirmOptions,
+import { downloadedFor, downloadsBusy, processDetail, desiredFiles, ensureDownloads, ensureListed, adoptPresent, optionsToAsk, confirmOptions, hasOptions, optionsSum, optionsLabel, redraw, langsAnswered, modLangs, setModLangs,
   optionBlockHtml, optionsDebug, freshFiles, selfInstalledKeys } from './downloads.js';
 import { optionsReport } from './options-core.js';
-import { nexusAccount, nexusRequiredMessage } from './nexus.js';
+import { MOD_LANGS, langLabel } from './files-core.js';
+import { nexusAccount, nexusRequiredMessage, formatSize } from './nexus.js';
 import { tr, lang } from './i18n.js';
 
 const GAME_STORE = 'mem.game.v1';
@@ -54,7 +55,7 @@ export const TXT = {
 class InstallError extends Error { constructor(msg) { super(msg); this.userMessage = msg; } }
 const userMsg = (e, fallback) => (e instanceof InstallError ? e.userMessage : fallback);
 
-let ui = { openModal: () => {}, closeModal: () => {}, rerender: () => {}, onChanged: () => {}, journal: () => {}, refreshBar: () => {}, gameBuild: () => '' };
+let ui = { openModal: () => {}, closeModal: () => {}, rerender: () => {}, onChanged: () => {}, journal: () => {}, refreshBar: () => {}, gameBuild: () => '', options: () => ({ items: [], choices: [] }) };
 
 // ---------------------------------------------------------------- dossier du jeu (Réglages)
 
@@ -361,30 +362,158 @@ function failModal(text, extra = '') {
 
 // ---------------------------------------------------------------- étape « options » (avant de télécharger)
 
-// Pour chaque élément à installer dont les choix n'ont jamais été confirmés (ou dont la liste Nexus a un nouveau
-// fichier) : ses choix et ses fichiers Nexus, avec leur état, dans la fenêtre d'installation. « Continuer »
-// confirme et poursuit ; « Annuler » (ou la croix) arrête tout, rien n'est téléchargé ni écrit.
-let optStep = null; // { keys, fresh: Map(clé → fichiers nouveaux), resolve }
-const optionBlocks = () => optStep.keys.map((k) => optionBlockHtml(k, { fresh: optStep.fresh.get(k) })).join('');
-const optionsBody = () => `<div class="opt-step" data-inst-options>${optionBlocks()}</div>`;
-function askOptions(keys, choiceIdsOf) {
-  return new Promise((resolve) => {
-    optStep = {
-      keys,
-      fresh: new Map(keys.map((k) => [k, freshFiles(k)])),
-      resolve: (ok) => { optStep = null; if (ok) confirmOptions(keys, choiceIdsOf); resolve(ok); },
-    };
-    ui.openModal(tr('Installation : options', 'Installation: options'), optionsBody(),
-      `${onDevPc() ? `<button class="btn opt-copy" data-opt-copy title="${tr('PC de développement : copie ce qui est coché ou non', 'Dev PC: copies what is checked or not')}">Copy</button>` : ''}
-       <button class="btn" data-opt-cancel>${tr('Annuler', 'Cancel')}</button>
-       <button class="btn primary" data-opt-continue>${tr('Continuer', 'Continue')}</button>`);
+// Un parcours, une page par décision (spec §20 point 42) : tes langues (une seule fois), puis chaque mod qui a quelque
+// chose à choisir, puis le résumé. La fenêtre s'ouvre dès le clic : les listes Nexus se lisent pendant qu'on répond,
+// les pages s'ajoutent à la suite quand elles sont prêtes. « Annuler » (ou la croix) arrête tout, rien n'est
+// téléchargé ni écrit. En relecture (review, bouton « Options des mods ») : mêmes pages, sans rien installer.
+let optStep = null; // { keys, pages: [{ id, key? }], at, seen: Map(clé → fichiers nouveaux), load: { done, total } | null, wait, review, resolve }
+const LANG_PAGE = 'langues', SUM_PAGE = 'resume';
+const optSum = () => optStep.pages.filter((p) => p.key).length > 1;
+
+async function runOptions(keys, choiceIdsOf, review = false) {
+  // Les mods d'abord : les outils (CET, redscript…) n'ont rien à décider, leurs listes peuvent attendre.
+  const order = [...keys.filter((k) => !k.startsWith('fw:')), ...(review ? [] : keys.filter((k) => k.startsWith('fw:')))];
+  let finish;
+  const over = new Promise((r) => { finish = r; });
+  const st = { keys: order, pages: review || !langsAnswered() ? [{ id: LANG_PAGE }] : [], at: 0, seen: new Map(), load: { done: 0, total: order.length }, wait: false, skip: false, review, done: false };
+  st.resolve = (ok) => {
+    if (st.done) return;
+    st.done = true; optStep = null;
+    if (ok) { if (!langsAnswered()) setModLangs(modLangs()); confirmOptions(st.pages.filter((p) => p.key).map((p) => p.key), choiceIdsOf); }
+    finish(ok);
+  };
+  optStep = st;
+  paintOptions();
+  const reading = ensureListed(order, {
+    stop: () => st.done,
+    onProgress: (pr) => { st.load = pr; if (!st.done) paintOptions(false); },
+    onReady: async (key) => {
+      await adoptPresent([key]);
+      if (st.done || !(review ? hasOptions(key, choiceIdsOf(key)) : optionsToAsk([key], choiceIdsOf).length)) return;
+      st.seen.set(key, freshFiles(key));
+      st.pages.push({ id: key, key });
+      if (st.wait) st.wait = false;
+    },
+  }).then(() => {
+    st.load = null;
+    if (st.done) return;
+    // Tout est lu : rien (ou plus rien) à décider, on continue sans fenêtre de plus.
+    if (st.skip || (!st.pages.length && !review)) return st.resolve(true);
+    if (st.wait) { st.wait = false; if (!optSum()) return st.resolve(true); }
+    paintOptions();
   });
+  const ok = await over;
+  await reading;
+  return ok;
 }
+
+// Pages connues, plus le résumé quand tout est lu et qu'il y a au moins deux mods.
+const optPages = () => [...optStep.pages, ...(!optStep.load && optSum() ? [{ id: SUM_PAGE }] : [])];
+function optPageHtml(p) {
+  if (!p) return `<div class="opt-wait" role="status"><p class="lead">${tr('Lecture des options de tes mods sur Nexus…', 'Reading your mods\' options on Nexus…')}</p></div>`;
+  if (p.id === LANG_PAGE) {
+    const on = modLangs();
+    const box = (l) => `<label class="iopt${on.includes(l.id) ? ' on' : ''}"><input type="checkbox" data-modlang="${l.id}" ${on.includes(l.id) ? 'checked' : ''}><span class="ol"><span class="oname2">${esc(l.label)}</span></span></label>`;
+    return `<section class="opt-mod" data-opt-langs><h3 class="opt-title">${tr('Dans quelles langues veux-tu tes mods ?', 'Which languages do you want your mods in?')}</h3>
+      <p class="opt-lead">${tr('Pour les voix et les traductions. Valable pour tous les mods.', 'For voices and translations. Applies to every mod.')}</p>
+      <div class="iopts opt-langs">${MOD_LANGS.filter((l) => l.european).map(box).join('')}</div>
+      <div class="opt-sh"><b>${tr('Autres langues', 'Other languages')}</b></div><div class="iopts opt-langs">${MOD_LANGS.filter((l) => !l.european).map(box).join('')}</div></section>`;
+  }
+  if (p.id === SUM_PAGE) {
+    let todo = 0;
+    const rows = optStep.pages.map((x, i) => {
+      if (!x.key) return `<li><span class="opt-fn">${tr('Langues', 'Languages')}</span><span class="faint">${esc(modLangs().map(langLabel).join(', '))}</span><button class="linkbtn" data-opt-go="${i}">${tr('Modifier', 'Edit')}</button></li>`;
+      const m = optionsSum(x.key);
+      todo += m.todo;
+      const state = m.self ? tr('installé par toi', 'installed by you') : `${tr(`${m.files} fichier${m.files > 1 ? 's' : ''}`, `${m.files} file${m.files === 1 ? '' : 's'}`)}${m.todo ? ` · ${formatSize(m.todo)}` : ''}`;
+      return `<li><span class="opt-fn">${esc(optionsLabel(x.key))}</span><span class="${m.noCore ? 'bad' : 'faint'}">${esc(state)}${m.noCore ? ` · ${tr('sans fichier principal', 'without the main file')}` : ''}</span><button class="linkbtn" data-opt-go="${i}">${tr('Modifier', 'Edit')}</button></li>`;
+    }).join('');
+    return `<section class="opt-mod" data-opt-sum><h3 class="opt-title">${optStep.review ? tr('Tes options', 'Your options') : tr('Prêt à installer', 'Ready to install')}</h3>
+      ${todo ? `<p class="opt-lead">${tr(`À télécharger pour ces mods : ${formatSize(todo)}`, `To download for these mods: ${formatSize(todo)}`)}</p>` : ''}<ul class="opt-sum">${rows}</ul></section>`;
+  }
+  return optionBlockHtml(p.key, { fresh: optStep.seen.get(p.key) });
+}
+function optHeadHtml() {
+  const { load, at, wait } = optStep;
+  const pages = optPages();
+  const name = (p) => (p.id === LANG_PAGE ? tr('Langues', 'Languages') : p.id === SUM_PAGE ? tr('Résumé', 'Summary') : optionsLabel(p.key));
+  const reading = load && load.total ? tr(`lecture des mods ${load.done} sur ${load.total}`, `reading mods ${load.done} of ${load.total}`) : '';
+  const where = wait || !pages.length ? '' : load ? tr(`Étape ${at + 1}`, `Step ${at + 1}`) : tr(`Étape ${at + 1} sur ${pages.length}`, `Step ${at + 1} of ${pages.length}`);
+  return `<div class="opt-where"><span data-opt-where>${where}</span><span class="faint" role="status">${reading}</span></div>
+    <div class="opt-steps">${pages.map((p, i) => `<button class="opt-dot${!wait && i === at ? ' on' : i < at || wait ? ' past' : ''}" data-opt-go="${i}" title="${esc(name(p))}" aria-label="${esc(name(p))}" ${!wait && i === at ? 'aria-current="step"' : ''}></button>`).join('')}</div>`;
+}
+function optFootHtml() {
+  const { at, wait, review, load } = optStep;
+  const last = !load && !wait && at >= optPages().length - 1;
+  const canSkip = !review && !last;
+  return `${onDevPc() ? `<button class="btn opt-copy" data-opt-copy title="${tr('PC de développement : copie ce qui est coché ou non', 'Dev PC: copies what is checked or not')}">Copy</button>` : ''}
+    ${canSkip ? `<button class="linkbtn opt-skip" data-opt-skip ${optStep.skip ? 'disabled' : ''}>${tr('Prendre le conseillé partout', 'Use recommended for everything')}</button>` : ''}
+    <button class="btn" data-opt-cancel>${review ? tr('Fermer', 'Close') : tr('Annuler', 'Cancel')}</button>
+    ${at > 0 || wait ? `<button class="btn" data-opt-back>${tr('Retour', 'Back')}</button>` : ''}
+    <button class="btn primary" data-opt-next ${wait || (!optPages().length) ? 'disabled' : ''}>${last ? (review ? tr('Terminé', 'Done') : tr('Installer', 'Install')) : tr('Suivant', 'Next')}</button>`;
+}
+// full = false : seulement l'en-tête et les boutons (la lecture avance), la page affichée ne bouge pas.
+function paintOptions(full = true) {
+  if (!optStep) return;
+  const page = optStep.wait ? null : optPages()[optStep.at];
+  const id = page?.id ?? '';
+  const box = document.querySelector('#modal[open] [data-inst-options]');
+  if (!box) {
+    ui.openModal(optStep.review ? tr('Options des mods', 'Mod options') : tr('Installation : options', 'Installation: options'),
+      `<div class="opt-step" data-inst-options><header data-opt-head></header><div data-opt-page></div></div>`, '<span></span>');
+    return paintOptions();
+  }
+  const head = box.querySelector('[data-opt-head]'), body = box.querySelector('[data-opt-page]'), foot = document.getElementById('modal-foot');
+  redrawKeep(head, optHeadHtml());
+  redrawKeep(foot, optFootHtml());
+  if (full || body.dataset.optPage !== id) {
+    const moved = body.dataset.optPage !== id;
+    redraw(body, optPageHtml(page));
+    body.dataset.optPage = id;
+    if (moved) document.getElementById('modal-body').scrollTop = 0;
+  }
+}
+// En-tête et boutons redessinés pendant la lecture : le bouton qui avait le focus le garde.
+function redrawKeep(el, html) {
+  if (el.dataset.html === html) return;
+  const a = el.contains(document.activeElement) ? Object.keys(document.activeElement.dataset).find((k) => k.startsWith('opt')) : null;
+  const go = a === 'optGo' ? document.activeElement.dataset.optGo : null;
+  el.innerHTML = html;
+  el.dataset.html = html;
+  if (a) el.querySelector(`[data-${a.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}${go !== null ? `="${go}"` : ''}]`)?.focus();
+}
+function optNext() {
+  const st = optStep;
+  if (st.pages[st.at]?.id === LANG_PAGE && !langsAnswered()) setModLangs(modLangs());
+  if (st.at < optPages().length - 1) st.at++;
+  else if (st.load) { st.at++; st.wait = true; } // la page suivante n'est pas encore lue
+  else return st.resolve(true);
+  paintOptions();
+}
+function optGo(i) {
+  optStep.wait = false;
+  optStep.at = Math.max(0, Math.min(i, optPages().length - 1));
+  paintOptions();
+}
+function refreshOptions() { paintOptions(); }
+
+// « Options des mods » (Téléchargements, récap) : revoir les choix de tous les mods, à tout moment, sans installer.
+async function reviewOptions() {
+  if (running || optStep) return;
+  if (!nexusAccount().connected) { ui.openModal(tr('Options des mods', 'Mod options'), `<div class="notice bad" role="alert">${esc(nexusRequiredMessage())}</div>`, `<button class="btn" data-close>${tr('Fermer', 'Close')}</button>`); return; }
+  const { items, choices } = ui.options();
+  const ids = (key) => choices.filter((c) => c.mod === key).map((c) => c.id);
+  await runOptions(items.filter((i) => i.nexusId && i.kind !== 'framework').map((i) => i.key), ids, true);
+  ui.closeModal();
+  document.querySelector('#modal [data-inst-options]')?.remove();
+  ui.refreshBar();
+}
+
 // « Copy » (PC de développement seulement) : l'état de l'étape en texte, dans le presse-papiers.
 async function copyOptions(b) {
   if (!optStep) return;
-  const { keys, fresh } = optStep;
-  const ok = await copyText(optionsReport({ version: window.NL_APPVERSION, lang: lang(), build: ui.gameBuild() }, optionsDebug(keys, (k) => fresh.get(k))));
+  const keys = optStep.pages.filter((p) => p.key).map((p) => p.key), fresh = optStep.seen;
+  const ok = await copyText(optionsReport({ version: window.NL_APPVERSION, lang: lang(), build: ui.gameBuild(), langs: modLangs() }, optionsDebug(keys, (k) => fresh.get(k))));
   b.textContent = ok ? tr('Copié ✓', 'Copied ✓') : tr('Échec de la copie', 'Copy failed');
   setTimeout(() => { b.textContent = 'Copy'; }, 1800);
 }
@@ -396,10 +525,6 @@ async function copyText(text) {
   (document.querySelector('#modal[open]') ?? document.body).append(t);
   t.select();
   try { return document.execCommand('copy'); } catch { return false; } finally { t.remove(); }
-}
-function refreshOptions() {
-  const el = optStep && document.querySelector('#modal[open] [data-inst-options]');
-  if (el) el.innerHTML = optionBlocks();
 }
 
 // Point d'entrée du bouton « Installer » (et « Installer puis Jouer ») de la barre d'action.
@@ -431,18 +556,12 @@ export async function startSync(o) {
     //    reconnus, puis l'étape options s'il y a quelque chose à décider qui n'a pas encore été confirmé.
     const toAdd = [...new Set(plan.add.filter((a) => !a.reinstall && itemFor(items, a.key)?.nexusId).map((a) => a.key))];
     if (toAdd.length) {
-      await ensureListed(toAdd, (pr) => progress(tr(`Lecture des fichiers sur Nexus ${pr.done + 1} sur ${pr.total} : ${pr.label}…`, `Reading files on Nexus ${pr.done + 1} of ${pr.total}: ${pr.label}…`)));
-      progress(tr('Recherche des fichiers déjà téléchargés…', 'Looking for files already downloaded…'));
-      await adoptPresent(toAdd);
       const choiceIdsOf = (key) => [...new Set((o.ctx().choices ?? []).filter((c) => c.mod === key).map((c) => c.id))];
-      const ask = optionsToAsk(toAdd, choiceIdsOf);
-      if (ask.length) {
-        if (!(await askOptions(ask, choiceIdsOf))) {
-          running = false; ui.closeModal(); document.querySelector('#modal [data-inst-options]')?.remove(); ui.refreshBar();
-          return { started: true };
-        }
-        ui.openModal('Installation', `${progressHtml(tr('Préparation…', 'Preparing…'))}<p class="note">${tr('Rien n\'est encore copié dans le jeu.', 'Nothing has been copied to the game yet.')}</p>`);
+      if (!(await runOptions(toAdd, choiceIdsOf))) {
+        running = false; ui.closeModal(); document.querySelector('#modal [data-inst-options]')?.remove(); ui.refreshBar();
+        return { started: true };
       }
+      ui.openModal('Installation', `${progressHtml(tr('Préparation…', 'Preparing…'))}<p class="note">${tr('Rien n\'est encore copié dans le jeu.', 'Nothing has been copied to the game yet.')}</p>`);
       items = o.items();
       plan = S.syncPlan(desiredFiles(gameItems(items)), manifests);
     }
@@ -763,7 +882,7 @@ async function execute() {
   let launch = null;
   if (play) launch = !stopped && !failed.length && !recap.notInstalled.length ? await launchGame() : { error: TXT.notLaunched };
   ui.openModal(tr('Récap de l\'installation', 'Installation summary'), (launch ? `<div class="notice ${launch.ok ? '' : 'bad'}" data-inst-launch="${launch.ok ? 'ok' : 'bad'}" role="status"><b class="${launch.ok ? 'ok' : 'bad'}">${esc(launch.ok ? TXT.launched : launch.error)}</b></div>` : '') + recapHtml(recap),
-    `<button class="btn" data-close>${tr('Fermer', 'Close')}</button>`);
+    `<button class="btn" data-opt-review>${tr('Options des mods', 'Mod options')}</button><button class="btn" data-close>${tr('Fermer', 'Close')}</button>`);
 }
 
 // ---------------------------------------------------------------- désinstallation
@@ -908,10 +1027,26 @@ export function initInstall(o) {
   // Fenêtre « à vérifier » fermée par la croix : comme « Annuler » ; de même pour l'étape options.
   document.getElementById('modal')?.addEventListener('close', () => { if (optStep) optStep.resolve(false); if (prepared && !running) cleanup(); });
   document.addEventListener('mem:opt', refreshOptions);
+  document.addEventListener('change', (e) => {
+    const id = e.target?.dataset?.modlang;
+    if (!id) return;
+    const ids = [...document.querySelectorAll('#modal [data-modlang]')].filter((x) => x.checked).map((x) => x.dataset.modlang);
+    if (!ids.length) { e.target.checked = true; return; } // au moins une langue
+    setModLangs(ids);
+  });
   document.addEventListener('click', (e) => {
-    const b = e.target.closest?.('[data-game-action], [data-inst-confirm], [data-inst-cancel], [data-inst-uninstall], [data-inst-undo-all], [data-opt-continue], [data-opt-cancel], [data-opt-copy]');
+    const b = e.target.closest?.('[data-game-action], [data-inst-confirm], [data-inst-cancel], [data-inst-uninstall], [data-inst-undo-all], [data-opt-next], [data-opt-back], [data-opt-go], [data-opt-skip], [data-opt-cancel], [data-opt-copy], [data-opt-review]');
     if (!b || b.disabled) return;
-    if ('optContinue' in b.dataset) return optStep?.resolve(true);
+    if ('optReview' in b.dataset) { reviewOptions(); return; }
+    if ('optNext' in b.dataset) { if (optStep) optNext(); return; }
+    if ('optBack' in b.dataset) { if (optStep) optGo(optStep.at - 1); return; }
+    if ('optGo' in b.dataset) { if (optStep) optGo(Number(b.dataset.optGo)); return; }
+    if ('optSkip' in b.dataset) { // tout au conseillé : on attend la fin de la lecture, puis on continue
+      if (!optStep) return;
+      optStep.skip = true;
+      if (optStep.load) { optStep.at = optStep.pages.length; optStep.wait = true; paintOptions(); } else optStep.resolve(true);
+      return;
+    }
     if ('optCopy' in b.dataset) { copyOptions(b); return; }
     if ('optCancel' in b.dataset) { optStep?.resolve(false); return; }
     if (b.dataset.gameAction) return gameAction(b.dataset.gameAction, b);

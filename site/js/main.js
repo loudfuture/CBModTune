@@ -5,7 +5,8 @@ import { initUpdater, migrateExeName, relaunchApp } from './updater.js';
 import { restoreLauncherStorage, resetEverything, saveLocation } from './persist.js';
 import { inLauncher } from './updater.js';
 import { settingsView, initSettings } from './nexus.js';
-import { downloadsView, initDownloads, desiredFiles } from './downloads.js';
+import { downloadsView, initDownloads, desiredFiles, modLangs } from './downloads.js';
+import { MOD_LANGS } from './files-core.js';
 import { initInstall, startSync, launchGame, gameFolderSection, installedSectionHtml, recapHtml, installedKeys, installedFiles, installBusy, gameIsRunning, gameItems, gameDir, freshGameView } from './install.js';
 import { pendingChanges, actionState } from './sync-core.js';
 import { loadoutKey, takeState, leaveLoadout, resumeChanges, popSave, sanitizeSaves, sanitizeState } from './loadout-core.js';
@@ -926,7 +927,7 @@ function openSheet(id) {
 // ------------------------------------------------------------ pied de fenêtre
 
 // Ce que le moteur a besoin de savoir pour conseiller les choix d'installation : carte graphique et langue.
-const installCtx = () => ({ gpuTier: gpuTier(), lang: typeof navigator !== 'undefined' ? navigator.language : null });
+const installCtx = () => ({ gpuTier: gpuTier(), lang: modLangs().find((l) => l !== 'en') ?? 'en' });
 
 // La barre d'action, la même sur tous les écrans (spec §20 point 32). Les boutons seuls disent si le jeu suit les
 // choix de CBModTune : « Installer (N) », « Installer en + (N) », « Réinstaller (N) » (rose : il reste N changements) ou
@@ -1080,15 +1081,20 @@ function downloadItems() {
   const needed = new Map(inst.deps.map((d) => [d.id, d.neededBy]));
   const place = new Map(inst.deps.map((d) => [d.id, d.place]));
   const hints = new Map();
+  const avoid = new Map(); // choix écartés (« Omni Voices » quand la voix est « Pocket ») : leurs fichiers ne sont pas cochés
   choicesByMod = new Map();
   for (const c of inst.choices) {
     hints.set(c.mod, [...(hints.get(c.mod) ?? []), ...c.options.filter((o) => o.selected).map((o) => o.label)]);
+    if (c.pick === 'one') avoid.set(c.mod, [...(avoid.get(c.mod) ?? []), ...c.options.filter((o) => !o.selected).map((o) => o.label)]);
     choicesByMod.set(c.mod, [...(choicesByMod.get(c.mod) ?? []), c]);
   }
   // La variante d'un mod graphique (« Balanced », « Ultra »…) coche aussi, par son nom, le fichier qui lui correspond.
   for (const id of profile.selection) {
     const v = (idx.mods.get(id)?.variants ?? []).length ? (profile.variants[id] ?? defaultVariant(id)) : null;
-    if (v) hints.set(id, [...(hints.get(id) ?? []), v]);
+    if (v) {
+      hints.set(id, [...(hints.get(id) ?? []), v]);
+      avoid.set(id, [...(avoid.get(id) ?? []), ...idx.mods.get(id).variants.map((x) => x.name).filter((x) => x !== v)]);
+    }
   }
   // Groupes de l'onglet Téléchargements (spec §20 point 39) : les mods du preset, ceux du mode graphique, les outils.
   const gfx = new Set(moduleIds(GFX));
@@ -1102,7 +1108,7 @@ function downloadItems() {
     label: i.label,
     nexusId: Number.isInteger(i.nexus_id) && i.nexus_id > 0 ? i.nexus_id : null,
     place: i.kind === 'mod' ? 'game' : place.get(i.key) ?? 'game',
-    ...(i.kind === 'mod' ? { hints: hints.get(i.key) ?? [] } : { parent: needed.get(i.key) ?? [] }),
+    ...(i.kind === 'mod' ? { hints: hints.get(i.key) ?? [], avoid: avoid.get(i.key) ?? [] } : { parent: needed.get(i.key) ?? [] }),
   }));
 }
 
@@ -1407,6 +1413,17 @@ function onKey(e) {
   }
 }
 
+// Langues des mods (une seule question, étape options) : les choix de langue du catalogue les suivent.
+function setChoiceLangs(ids) {
+  for (const m of idx.mods.values()) for (const c of m.install?.choices ?? []) {
+    if (c.pick !== 'many' || !c.options.every((o) => MOD_LANGS.some((l) => l.id === o.id))) continue;
+    const val = c.options.map((o) => o.id).filter((id) => ids.includes(id));
+    if (val.length >= (c.min ?? 0) && val.length) (profile.installChoices[m.id] ??= {})[c.id] = val;
+    else delete profile.installChoices[m.id]?.[c.id];
+  }
+  update();
+}
+
 // Un point de choix d'installation change : « un parmi » = la case cochée ; « plusieurs » = toutes les cases cochées,
 // jamais moins que le minimum (la case se recoche).
 function onInstallChoice(t) {
@@ -1489,8 +1506,8 @@ async function boot() {
   initSettings({ rerender: render });
   initDownloads({ getItems: downloadItems, game: cat.game.id, rerender: render, extraHtml: installedSectionHtml, changed: renderStatus, choicesHtml, openModal,
     inGame: (key) => new Set((installedFiles() ?? []).filter((f) => f.key === key && !f.broken).map((f) => f.fileId)),
-    choicesSummary, choicesOf: (item) => (item.kind === 'mod' ? choicesByMod.get(item.key) ?? [] : []), groupLinks: { preset: { tab: 'presets' }, graphics: { module: GFX } } });
-  initInstall({ gameBuild: () => profile.build, openModal, closeModal: () => $('#modal').open && $('#modal').close(), rerender: render, onChanged: onInstallChanged,
+    choicesSummary, choicesOf: (item) => (item.kind === 'mod' ? choicesByMod.get(item.key) ?? [] : []), build: () => profile.build, setLangs: setChoiceLangs, groupLinks: { preset: { tab: 'presets' }, graphics: { module: GFX } } });
+  initInstall({ gameBuild: () => profile.build, options: () => ({ items: downloadItems(), choices: [...choicesByMod.values()].flat() }), openModal, closeModal: () => $('#modal').open && $('#modal').close(), rerender: render, onChanged: onInstallChanged,
     refreshBar: renderStatus, journal: (type, text) => { journal(type, text); save(); } });
   update();
 }

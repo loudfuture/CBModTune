@@ -50,11 +50,13 @@ test('étape options : seulement s\'il y a quelque chose à décider, et seuleme
   assert.equal(needsOptions({ choiceIds: [], files: null, confirmed: null }), false, 'liste pas lue, aucun choix : rien à montrer');
   assert.equal(needsOptions({ choiceIds: ['voice'], files, confirmed: null, self: true }), false, 'installé par toi : jamais demandé');
   const conf = confirmRecord(files, ['voice'], '2026-12-18T00:00:00Z');
-  assert.deepEqual(conf, { at: '2026-12-18T00:00:00Z', files: [11, 12], choices: ['voice'] }, 'les fichiers vus (sans anciennes versions) et les choix');
+  assert.deepEqual(conf, { at: '2026-12-18T00:00:00Z', rules: 2, files: [11, 12], choices: ['voice'] }, 'les fichiers vus (sans anciennes versions) et les choix');
   assert.equal(needsOptions({ choiceIds: ['voice'], files, confirmed: conf }), false, 'déjà confirmé : pas redemandé');
   assert.equal(needsOptions({ choiceIds: ['voice', 'lang'], files, confirmed: conf }), true, 'un nouveau choix dans le catalogue : redemandé');
   const NEW = { file_id: 13, category_id: 3, category_name: 'OPTIONAL', name: 'Patch audio', file_name: 'p.zip', size_in_bytes: 1, uploaded_timestamp: 12 };
   assert.equal(needsOptions({ choiceIds: ['voice'], files: [...files, NEW], confirmed: conf }), true, 'un nouveau fichier sur Nexus : redemandé');
+  assert.equal(needsOptions({ choiceIds: ['voice'], files, confirmed: { ...conf, rules: undefined } }), true, 'confirmé avec les anciennes règles : redemandé une fois');
+  assert.equal(needsOptions({ files, confirmed: null, worth: false }), false, 'rien d\'utile à décider : pas de page');
   assert.deepEqual(newFileIds([...files, NEW], conf), [13]);
   assert.deepEqual(newFileIds([...files, NEW], null), [], 'jamais confirmé : rien n\'est « nouveau »');
   assert.equal(needsOptions({ choiceIds: ['voice'], files: files.filter((f) => f !== POCKET), confirmed: conf }), false, 'un fichier retiré de Nexus : pas redemandé');
@@ -66,25 +68,26 @@ test('étape options : seulement s\'il y a quelque chose à décider, et seuleme
 
 test('bouton Copy (PC de développement) : ce qui est coché ou non, l\'état des fichiers, et une question à compléter', () => {
   useLang('fr');
-  const text = optionsReport({ version: '0.1.0+abc', lang: 'fr', build: '2.5' }, [
+  const text = optionsReport({ version: '0.1.0+abc', lang: 'fr', build: '2.5', langs: ['fr', 'en'] }, [
     { label: 'AI Companions', nexusId: 35436, self: false,
       choices: [{ label: 'Voix', pick: 'one', options: [{ label: 'Omni Voices', selected: false, recommended: false }, { label: 'Pocket', selected: true, recommended: true }] }],
       files: [
         { id: 11, name: 'Principal', version: '1.0', category: 'MAIN', fileName: 'AIC.zip', checked: true, state: 'downloaded', size: 1228800, fresh: false },
-        { id: 12, name: 'LLM', version: null, category: 'OPTIONAL', fileName: 'LLM.zip', checked: false, state: 'todo', size: null, fresh: true },
+        { id: 12, name: 'LLM', version: null, category: 'OPTIONAL', fileName: 'LLM.zip', checked: false, state: 'todo', size: null, fresh: true, section: 'À toi de voir' },
       ] },
     { label: 'Perso', nexusId: 5, self: true, choices: [], files: [] },
     { label: 'Sans liste', nexusId: 6, self: false, choices: [], files: null, error: 'Pas de réponse' },
   ]);
   const lines = text.split('\n');
   assert.equal(lines[0], 'CBModTune, Installation : options');
-  assert.equal(lines[1], 'version 0.1.0+abc | jeu 2.5 | langue fr');
+  assert.equal(lines[1], 'version 0.1.0+abc | jeu 2.5 | langue fr | contenu en fr, en');
   assert.ok(lines.includes('## AI Companions (Nexus 35436)'));
   assert.ok(lines.includes('Voix (un seul choix)'));
   assert.ok(lines.includes('[ ] Omni Voices'));
   assert.ok(lines.includes('[x] Pocket | conseillé'));
   assert.ok(lines.includes('[x] Principal 1.0 | MAIN | déjà téléchargé | 1,2 Mo | fichier 11 | AIC.zip'), text);
   assert.ok(lines.includes('[ ] LLM | OPTIONAL | à télécharger | nouveau | fichier 12 | LLM.zip'), text);
+  assert.ok(text.includes('À toi de voir\n[ ] LLM'), 'le fichier est sous sa rubrique');
   assert.ok(text.includes('## Perso (Nexus 5)\nInstallé par toi'));
   assert.ok(text.includes('Fichiers : liste Nexus pas lue (Pas de réponse)'));
   assert.equal(lines.at(-1), 'Ma question : ');

@@ -37,7 +37,7 @@ describe('interface : choix d\'installation', { skip: skip ?? false }, () => {
   test('Téléchargements résume les choix d\'AI Companions en une ligne ; un clic ouvre la fenêtre, avec le conseil', async () => {
     const page = await bench.open();
     await page.click('[data-tab="telechargements"]');
-    assert.equal((await page.innerText(`[data-dl-row="${AIC}"] [data-dl-choices-sum]`)).trim(), 'Voix : Pocket · Packs de langue : English · Cerveau de l\'IA : Service en ligne');
+    assert.equal((await page.innerText(`[data-dl-row="${AIC}"] [data-dl-choices-sum]`)).trim(), 'Voix : Pocket · Packs de langue : Français + English · Cerveau de l\'IA : Service en ligne');
     assert.equal(await page.locator('[data-dl-choices-sum]').count(), 1, 'seul AI Companions a des choix');
     assert.equal(await page.locator('.dl-page [data-dl-choices]').count(), 0, 'plus de gros bloc de choix dans l\'onglet');
     await openChoices(page);

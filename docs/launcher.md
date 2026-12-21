@@ -731,6 +731,13 @@ Jouer : « Le jeu se lance depuis l'application CBModTune.exe. » La barre march
   `os.getEnv` (nom du PC, pour le canal dev) et `os.getPath` (chemin réel de la sauvegarde dans AppData, ligne
   « Sauvegarde », voir « Remise à zéro »).
 
+## Options des mods, page par page
+
+Spec §20 point 42. Vérifié de bout en bout avec le binaire Linux et un faux Nexus (21/12/2026) : page des langues ouverte
+dès le clic sur Installer ; rien n'est demandé (lien) avant le bouton Installer de la dernière page ; archive déjà dans
+`downloads/` reconnue ; Pocket installé et pas Omni ; options rouvertes depuis le récap, Omni ajouté, « Installer en + 1 »,
+sans redemander les options. Pas essayé sous Windows ni avec les vraies listes de Nexus.
+
 ## Canal dev : le même bouton, sur le PC du développeur
 
 Il n'y a qu'un bouton « Mettre à jour ». Dans l'application, si le nom Windows du PC (`COMPUTERNAME`, lu par

@@ -78,7 +78,8 @@ describe('interface : fenêtre des fichiers et « installé par toi »', { skip:
     assert.equal(calls.filter((p) => p.endsWith('/files.json')).length, 1, 'la liste est lue une fois');
     assert.ok(!calls.some((p) => /download_link/.test(p)), 'rien n\'est téléchargé en ouvrant la fenêtre');
     await page.click('#modal .modal-head [data-close]');
-    assert.equal(await page.locator('#modal [data-opt-window]').count(), 0, 'fenêtre fermée : ses cases partent avec elle');
+    // L'événement close du navigateur arrive juste après la fermeture.
+    await page.waitForFunction(() => !document.querySelector('#modal [data-opt-window]'), null, { timeout: 5000 }); // ses cases partent avec elle
     assert.deepEqual(jsErrors(page), []);
   });
 

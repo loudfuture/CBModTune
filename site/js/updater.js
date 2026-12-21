@@ -329,7 +329,7 @@ async function checkInBrowser(ui) {
   if (target.searchParams.get('v') === remote.version) throw new UpdateError('notOnline');
   ui.busy('reload');
   // Rafraîchit le cache HTTP des fichiers du site, puis recharge avec une adresse nouvelle.
-  const files = ['./main.js', './updater.js', './persist.js', './nexus.js', './downloads.js', './install.js', './install-core.js', './sync-core.js', './loadout-core.js', './options-core.js', './dl-core.js', './i18n.js', '../engine/engine.js', '../css/app.css', '../css/downloads.css', '../css/options.css', '../data/catalog.demo.json']
+  const files = ['./main.js', './updater.js', './persist.js', './nexus.js', './downloads.js', './install.js', './install-core.js', './sync-core.js', './loadout-core.js', './options-core.js', './files-core.js', './dl-core.js', './i18n.js', '../engine/engine.js', '../css/app.css', '../css/downloads.css', '../css/options.css', '../data/catalog.demo.json']
     .map((f) => new URL(f, import.meta.url).href);
   await Promise.allSettled(files.map((f) => fetch(f, { cache: 'reload' })));
   target.searchParams.set('v', remote.version);

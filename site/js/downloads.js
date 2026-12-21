@@ -16,13 +16,14 @@
 // Une seule demande à la fois (file d'attente), chaque demande part d'un clic.
 import { inLauncher, loadClient } from './updater.js';
 import {
-  nexusAccount, nexusRequiredMessage, listFiles, downloadLinks, defaultFileChoice, reapplyHints, visibleFiles, fileSize, formatSize,
+  nexusAccount, nexusRequiredMessage, listFiles, downloadLinks, visibleFiles, fileSize, formatSize,
   sizeMatches, sanitizeFileName, parseNxm, nxmExpired, allowedDownloadUrl, downloadTestBase, nexusFilesPage,
   quotaLine, NexusError, TXT,
 } from './nexus.js';
-import { tr } from './i18n.js';
+import { tr, lang } from './i18n.js';
 import { groupItems, groupProgress, itemPercent, controls, resumePlan, resumeFailed, readPause } from './dl-core.js';
 import * as O from './options-core.js';
+import { guide, carryOver, resuggest, defaultLangs, plainText, MOD_LANGS } from './files-core.js';
 
 const STORE = 'mem.downloads.v2';
 const STORE_V1 = 'mem.downloads.v1';
@@ -164,7 +165,7 @@ export function rowStatus({ nexusId, listing, rowQueued, error, checked, states,
 // openModal(title, body, foot) : fenêtre des fichiers d'un mod ; inGame(key) : identifiants des fichiers de cet
 // élément dans le jeu (manifestes de CBModTune, install.js) ; choicesSummary(item) : ses choix en une ligne ;
 // groupLinks : cible du lien « Changer » de chaque groupe.
-let opts = { getItems: () => [], game: 'cyberpunk2077', rerender: () => {}, extraHtml: () => '', changed: () => {}, choicesHtml: () => '', choicesOf: () => [],
+let opts = { getItems: () => [], game: 'cyberpunk2077', rerender: () => {}, extraHtml: () => '', changed: () => {}, choicesHtml: () => '', choicesOf: () => [], build: () => null, setLangs: () => {},
   openModal: () => {}, inGame: () => new Set(), choicesSummary: () => '', groupLinks: {} };
 const rows = new Map();   // key → état de la ligne
 const extra = [];         // éléments ajoutés par un lien nxm d'un mod hors de la liste
@@ -255,18 +256,65 @@ function rowFor(item) {
       const ids = Array.isArray(d.checked) ? d.checked : Object.keys(d.files ?? {}).map(Number);
       r.checked = new Set(ids.filter((id) => Number.isInteger(id) && (r.states.has(id) || r.files?.some((f) => f.file_id === id))));
       if (Array.isArray(d.hints)) r.hints = d.hints;
+      if (Array.isArray(d.sug)) r.sug = d.sug;
     }
     rows.set(item.key, r);
   }
   r.item = item;
   // Un choix d'installation (voix, langue, variante) a changé : les cases suivent, si la liste est connue.
   const hints = item.hints ?? [];
-  if (JSON.stringify(hints) !== JSON.stringify(r.hints)) {
-    if (r.files) { r.checked = reapplyHints(r.files, r.checked, r.hints, hints); r.hints = hints; saveChecked(r); }
-    else r.hints = hints;
-  }
+  const moved = JSON.stringify(hints) !== JSON.stringify(r.hints);
+  r.hints = hints;
+  // Aussi : cases gardées d'une version d'avant le guide des fichiers (sug absent) — principal oublié, langues en trop.
+  if (r.files && (moved || !r.sug)) { applyGuide(r); saveChecked(r); }
   r.status = rowStatus({ nexusId: item.nexusId, listing: r.listing, rowQueued: r.rowQueued, error: r.error, checked: r.checked, states: r.states, self: isSelfInstalled(item.key) });
   return r;
+}
+// Rôle de chaque fichier et cases conseillées (files-core.js), pour ce mod, ces choix, ces langues.
+function guideOf(r) {
+  const it = r.item;
+  return guide(r.files ?? [], { kind: extra.some((x) => x.key === it.key) ? 'loose' : it.kind, label: it.label, hints: it.hints, avoid: it.avoid, langs: modLangs(), build: opts.build(),
+    mods: () => allItems().filter((i) => i.kind !== 'framework').map((i) => i.label) });
+}
+function applyGuide(r) {
+  const g = guideOf(r);
+  r.checked = resuggest(r.checked, r.sug ?? null, g);
+  r.sug = [...g.suggested];
+}
+// Liste lue (ou relue) chez Nexus : les cases passent aux fichiers qui remplacent les anciens, puis suivent le conseil.
+async function readFiles(r) {
+  const before = r.files;
+  const files = await listFiles(opts.game, r.item.nexusId);
+  if (before) {
+    r.checked = carryOver(r.checked, before, files);
+    if (r.sug) r.sug = [...carryOver(r.sug, before, files)];
+  }
+  r.files = files; r.listedAt = Date.now(); r.hints = r.item.hints ?? [];
+  applyGuide(r);
+  saveChecked(r);
+}
+
+// Langues du contenu des mods (voix, traductions) : une seule question, pour tous les mods (mem.modlangs.v1).
+const LANGS_STORE = 'mem.modlangs.v1';
+let langsCache = null;
+function savedLangs() {
+  if (langsCache) return langsCache;
+  let a = null;
+  try { a = JSON.parse(localStorage.getItem(LANGS_STORE)); } catch { a = null; }
+  a = Array.isArray(a) ? MOD_LANGS.map((l) => l.id).filter((id) => a.includes(id)) : [];
+  return (langsCache = a.length ? a : null);
+}
+export const langsAnswered = () => !!savedLangs();
+export const modLangs = () => savedLangs() ?? defaultLangs(navigator.languages?.length ? [...navigator.languages] : [navigator.language], lang());
+export function setModLangs(ids) {
+  const list = MOD_LANGS.map((l) => l.id).filter((id) => ids.includes(id));
+  if (!list.length) return;
+  langsCache = list;
+  try { localStorage.setItem(LANGS_STORE, JSON.stringify(list)); } catch { /* stockage indisponible */ }
+  opts.setLangs(list); // les choix de langue du catalogue suivent (main.js)
+  for (const it of allItems()) { const r = rowFor(it); if (r.files) { applyGuide(r); saveChecked(r); } }
+  refreshAll();
+  optChanged();
 }
 const statusOf = (r) => (r.status = rowStatus({ nexusId: r.item.nexusId, listing: r.listing, rowQueued: r.rowQueued, error: r.error, checked: r.checked, states: r.states, paused, pausedKey: pausedKeys.has(r.key), self: isSelfInstalled(r.key) }));
 
@@ -559,7 +607,7 @@ export function downloadsView() {
   const dir = downloadDir();
   return `<div class="page dl-page">
     <header class="mhead"><div><h1>${tr('Téléchargements', 'Downloads')}</h1></div>
-      <div class="actions-group dl-control" data-dl-control>${controlHtml()}</div></header>
+      <div class="actions-group"><button class="btn" data-opt-review>${tr('Options des mods', 'Mod options')}</button><div class="actions-group dl-control" data-dl-control>${controlHtml()}</div></div></header>
     <div data-dl-banner>${bannerHtml()}</div>
     <dl class="kv dl-facts">
       <dt>${tr('Compte Nexus', 'Nexus account')}</dt><dd data-dl-account>${accountHtml()}</dd>
@@ -680,11 +728,8 @@ async function processJob(r, job) {
     try {
       if (!r.files) {
         r.listing = true; refresh(r.key);
-        r.files = await listFiles(opts.game, id); r.listedAt = Date.now();
+        await readFiles(r);
         r.listing = false;
-        for (const fid of defaultFileChoice(r.files, r.item.hints)) r.checked.add(fid);
-        r.hints = r.item.hints ?? [];
-        saveChecked(r);
         if (r.cancelled) { r.cancelled = false; return; }
       }
       if (job.nxm) r.checked.add(job.nxm.fileId);
@@ -922,10 +967,7 @@ async function showFiles(key, { list = true } = {}) {
     if (needAccount()) return;
     r.listing = true; r.error = null; refresh(key);
     try {
-      r.files = await listFiles(opts.game, r.item.nexusId); r.listedAt = Date.now();
-      for (const fid of defaultFileChoice(r.files, r.item.hints)) r.checked.add(fid);
-      r.hints = r.item.hints ?? [];
-      saveChecked(r);
+      await readFiles(r);
     } catch (e) {
       r.error = e instanceof NexusError ? e.userMessage : TXT.odd;
     }
@@ -937,10 +979,18 @@ async function showFiles(key, { list = true } = {}) {
   opts.openModal(tr(`Fichiers : ${r.item.label}`, `Files: ${r.item.label}`), `<div data-opt-window="${attr(key)}">${optionBlockHtml(key)}</div>`,
     `<button class="btn" data-close>${tr('Fermer', 'Close')}</button>`);
 }
+// Redessine un bloc d'options sans perdre le focus du clavier.
+export function redraw(el, html) {
+  const a = el.contains(document.activeElement) ? document.activeElement : null;
+  const sel = !a ? null : a.dataset.optFile ? `[data-opt-file="${CSS.escape(a.dataset.optFile)}"][value="${CSS.escape(a.value)}"]`
+    : a.dataset.optSet ? `[data-opt-set="${a.dataset.optSet}"]` : a.dataset.ichoiceId ? `[data-ichoice-id="${CSS.escape(a.dataset.ichoiceId)}"][value="${CSS.escape(a.value)}"]` : a.dataset.modlang ? `[data-modlang="${a.dataset.modlang}"]` : null;
+  el.innerHTML = html;
+  if (sel) el.querySelector(sel)?.focus({ preventScroll: true });
+}
 function refreshFilesWindow() {
   const el = filesOpen && document.querySelector(`#modal[open] [data-opt-window="${CSS.escape(filesOpen)}"]`);
   if (!el) { filesOpen = null; return; }
-  el.innerHTML = optionBlockHtml(filesOpen);
+  redraw(el, optionBlockHtml(filesOpen));
 }
 
 // ---------------------------------------------------------------- options : fichiers déjà là, étape d'Installer
@@ -1000,32 +1050,40 @@ export async function adoptPresent(keys) {
 }
 
 // Lit la liste des fichiers Nexus des éléments qui ne l'ont pas encore, ou dont la liste gardée a plus de maxAge ms
-// (un nouveau fichier sur Nexus redemande alors les options) ; rien d'autre n'est demandé à Nexus, un appel à la
-// fois. Première lecture : les fichiers par défaut sont cochés comme dans Téléchargements ; relecture : les cases
-// ne bougent pas. Rend { problems }.
+// (un nouveau fichier sur Nexus redemande alors les options) ; rien d'autre n'est demandé à Nexus. Trois listes à la
+// fois, dans l'ordre : la première page d'options s'ouvre tout de suite. onReady(key) : la liste est prête (ou l'était
+// déjà) ; stop() : rend true pour s'arrêter là. Rend { problems }.
 export const LIST_MAX_AGE = 24 * 3600 * 1000;
-export async function ensureListed(keys, onProgress = () => {}, maxAge = LIST_MAX_AGE) {
+const LIST_AT_ONCE = 3;
+export async function ensureListed(keys, { onProgress = () => {}, onReady = async () => {}, stop = () => false, maxAge = LIST_MAX_AGE } = {}) {
   loadDone();
   const stale = (r) => !r.files || !Number.isFinite(r.listedAt) || Date.now() - r.listedAt > maxAge;
-  const list = keys.map(rowOfKey).filter((r) => r && r.item.nexusId && stale(r) && !r.listing && !isSelfInstalled(r.key) && !BUSY.has(statusOf(r)));
+  const list = keys.map(rowOfKey).filter((r) => r?.item.nexusId);
   const problems = [];
-  let i = 0;
-  for (const r of list) {
-    onProgress({ done: i++, total: list.length, label: r.item.label });
-    const first = !r.files;
-    r.listing = true; r.error = null;
-    try {
-      r.files = await listFiles(opts.game, r.item.nexusId); r.listedAt = Date.now();
-      if (first) { for (const fid of defaultFileChoice(r.files, r.item.hints)) r.checked.add(fid); r.hints = r.item.hints ?? []; }
-      saveChecked(r);
-    } catch (e) {
-      r.error = e instanceof NexusError ? e.userMessage : TXT.odd;
-      problems.push({ key: r.key, label: r.item.label, why: r.error });
-      if (e instanceof NexusError && e.status === 429) { r.listing = false; break; }
+  let next = 0, finished = 0, blocked = false;
+  const one = async (r) => {
+    if (stale(r) && !r.listing && !blocked && !isSelfInstalled(r.key) && !BUSY.has(statusOf(r))) {
+      r.listing = true; r.error = null;
+      try { await readFiles(r); } catch (e) {
+        r.error = e instanceof NexusError ? e.userMessage : TXT.odd;
+        problems.push({ key: r.key, label: r.item.label, why: r.error });
+        if (e instanceof NexusError && e.status === 429) blocked = true; // limite de Nexus : plus aucun appel
+      }
+      r.listing = false;
+      refresh(r.key);
     }
-    r.listing = false;
-    refresh(r.key);
-  }
+  };
+  const worker = async () => {
+    while (next < list.length && !stop()) {
+      const r = list[next++];
+      await one(r);
+      if (stop()) return;
+      await onReady(r.key);
+      onProgress({ done: ++finished, total: list.length });
+    }
+  };
+  onProgress({ done: 0, total: list.length });
+  await Promise.all(Array.from({ length: LIST_AT_ONCE }, worker));
   return { problems };
 }
 
@@ -1037,9 +1095,24 @@ export function optionsToAsk(keys, choiceIdsOf = () => []) {
     const r = rowOfKey(key);
     if (!r?.item.nexusId) return false;
     const d = done[key]?.nexusId === r.item.nexusId ? done[key] : null;
-    return O.needsOptions({ choiceIds: choiceIdsOf(key), files: r.files, confirmed: d?.confirmed ?? null, self: isSelfInstalled(key) });
+    return O.needsOptions({ choiceIds: choiceIdsOf(key), files: r.files, confirmed: d?.confirmed ?? null, self: isSelfInstalled(key), worth: !!r.files && guideOf(r).worth });
   });
 }
+// Ce mod a-t-il quelque chose à régler, déjà confirmé ou non ? (« Options des mods », à tout moment)
+export function hasOptions(key, choiceIds = []) {
+  const r = rowOfKey(key);
+  return !!r?.item.nexusId && r.item.kind !== 'framework' && (choiceIds.length > 0 || (!!r.files && guideOf(r).worth));
+}
+// Pour le dernier écran : [fichiers cochés, octets encore à télécharger].
+export function optionsSum(key) {
+  const r = rowOfKey(key);
+  if (!r || isSelfInstalled(key)) return { files: 0, todo: 0, self: !!r };
+  const inGame = opts.inGame(key) ?? new Set();
+  const todo = [...r.checked].filter((id) => !inGame.has(id) && r.states.get(id)?.status !== 'done');
+  return { files: r.checked.size, todo: todo.reduce((a, id) => a + (fileSize(fileOf(r, id))?.bytes ?? 0), 0), self: false, noCore: missingCore(r) };
+}
+export const optionsLabel = (key) => rowOfKey(key)?.item.label ?? key;
+const missingCore = (r, g = r.files ? guideOf(r) : null) => !!g?.core.size && ![...g.core].some((id) => r.checked.has(id));
 // « Continuer » : ces choix sont confirmés, ils ne seront plus demandés (sauf nouveau fichier ou nouveau choix).
 export function confirmOptions(keys, choiceIdsOf = () => []) {
   loadDone();
@@ -1093,6 +1166,7 @@ export async function importOwnFile(key, fileId, src) {
   return { ok: true, path: dest };
 }
 
+const openFolds = new Set(); // rubriques repliées que l'utilisateur a ouvertes (redessinées ouvertes)
 const ownMsg = new Map(); // clé → { tone, text } : résultat du dernier « J'ai déjà ce fichier »
 async function pickOwnFile(key, fileId) {
   let path = null;
@@ -1129,26 +1203,49 @@ export function optionBlockHtml(key, o = {}) {
   const downloaded = new Set([...r.states].filter(([, s]) => s.status === 'done').map(([id]) => id));
   const fresh = new Set(o.fresh ?? []);
   const list = shownFiles(r);
-  const files = !r.files && !list.length
-    ? `<p class="faint">${r.error ? `<span class="bad">${esc(r.error)}</span>` : tr('Fichier : le dernier fichier principal', 'File: the latest main file')}</p>`
-    : `<ul class="opt-files">${list.map((f) => {
-      const st = O.fileState(f.file_id, { inGame, downloaded });
-      const busy = BUSY.has(r.states.get(f.file_id)?.status);
-      const sz = fileSize(f);
-      const tag = st === 'game' ? `<span class="tag ok">${tr('Déjà dans le jeu', 'Already in the game')}</span>`
-        : st === 'downloaded' ? `<span class="tag ok">${tr('Déjà téléchargé', 'Already downloaded')}</span>`
-          : `<span class="tag plain">${sz ? tr(`À télécharger (${formatSize(sz.bytes)})`, `To download (${formatSize(sz.bytes)})`) : tr('À télécharger', 'To download')}</span>`;
-      const own = st === 'todo' && downloadDir() && r.files?.some((x) => x.file_id === f.file_id)
-        ? ` <button class="linkbtn" data-opt-own="${attr(key)}" data-opt-fid="${f.file_id}" ${busy ? 'disabled' : ''}>${tr('J\'ai déjà ce fichier', 'I already have this file')}</button>` : '';
-      return `<li class="opt-f" data-opt-f="${f.file_id}" data-opt-fstate="${st}">
-        <label class="opt-fl"><input type="checkbox" data-opt-file="${attr(key)}" value="${f.file_id}" ${r.checked.has(f.file_id) ? 'checked' : ''} ${busy ? 'disabled' : ''}>
-          <span class="opt-fn">${esc(f.name ?? f.file_name ?? fileNo(f.file_id))}${f.version ? ` <span class="faint">${esc(f.version)}</span>` : ''}</span>
-          <span class="faint">${esc(catFr(f))}</span>${fresh.has(f.file_id) ? ` <span class="tag warn">${tr('Nouveau', 'New')}</span>` : ''}</label>
-        <span class="opt-fs">${tag}${own}</span></li>`;
-    }).join('')}</ul>`;
+  const g = r.files ? guideOf(r) : null;
+  // Fichiers hors de la liste Nexus (téléchargés avant, collés par un lien) : une rubrique à part.
+  const known = new Set((g?.sections ?? []).flatMap((x) => x.files.map((y) => y.file.file_id)));
+  const rest = list.filter((f) => !known.has(f.file_id));
+  const sections = [...(g?.sections ?? []), ...(rest.length ? [{ id: 'rest', key: 'rest', title: g ? tr('Déjà téléchargés', 'Already downloaded') : tr('Fichiers', 'Files'), why: '', files: rest.map((file) => ({ file, note: '' })) }] : [])];
+  const fileHtml = ({ file: f, note }, sec) => {
+    const st = O.fileState(f.file_id, { inGame, downloaded });
+    const busy = BUSY.has(r.states.get(f.file_id)?.status);
+    const sz = fileSize(f);
+    const tag = st === 'game' ? `<span class="tag ok">${tr('Déjà dans le jeu', 'Already in the game')}</span>`
+      : st === 'downloaded' ? `<span class="tag ok">${tr('Déjà téléchargé', 'Already downloaded')}</span>`
+        : `<span class="tag plain">${sz ? tr(`À télécharger (${formatSize(sz.bytes)})`, `To download (${formatSize(sz.bytes)})`) : tr('À télécharger', 'To download')}</span>`;
+    const own = st === 'todo' && downloadDir() && r.files?.some((x) => x.file_id === f.file_id)
+      ? ` <button class="linkbtn" data-opt-own="${attr(key)}" data-opt-fid="${f.file_id}" ${busy ? 'disabled' : ''}>${tr('J\'ai déjà ce fichier', 'I already have this file')}</button>` : '';
+    const about = plainText(f.description);
+    const on = r.checked.has(f.file_id);
+    return `<li class="opt-f${on ? ' on' : ''}" data-opt-f="${f.file_id}" data-opt-fstate="${st}">
+      <label class="opt-fl"><input type="${sec.one ? 'radio' : 'checkbox'}" ${sec.one ? `name="optv-${attr(key)}-${attr(sec.key)}"` : ''} data-opt-file="${attr(key)}" value="${f.file_id}" ${on ? 'checked' : ''} ${busy ? 'disabled' : ''}>
+        <span class="opt-ft"><span class="opt-fn">${esc(f.name ?? f.file_name ?? fileNo(f.file_id))}${f.version ? ` <span class="faint">${esc(f.version)}</span>` : ''} <span class="faint">${esc(catFr(f))}</span>${note ? ` <span class="opt-note">${esc(note)}</span>` : ''}${fresh.has(f.file_id) ? ` <span class="tag warn">${tr('Nouveau', 'New')}</span>` : ''}</span>
+        ${about ? `<small class="opt-about" title="${attr(about)}">${esc(about)}</small>` : ''}</span></label>
+      <span class="opt-fs">${tag}${own}</span></li>`;
+  };
+  const secHtml = (sec) => {
+    const n = sec.files.filter((x) => r.checked.has(x.file.file_id)).length;
+    const none = sec.none ? `<li class="opt-f${n ? '' : ' on'}"><label class="opt-fl"><input type="radio" name="optv-${attr(key)}-${attr(sec.key)}" data-opt-file="${attr(key)}" data-opt-none="${attr(sec.key)}" value="0" ${n ? '' : 'checked'}><span class="opt-ft">${tr('Aucune', 'None')}</span></label></li>` : '';
+    const ul = `<ul class="opt-files">${none}${sec.files.map((x) => fileHtml(x, sec)).join('')}</ul>`;
+    const head = `<b>${esc(sec.title)}</b>${sec.why ? ` <span class="faint">${esc(sec.why)}</span>` : ''}`;
+    const count = `<span class="faint opt-n">${tr(`${n} sur ${sec.files.length}`, `${n} of ${sec.files.length}`)}</span>`;
+    const id = `${key}|${sec.key}`;
+    if (sec.folded) return `<details class="opt-sec" data-opt-sec="${attr(sec.id)}" data-opt-fold="${attr(id)}" ${openFolds.has(id) ? 'open' : ''}><summary>${head} ${count}</summary>${ul}</details>`;
+    return `<div class="opt-sec" data-opt-sec="${attr(sec.id)}"><div class="opt-sh">${head}${sec.one || sec.files.length < 2 ? '' : count}</div>${ul}</div>`;
+  };
+  const files = sections.length ? sections.map(secHtml).join('')
+    : `<p class="faint">${r.error ? `<span class="bad">${esc(r.error)}</span>` : tr('Fichier : le dernier fichier principal', 'File: the latest main file')}</p>`;
+  // Trois façons rapides de cocher toute la page ; seulement si elles donnent des résultats différents.
+  const same = (a, b) => a.size === b.size && [...a].every((x) => b.has(x));
+  const sets = g ? [['advice', tr('Conseillé', 'Recommended'), g.suggested], ['all', tr('Tout prendre', 'Take everything'), g.all], ['min', tr('Juste l\'essentiel', 'Just the essentials'), g.min]] : [];
+  const shown = sets.filter(([, , x], i) => sets.findIndex(([, , y]) => same(x, y)) === i);
+  const quick = shown.length > 1 ? `<div class="opt-quick" role="group" aria-label="${attr(tr('Cocher pour moi', 'Check for me'))}">${shown.map(([id, label, x]) => `<button class="btn small${same(x, r.checked) ? ' on' : ''}" aria-pressed="${same(x, r.checked)}" data-opt-set="${id}" data-opt-key="${attr(key)}">${label}</button>`).join('')}</div>` : '';
+  const noCore = missingCore(r, g) ? `<p class="opt-msg bad" role="alert" data-opt-nocore>${tr('Le fichier principal n\'est pas coché : sans lui, ce mod ne marchera pas.', 'The main file is not checked: this mod won\'t work without it.')}</p>` : '';
   const m = ownMsg.get(key);
   const msg = m ? `<p class="opt-msg ${m.tone}" role="${m.tone === 'bad' ? 'alert' : 'status'}" data-opt-msg="${m.tone}">${esc(m.text)}</p>` : '';
-  return `<section class="opt-mod" data-opt-mod="${attr(key)}" data-opt-self-on="0">${head}${opts.choicesHtml(it, true) ?? ''}${files}${msg}</section>`;
+  return `<section class="opt-mod" data-opt-mod="${attr(key)}" data-opt-self-on="0">${head}${quick}${noCore}${opts.choicesHtml(it, true) ?? ''}${files}${msg}</section>`;
 }
 // Les mêmes données que optionBlockHtml, pour le bouton « Copy » du PC de développement (options-core.js, optionsReport).
 export function optionsDebug(keys, freshOf = () => []) {
@@ -1157,12 +1254,14 @@ export function optionsDebug(keys, freshOf = () => []) {
     const inGame = opts.inGame(r.key) ?? new Set();
     const downloaded = new Set([...r.states].filter(([, s]) => s.status === 'done').map(([id]) => id));
     const fresh = new Set(freshOf(r.key) ?? []);
-    const list = shownFiles(r);
+    const g = r.files ? guideOf(r) : null;
+    const secOf = new Map((g?.sections ?? []).flatMap((x, i) => x.files.map((y) => [y.file.file_id, { title: x.title, i }])));
+    const list = shownFiles(r).sort((a, b) => (secOf.get(a.file_id)?.i ?? 99) - (secOf.get(b.file_id)?.i ?? 99));
     return { label: r.item.label, nexusId: r.item.nexusId, self: isSelfInstalled(r.key), error: r.error,
       choices: opts.choicesOf(r.item).map((c) => ({ label: c.label, pick: c.pick, options: c.options.map((o) => ({ label: o.label, selected: !!o.selected, recommended: !!o.isDefaultOption })) })),
       files: !r.files && !list.length ? null : list.map((f) => ({ id: f.file_id, name: f.name ?? f.file_name ?? fileNo(f.file_id), version: f.version ?? null,
         category: f.category_name ?? f.category ?? null, fileName: f.file_name ?? f.fileName ?? null, checked: r.checked.has(f.file_id),
-        state: O.fileState(f.file_id, { inGame, downloaded }), size: fileSize(f)?.bytes ?? null, fresh: fresh.has(f.file_id) })) };
+        state: O.fileState(f.file_id, { inGame, downloaded }), size: fileSize(f)?.bytes ?? null, fresh: fresh.has(f.file_id), section: secOf.get(f.file_id)?.title })) };
   });
 }
 // Fichiers apparus sur Nexus depuis la dernière confirmation de cet élément.
@@ -1197,15 +1296,16 @@ function useNxm(text, rowKey = null) {
 }
 
 // Garde les cases cochées, les choix qui les ont cochées et la liste des fichiers (sans l'appel à refaire).
-const LISTED_KEYS = ['file_id', 'category_id', 'category_name', 'name', 'version', 'file_name', 'size_kb', 'size_in_bytes', 'uploaded_timestamp'];
+const LISTED_KEYS = ['file_id', 'category_id', 'category_name', 'name', 'version', 'file_name', 'size_kb', 'size_in_bytes', 'uploaded_timestamp', 'description'];
 function saveChecked(r) {
   if (!r.item?.nexusId) return;
   loadDone();
   const d = (done[r.key] = done[r.key] && done[r.key].nexusId === r.item.nexusId ? done[r.key] : { nexusId: r.item.nexusId, files: {}, checked: [] });
   d.checked = [...r.checked];
   d.hints = [...(r.hints ?? [])];
+  if (r.sug) d.sug = [...r.sug];
   if (Number.isFinite(r.listedAt)) d.listedAt = r.listedAt;
-  if (r.files) d.listed = visibleFiles(r.files).map((f) => Object.fromEntries(LISTED_KEYS.filter((k) => f[k] !== undefined).map((k) => [k, f[k]])));
+  if (r.files) d.listed = visibleFiles(r.files).map((f) => Object.fromEntries(LISTED_KEYS.filter((k) => f[k] !== undefined && f[k] !== null).map((k) => [k, k === 'description' ? plainText(f[k]).slice(0, 300) : f[k]])));
   saveDone();
 }
 
@@ -1257,8 +1357,16 @@ export function initDownloads(o) {
   });
   // Blocs d'options (fenêtre des fichiers, étape options d'Installer).
   document.addEventListener('click', (e) => {
-    const b = e.target.closest?.('[data-opt-self], [data-opt-own]');
+    const b = e.target.closest?.('[data-opt-self], [data-opt-own], [data-opt-set]');
     if (!b || b.disabled) return;
+    if (b.dataset.optSet) {
+      const r = rowOfKey(b.dataset.optKey);
+      if (!r?.files) return;
+      const g = guideOf(r);
+      r.checked = new Set({ all: g.all, min: g.min }[b.dataset.optSet] ?? g.suggested);
+      saveChecked(r); refresh(r.key); optChanged();
+      return;
+    }
     if (b.dataset.optSelf) { ownMsg.delete(b.dataset.optSelf); setSelfInstalled(b.dataset.optSelf, b.dataset.optOn === '1'); return; }
     if (b.dataset.optOwn) pickOwnFile(b.dataset.optOwn, Number(b.dataset.optFid));
   });
@@ -1268,7 +1376,11 @@ export function initDownloads(o) {
       const r = rowOfKey(key);
       if (!r) return;
       const id = Number(e.target.value);
-      if (e.target.checked) r.checked.add(id); else r.checked.delete(id);
+      if (e.target.type === 'radio') { // une version parmi plusieurs : les autres de la rubrique sont décochées
+        const sec = guideOf(r).sections.find((x) => (e.target.dataset.optNone ? x.key === e.target.dataset.optNone : x.files.some((y) => y.file.file_id === id)));
+        for (const x of sec?.files ?? []) r.checked.delete(x.file.file_id);
+        if (id) r.checked.add(id);
+      } else if (e.target.checked) r.checked.add(id); else r.checked.delete(id);
       saveChecked(r);
       refresh(key);
       optChanged();
@@ -1278,6 +1390,10 @@ export function initDownloads(o) {
     }
   });
   document.addEventListener('mem:opt', refreshFilesWindow);
+  document.addEventListener('toggle', (e) => {
+    const id = e.target?.dataset?.optFold;
+    if (id) { if (e.target.open) openFolds.add(id); else openFolds.delete(id); }
+  }, true);
   // Fenêtre des fichiers fermée : son contenu part avec elle (ses cases doublent celles de la page).
   document.getElementById('modal')?.addEventListener('close', () => {
     const body = filesOpen && document.querySelector('#modal [data-opt-window]');

@@ -199,14 +199,14 @@ describe('interface : compte Nexus et téléchargements', { skip: skip ?? false 
     const row = page.locator(`[data-dl-row="${AIC}"]`);
     await openFilesWindow(page, AIC);
     const boxes = () => page.$$eval(`${WIN} input[data-opt-file]`, (l) => l.map((o) => [o.value, o.checked]));
-    assert.deepEqual(await boxes(), [['354361', true], ['354362', false], ['354363', false]], 'MAIN d\'abord (le plus récent coché), pas d\'ancienne version');
+    assert.deepEqual(await boxes(), [['354361', true], ['354362', false], ['354363', true]], 'MAIN d\'abord (le plus récent coché), contenu optionnel coché, pas d\'ancienne version');
     assert.match(await page.innerText(WIN), /1,2 Mo/);
     assert.match(await page.innerText(WIN), /optionnel/);
     assert.equal(await row.locator('input').count(), 0, 'aucune case sur la ligne : les fichiers sont dans la fenêtre');
 
-    // Une partie seulement : l'optionnel.
+    // Une partie seulement : l'optionnel (déjà coché). Sans le principal, la fenêtre prévient.
     await page.locator(`${WIN} input[data-opt-file][value="354361"]`).uncheck();
-    await page.locator(`${WIN} input[data-opt-file][value="354363"]`).check();
+    await page.locator(`${WIN} [data-opt-nocore]`).waitFor();
     await closeFilesWindow(page);
     await page.click('[data-dl-action="all"]');
     await page.waitForSelector(`[data-dl-row="${AIC}"][data-dl-status="link-ready"]`);
