@@ -164,7 +164,7 @@ export function rowStatus({ nexusId, listing, rowQueued, error, checked, states,
 // openModal(title, body, foot) : fenêtre des fichiers d'un mod ; inGame(key) : identifiants des fichiers de cet
 // élément dans le jeu (manifestes de CBModTune, install.js) ; choicesSummary(item) : ses choix en une ligne ;
 // groupLinks : cible du lien « Changer » de chaque groupe.
-let opts = { getItems: () => [], game: 'cyberpunk2077', rerender: () => {}, extraHtml: () => '', changed: () => {}, choicesHtml: () => '',
+let opts = { getItems: () => [], game: 'cyberpunk2077', rerender: () => {}, extraHtml: () => '', changed: () => {}, choicesHtml: () => '', choicesOf: () => [],
   openModal: () => {}, inGame: () => new Set(), choicesSummary: () => '', groupLinks: {} };
 const rows = new Map();   // key → état de la ligne
 const extra = [];         // éléments ajoutés par un lien nxm d'un mod hors de la liste
@@ -1149,6 +1149,21 @@ export function optionBlockHtml(key, o = {}) {
   const m = ownMsg.get(key);
   const msg = m ? `<p class="opt-msg ${m.tone}" role="${m.tone === 'bad' ? 'alert' : 'status'}" data-opt-msg="${m.tone}">${esc(m.text)}</p>` : '';
   return `<section class="opt-mod" data-opt-mod="${attr(key)}" data-opt-self-on="0">${head}${opts.choicesHtml(it, true) ?? ''}${files}${msg}</section>`;
+}
+// Les mêmes données que optionBlockHtml, pour le bouton « Copy » du PC de développement (options-core.js, optionsReport).
+export function optionsDebug(keys, freshOf = () => []) {
+  loadDone();
+  return keys.map(rowOfKey).filter(Boolean).map((r) => {
+    const inGame = opts.inGame(r.key) ?? new Set();
+    const downloaded = new Set([...r.states].filter(([, s]) => s.status === 'done').map(([id]) => id));
+    const fresh = new Set(freshOf(r.key) ?? []);
+    const list = shownFiles(r);
+    return { label: r.item.label, nexusId: r.item.nexusId, self: isSelfInstalled(r.key), error: r.error,
+      choices: opts.choicesOf(r.item).map((c) => ({ label: c.label, pick: c.pick, options: c.options.map((o) => ({ label: o.label, selected: !!o.selected, recommended: !!o.isDefaultOption })) })),
+      files: !r.files && !list.length ? null : list.map((f) => ({ id: f.file_id, name: f.name ?? f.file_name ?? fileNo(f.file_id), version: f.version ?? null,
+        category: f.category_name ?? f.category ?? null, fileName: f.file_name ?? f.fileName ?? null, checked: r.checked.has(f.file_id),
+        state: O.fileState(f.file_id, { inGame, downloaded }), size: fileSize(f)?.bytes ?? null, fresh: fresh.has(f.file_id) })) };
+  });
 }
 // Fichiers apparus sur Nexus depuis la dernière confirmation de cet élément.
 export function freshFiles(key) {

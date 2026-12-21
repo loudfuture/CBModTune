@@ -1489,8 +1489,8 @@ async function boot() {
   initSettings({ rerender: render });
   initDownloads({ getItems: downloadItems, game: cat.game.id, rerender: render, extraHtml: installedSectionHtml, changed: renderStatus, choicesHtml, openModal,
     inGame: (key) => new Set((installedFiles() ?? []).filter((f) => f.key === key && !f.broken).map((f) => f.fileId)),
-    choicesSummary, groupLinks: { preset: { tab: 'presets' }, graphics: { module: GFX } } });
-  initInstall({ openModal, closeModal: () => $('#modal').open && $('#modal').close(), rerender: render, onChanged: onInstallChanged,
+    choicesSummary, choicesOf: (item) => (item.kind === 'mod' ? choicesByMod.get(item.key) ?? [] : []), groupLinks: { preset: { tab: 'presets' }, graphics: { module: GFX } } });
+  initInstall({ gameBuild: () => profile.build, openModal, closeModal: () => $('#modal').open && $('#modal').close(), rerender: render, onChanged: onInstallChanged,
     refreshBar: renderStatus, journal: (type, text) => { journal(type, text); save(); } });
   update();
 }

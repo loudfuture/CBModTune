@@ -844,6 +844,12 @@ paragraphes cités ; le reste du document, et en particulier les invariants du �
     - **Anciens noms par défaut** (« Profil démo ») affichés comme « Mon profil » / « My profile », sans réécriture.
     Détails, analyse de la cause et essais : `docs/launcher.md` « Remise à zéro ».
 
+41. **Bouton « Copy » de l'étape options, PC de développement seulement** (21/12/2026, demande de l'utilisateur : « un
+    bouton debug uniquement VPS / nom de mon PC, "Copy", pour te montrer ce qui est coché ou non et te questionner »).
+    Dans « Installation : options », à gauche des boutons, si le nom du PC est dans `DEV_PCS` (`site/js/updater.js`) :
+    copie en texte les choix et fichiers de chaque mod (`[x]` / `[ ]`, conseillé, état, taille, numéro Nexus), puis
+    « Ma question : » à compléter. Ni clé Nexus, ni chemin du PC. Texte pur : `optionsReport` (`options-core.js`).
+
 ### Non fait / en attente
 
 - NightCoop et SPARKY Protocol : non ajoutés, rôle à confirmer par l'utilisateur.

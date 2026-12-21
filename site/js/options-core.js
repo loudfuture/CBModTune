@@ -70,3 +70,30 @@ export function needsOptions({ choiceIds = [], files = null, confirmed = null, s
   if (!Array.isArray(confirmed.files)) return nFiles > 1;
   return newFileIds(files, confirmed).length > 0;
 }
+
+// Bouton « Copy » de l'étape options (PC de développement seulement) : ce qui est coché ou non, en texte, à coller
+// dans la conversation avec une question. Outil de dev : toujours en français. Ni clé Nexus, ni chemin du PC.
+// mods : [{ label, nexusId, self, choices: [{ label, pick, options: [{ label, selected, recommended }] }],
+//           files: [{ id, name, version, category, fileName, checked, state, size, fresh }] | null, error }]
+const STATE_FR = { game: 'déjà dans le jeu', downloaded: 'déjà téléchargé', todo: 'à télécharger' };
+export function optionsReport({ version, lang, build } = {}, mods = []) {
+  const one = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+  const box = (on) => (on ? '[x]' : '[ ]');
+  const line = (on, parts) => `${box(on)} ${parts.map(one).filter(Boolean).join(' | ')}`;
+  const out = ['CBModTune, Installation : options', `version ${one(version) || '?'} | jeu ${one(build) || '?'} | langue ${one(lang) || '?'}`];
+  for (const m of mods) {
+    out.push('', `## ${one(m.label)} (Nexus ${m.nexusId ?? '?'})`);
+    if (m.self) { out.push('Installé par toi'); continue; }
+    for (const c of m.choices ?? []) {
+      out.push(`${one(c.label)} (${c.pick === 'one' ? 'un seul choix' : 'plusieurs choix possibles'})`);
+      for (const o of c.options) out.push(line(o.selected, [o.label, o.recommended ? 'conseillé' : '']));
+    }
+    if (!m.files) { out.push(`Fichiers : liste Nexus pas lue${m.error ? ` (${one(m.error)})` : ''}`); continue; }
+    out.push('Fichiers Nexus');
+    for (const f of m.files) {
+      out.push(line(f.checked, [`${one(f.name)} ${one(f.version)}`, f.category, STATE_FR[f.state], f.size ? formatSize(f.size) : '', f.fresh ? 'nouveau' : '', `fichier ${f.id}`, f.fileName]));
+    }
+  }
+  out.push('', 'Ma question : ');
+  return out.join('\n');
+}

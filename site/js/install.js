@@ -11,11 +11,12 @@
 // « Tout annuler » remettent l'état exact d'avant ; rien n'est effacé dans le jeu hors du manifeste ; aucune
 // écriture hors du dossier du jeu choisi et du dossier de CBModTune (vérifié avant CHAQUE écriture, voir guard()).
 // Toutes les décisions viennent de install-core.js (pur, testé) ; ce fichier lit le disque et exécute.
-import { inLauncher, loadClient } from './updater.js';
+import { inLauncher, loadClient, onDevPc } from './updater.js';
 import * as C from './install-core.js';
 import * as S from './sync-core.js';
 import { downloadedFor, downloadsBusy, processDetail, desiredFiles, ensureDownloads, ensureListed, adoptPresent, optionsToAsk, confirmOptions,
-  optionBlockHtml, freshFiles, selfInstalledKeys } from './downloads.js';
+  optionBlockHtml, optionsDebug, freshFiles, selfInstalledKeys } from './downloads.js';
+import { optionsReport } from './options-core.js';
 import { nexusAccount, nexusRequiredMessage } from './nexus.js';
 import { tr, lang } from './i18n.js';
 
@@ -53,7 +54,7 @@ export const TXT = {
 class InstallError extends Error { constructor(msg) { super(msg); this.userMessage = msg; } }
 const userMsg = (e, fallback) => (e instanceof InstallError ? e.userMessage : fallback);
 
-let ui = { openModal: () => {}, closeModal: () => {}, rerender: () => {}, onChanged: () => {}, journal: () => {}, refreshBar: () => {} };
+let ui = { openModal: () => {}, closeModal: () => {}, rerender: () => {}, onChanged: () => {}, journal: () => {}, refreshBar: () => {}, gameBuild: () => '' };
 
 // ---------------------------------------------------------------- dossier du jeu (Réglages)
 
@@ -374,9 +375,27 @@ function askOptions(keys, choiceIdsOf) {
       resolve: (ok) => { optStep = null; if (ok) confirmOptions(keys, choiceIdsOf); resolve(ok); },
     };
     ui.openModal(tr('Installation : options', 'Installation: options'), optionsBody(),
-      `<button class="btn" data-opt-cancel>${tr('Annuler', 'Cancel')}</button>
+      `${onDevPc() ? `<button class="btn opt-copy" data-opt-copy title="${tr('PC de développement : copie ce qui est coché ou non', 'Dev PC: copies what is checked or not')}">Copy</button>` : ''}
+       <button class="btn" data-opt-cancel>${tr('Annuler', 'Cancel')}</button>
        <button class="btn primary" data-opt-continue>${tr('Continuer', 'Continue')}</button>`);
   });
+}
+// « Copy » (PC de développement seulement) : l'état de l'étape en texte, dans le presse-papiers.
+async function copyOptions(b) {
+  if (!optStep) return;
+  const { keys, fresh } = optStep;
+  const ok = await copyText(optionsReport({ version: window.NL_APPVERSION, lang: lang(), build: ui.gameBuild() }, optionsDebug(keys, (k) => fresh.get(k))));
+  b.textContent = ok ? tr('Copié ✓', 'Copied ✓') : tr('Échec de la copie', 'Copy failed');
+  setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* refusé par WebView2 : ancienne méthode */ }
+  // Dans la fenêtre modale : en dehors, rien ne peut prendre le focus.
+  const t = document.createElement('textarea');
+  t.value = text; t.style.cssText = 'position:fixed;opacity:0';
+  (document.querySelector('#modal[open]') ?? document.body).append(t);
+  t.select();
+  try { return document.execCommand('copy'); } catch { return false; } finally { t.remove(); }
 }
 function refreshOptions() {
   const el = optStep && document.querySelector('#modal[open] [data-inst-options]');
@@ -890,9 +909,10 @@ export function initInstall(o) {
   document.getElementById('modal')?.addEventListener('close', () => { if (optStep) optStep.resolve(false); if (prepared && !running) cleanup(); });
   document.addEventListener('mem:opt', refreshOptions);
   document.addEventListener('click', (e) => {
-    const b = e.target.closest?.('[data-game-action], [data-inst-confirm], [data-inst-cancel], [data-inst-uninstall], [data-inst-undo-all], [data-opt-continue], [data-opt-cancel]');
+    const b = e.target.closest?.('[data-game-action], [data-inst-confirm], [data-inst-cancel], [data-inst-uninstall], [data-inst-undo-all], [data-opt-continue], [data-opt-cancel], [data-opt-copy]');
     if (!b || b.disabled) return;
     if ('optContinue' in b.dataset) return optStep?.resolve(true);
+    if ('optCopy' in b.dataset) { copyOptions(b); return; }
     if ('optCancel' in b.dataset) { optStep?.resolve(false); return; }
     if (b.dataset.gameAction) return gameAction(b.dataset.gameAction, b);
     if ('instConfirm' in b.dataset) return execute();

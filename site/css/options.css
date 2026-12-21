@@ -18,3 +18,5 @@
 .opt-msg { margin: 6px 0 0; font-size: 13px; }
 .opt-msg.bad { color: var(--bad); }
 .opt-msg.ok { color: var(--ok); }
+/* « Copy » (PC de développement) : à gauche, loin de Annuler / Continuer. */
+.opt-copy { margin-right: auto; }

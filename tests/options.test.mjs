@@ -1,7 +1,7 @@
 // Étape « options » d'Installer et fichiers déjà présents (site/js/options-core.js, pur) ; spec §20 point 38.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { localNames, canAdopt, fileState, needsOptions, confirmRecord, newFileIds, sizeProblem } from '../site/js/options-core.js';
+import { localNames, canAdopt, fileState, needsOptions, confirmRecord, newFileIds, sizeProblem, optionsReport } from '../site/js/options-core.js';
 import { useLang } from '../site/js/i18n.js';
 
 const MAIN = { file_id: 11, category_id: 1, category_name: 'MAIN', name: 'Principal', file_name: 'AI Companions 1.0.zip', size_in_bytes: 5000, uploaded_timestamp: 10 };
@@ -62,4 +62,30 @@ test('étape options : seulement s\'il y a quelque chose à décider, et seuleme
   assert.equal(blind.files, null);
   assert.equal(needsOptions({ choiceIds: ['voice'], files, confirmed: blind }), true, 'confirmé sans la liste des fichiers : redemandé quand elle est lue');
   assert.equal(needsOptions({ choiceIds: ['voice'], files: [MAIN], confirmed: blind }), false, 'sauf si elle n\'a qu\'un fichier');
+});
+
+test('bouton Copy (PC de développement) : ce qui est coché ou non, l\'état des fichiers, et une question à compléter', () => {
+  useLang('fr');
+  const text = optionsReport({ version: '0.1.0+abc', lang: 'fr', build: '2.5' }, [
+    { label: 'AI Companions', nexusId: 35436, self: false,
+      choices: [{ label: 'Voix', pick: 'one', options: [{ label: 'Omni Voices', selected: false, recommended: false }, { label: 'Pocket', selected: true, recommended: true }] }],
+      files: [
+        { id: 11, name: 'Principal', version: '1.0', category: 'MAIN', fileName: 'AIC.zip', checked: true, state: 'downloaded', size: 1228800, fresh: false },
+        { id: 12, name: 'LLM', version: null, category: 'OPTIONAL', fileName: 'LLM.zip', checked: false, state: 'todo', size: null, fresh: true },
+      ] },
+    { label: 'Perso', nexusId: 5, self: true, choices: [], files: [] },
+    { label: 'Sans liste', nexusId: 6, self: false, choices: [], files: null, error: 'Pas de réponse' },
+  ]);
+  const lines = text.split('\n');
+  assert.equal(lines[0], 'CBModTune, Installation : options');
+  assert.equal(lines[1], 'version 0.1.0+abc | jeu 2.5 | langue fr');
+  assert.ok(lines.includes('## AI Companions (Nexus 35436)'));
+  assert.ok(lines.includes('Voix (un seul choix)'));
+  assert.ok(lines.includes('[ ] Omni Voices'));
+  assert.ok(lines.includes('[x] Pocket | conseillé'));
+  assert.ok(lines.includes('[x] Principal 1.0 | MAIN | déjà téléchargé | 1,2 Mo | fichier 11 | AIC.zip'), text);
+  assert.ok(lines.includes('[ ] LLM | OPTIONAL | à télécharger | nouveau | fichier 12 | LLM.zip'), text);
+  assert.ok(text.includes('## Perso (Nexus 5)\nInstallé par toi'));
+  assert.ok(text.includes('Fichiers : liste Nexus pas lue (Pas de réponse)'));
+  assert.equal(lines.at(-1), 'Ma question : ');
 });

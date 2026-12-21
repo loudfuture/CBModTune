@@ -739,6 +739,7 @@ comparé sans casse en confondant 1 / I / l, le nom ayant été relevé sur une 
 **dernière construction du dossier de développement** (canal dev, `/update/dev/manifest.json`), même non commitée
 ni publiée. Sur tout autre PC, il installe la version publiée (`/update/manifest.json`). L'infobulle du bouton le
 dit sur le PC de dev. Ce n'est pas une protection, seulement un aiguillage.
+Le même nom fait apparaître le bouton « Copy » de l'étape options d'Installer (`onDevPc()`, spec §20 point 41).
 
 - Côté serveur : `bash scripts/publish-dev.sh` construit l'état actuel du dossier (`MEM_CHANNEL=dev`, version
   `<version>+<commit>-dev.<horodatage UTC>`) dans `dist/launcher-dev/` et le met en ligne sous `/update/dev/`

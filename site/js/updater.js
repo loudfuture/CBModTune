@@ -104,6 +104,9 @@ const devManifestURL = () => releaseManifestURL().replace(/\/manifest\.json$/, '
 export const DEV_PCS = ['DESKTOP-IV1TLLB'];
 const pcKey = (s) => String(s || '').trim().toUpperCase().replace(/[1IL]/g, 'I');
 export const isDevPc = (name) => DEV_PCS.some((p) => pcKey(p) === pcKey(name));
+// Sommes-nous sur ce PC ? (application seulement ; faux tant que le nom n'est pas lu) — outils de dev, ex. « Copy ».
+let onDev = false;
+export const onDevPc = () => onDev;
 
 async function checkInLauncher(ui, manifestURL = releaseManifestURL()) {
   const N = await loadClient().catch(() => null);
@@ -326,7 +329,7 @@ async function checkInBrowser(ui) {
   if (target.searchParams.get('v') === remote.version) throw new UpdateError('notOnline');
   ui.busy('reload');
   // Rafraîchit le cache HTTP des fichiers du site, puis recharge avec une adresse nouvelle.
-  const files = ['./main.js', './updater.js', './persist.js', './nexus.js', './downloads.js', './install.js', './install-core.js', './sync-core.js', './loadout-core.js', './i18n.js', '../engine/engine.js', '../css/app.css', '../css/downloads.css', '../data/catalog.demo.json']
+  const files = ['./main.js', './updater.js', './persist.js', './nexus.js', './downloads.js', './install.js', './install-core.js', './sync-core.js', './loadout-core.js', './options-core.js', './dl-core.js', './i18n.js', '../engine/engine.js', '../css/app.css', '../css/downloads.css', '../css/options.css', '../data/catalog.demo.json']
     .map((f) => new URL(f, import.meta.url).href);
   await Promise.allSettled(files.map((f) => fetch(f, { cache: 'reload' })));
   target.searchParams.set('v', remote.version);
@@ -371,7 +374,7 @@ export function initUpdater(root) {
       await cleanupOldExe(N);
       let pc = '';
       try { pc = await N.os.getEnv('COMPUTERNAME'); } catch { /* droit absent : version publiée */ }
-      devPc = isDevPc(pc);
+      devPc = onDev = isDevPc(pc);
       paint();
     }).catch(() => {});
   }
